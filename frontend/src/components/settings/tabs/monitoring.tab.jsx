@@ -11,7 +11,7 @@ import {
     DEFAULT_RESOLVERS, GRAFANA_QUERIES, SCRAPE_PLACEHOLDER_HOST, backgroundTasks, buildCurlCommand, buildScrapeYaml,
     monitoringStatusRows, parseResolverText, resolverText, scrapeTarget,
 } from '../../../zoneDetail/propagationModel.js'
-import { DNS_DEFAULT_NS_KEY, DNS_HINT_KEY, dnsStatusRow } from '../../../lib/dnsSelfcheck.js'
+import { dnsStatusRow } from '../../../lib/dnsSelfcheck.js'
 
 // Tab "Monitoring" (nur Admins; F12 §2.2, F13 §2.3, Plan [S14]; Workstream WS-F12F13-FE):
 // - Systemstatus aus GET /settings/monitoring/status (Hintergrund-Aufgaben, Migrationen, Server, Verschluesselung,
@@ -273,7 +273,9 @@ function StatusCard({ active }) {
     )
 }
 
-// DNS-Selbsttest (Feld `dns`): Zusammenfassung, nicht aufloesbare Hosts mit Grund und Hinweis zur Abhilfe
+// DNS-Selbsttest (Feld `dns`): Zusammenfassung, nicht aufloesbare Hosts mit uebersetztem Grund (Rohtext des Backends
+// nur bei sonstigen Fehlern als Detail) und Hinweise je Ursache (lib/dnsSelfcheck.js: Neustart nur bei gestoertem
+// Resolver, bei "Name nicht gefunden" den Hostnamen pruefen)
 function DnsStatusLine({ row }) {
     const { t } = useTranslation()
     const { cls, Icon } = TONE_STYLES[row.tone] || TONE_STYLES.info
@@ -287,11 +289,14 @@ function DnsStatusLine({ row }) {
                         <span className="font-mono text-text-secondary">{f.host}</span>
                         {f.purposes && <span> ({f.purposes})</span>}
                         {': '}{t(f.errorKey)}
-                        {f.error && <span className="font-mono"> – {f.error}</span>}
+                        {f.detail && <span className="font-mono"> – {f.detail}</span>}
                     </p>
                 ))}
-                {row.defaultNameservers && <p className="text-xs text-warning break-words">{t(DNS_DEFAULT_NS_KEY)}</p>}
-                {row.showHint && <p className="text-xs text-text-secondary break-words">{t(DNS_HINT_KEY)}</p>}
+                {row.hints.map((h) => (
+                    <p key={h.key} className={`text-xs break-words ${h.tone === 'warn' ? 'text-warning' : 'text-text-secondary'}`}>
+                        {t(h.key, h.params)}
+                    </p>
+                ))}
             </div>
         </li>
     )
