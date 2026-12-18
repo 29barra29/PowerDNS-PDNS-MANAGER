@@ -44,7 +44,7 @@ Test; Trace ansehen mit `npx playwright show-trace <trace.zip>` auf einem Rechne
 `ui/setup-backend.log`.
 
 Typische Laufzeit auf dem Entwicklungs-Host (2 CPUs, warmer Build-Cache): UI-Smoke allein ca. 3 Minuten
-(57 Tests), `run-e2e.sh --ui` gesamt ca. 4 Minuten (Build, Start, 20 API-Check-Module,
+(57 Tests in 19 Specs, Stand 3.0.1), `run-e2e.sh --ui` gesamt ca. 4 Minuten (Build, Start, 20 API-Check-Module,
 UI-Smoke, Abbau). Das Playwright-Image (ca. 3,5 GB entpackt) wird einmal gezogen.
 
 ## Sicherheit und Isolation
@@ -72,9 +72,8 @@ UI-Smoke, Abbau). Das Playwright-Image (ca. 3,5 GB entpackt) wird einmal gezogen
 - Zustaende ohne API (externes SSO-Konto, unlesbares Geheimnis, abgelaufener Token) per `fixtures/db.js`.
 - Noch nicht integrierte UI paralleler Workstreams: `skipUnlessPending('WS-…')` bzw. `pendingCheck('WS-…', fn)` – laeuft nur mit
   `run.sh --pending` (`E2E_UI_PENDING=1`). Nach dem Merge des Workstreams einschalten und, wenn gruen, die Marker entfernen.
-- Bekannte, gemeldete Fehler: `knownBug('ID', fn)` – erwartet das Scheitern; ist der Fehler behoben, schlaegt der Test
-  fehl, damit der Marker verschwindet. Derzeit enthalten die Specs keine `knownBug`-Marker (die Mechanik in
-  `fixtures/pending.js` bleibt).
+- Bekannte, gemeldete Fehler: `knownBug('ID', fn)` aus `fixtures/pending.js` – erwartet das Scheitern; ist der Fehler
+  behoben, schlaegt der Test fehl, damit der Marker verschwindet. Die Specs enthalten derzeit keine solchen Marker.
 
 ## Specs
 
@@ -102,5 +101,6 @@ UI-Smoke, Abbau). Das Playwright-Image (ca. 3,5 GB entpackt) wird einmal gezogen
 
 ## CI
 
-Der optionale Job `e2e` in `.github/workflows/test.yml` (nur `workflow_dispatch`) ruft `scripts/e2e/run-e2e.sh --ui`
-auf (Eingabe `e2e_ui`, Default an) und laedt bei Fehlern den Arbeitsordner (Bericht, Traces) als Artefakt hoch.
+Der Job `e2e` in `.github/workflows/test.yml` laeuft bei manuellem Start (`workflow_dispatch`, Eingabe `e2e_ui`,
+Default an) und woechentlich im Zeitplan (Montag 03:00 UTC, immer mit UI-Smoke). Er ruft
+`scripts/e2e/run-e2e.sh --ui` auf und laedt bei Fehlern den Arbeitsordner (Bericht, Traces) als Artefakt hoch.
