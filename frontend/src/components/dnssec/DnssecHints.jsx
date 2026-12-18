@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, AlertTriangle, Info, Loader2, Wand2 } from 'lucide-react'
 import api from '../../api'
@@ -13,6 +13,9 @@ import { useZoneDetail } from '../../zoneDetail/zoneDetailContext'
 // danger -> warning -> info. `exclude` = Codes, die hier nicht erscheinen (Standard: sha1_ds, nur im DS-Dialog).
 // 3.0.1: Hinweis `nsec3_legacy_params` (RFC 9276) mit Ein-Klick-Umstellung auf 0 Iterationen/kein Salt – der Knopf
 // erscheint nur mit `canManage` (Zonenansicht, Schreibrecht) und nutzt dann den Kontext der Zonenansicht.
+// Fokus: Nach dem Erfolg verschwindet der Hinweis samt Knopf (Status neu geladen) -> der Fokus geht vorher auf die
+// Erfolgsmeldung der Seite (ctx.focusStatus); nach einem Fehler zurueck auf den Knopf (er war waehrend der Anfrage
+// deaktiviert und hat dabei den Fokus verloren).
 // Props: { hints, exclude?, only?, nsec? (status.nsec), canManage? }
 const STYLE = {
     danger: { box: 'bg-danger/10 border-danger/30 text-danger', Icon: AlertCircle },
@@ -23,18 +26,29 @@ const STYLE = {
 /** Ein-Klick: PUT …/nsec3 mit den empfohlenen Werten (Opt-out/Narrow bleiben), danach Status neu laden. */
 function Nsec3RecommendButton({ nsec }) {
     const { t } = useTranslation()
-    const { server, zoneId, setError, setSuccess, setWarning, loadZone } = useZoneDetail()
+    const { server, zoneId, setError, setSuccess, setWarning, loadZone, focusStatus } = useZoneDetail()
     const { reload } = useZoneDnssec()
     const [busy, setBusy] = useState(false)
+    const buttonRef = useRef(null)
+    const actedRef = useRef(false)
+
+    useEffect(() => {
+        if (busy || !actedRef.current) return
+        actedRef.current = false
+        const active = document.activeElement
+        if (!active || active === document.body) buttonRef.current?.focus()
+    }, [busy])
 
     async function apply() {
         if (busy) return
+        actedRef.current = true
         setBusy(true)
         try {
             const res = await api.updateNsec3(server, zoneId, recommendedNsec3Body(nsec))
             const details = res?.details
             const f = followUpMessages(details, t)
             setSuccess([t(details?.unchanged ? 'dnssec.unchanged' : 'dnssec.nsecSavedOk'), ...f.info].join(' '))
+            focusStatus?.()
             if (f.warnings.length) setWarning(f.warnings.join('\n'))
             if (details?.serial_bumped) loadZone({ silent: true })
             await reload({ peers: false })
@@ -47,6 +61,7 @@ function Nsec3RecommendButton({ nsec }) {
 
     return (
         <button
+            ref={buttonRef}
             type="button"
             onClick={apply}
             disabled={busy}

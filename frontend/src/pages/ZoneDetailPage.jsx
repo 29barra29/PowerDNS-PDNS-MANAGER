@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, AlertCircle, AlertTriangle, CheckCircle } from 'lucide-react'
@@ -15,6 +15,9 @@ import { DEFAULT_TAB_ID, ZONE_DETAIL_SLOTS } from '../zoneDetail/ZoneDetailSlots
 // useZoneData (zoneDetail/), Inhalte aus den Slot-Verzeichnissen (zoneDetail/ZoneDetailSlots.js).
 // Features docken ueber neue Slot-Dateien an, nicht ueber Aenderungen an dieser Datei.
 // Fehler eines offenen Dialogs zeigt der Dialog selbst (ModalErrorBanner, F8 6.8); die Banner hier gelten der Seite.
+// Fokus nach Aktionen, deren Knopf danach verschwindet (3.0.1: SOA-Reparatur, NSEC3-Umstellung): ctx.focusStatus()
+// setzt den Fokus auf die Erfolgsmeldung (role="status", tabIndex=-1) bzw. ohne Meldung auf die Zonen-Ueberschrift.
+// Schliesst sich die fokussierte Meldung (Zeitablauf, x), geht der Fokus auf die Ueberschrift statt auf <body>.
 export default function ZoneDetailPage() {
     const { server, zoneId } = useParams()
     // Zonen- bzw. Serverwechsel ("Wechsel zu <Server>") startet mit frischem Zustand
@@ -36,10 +39,15 @@ function ZoneDetailView({ server, zoneId }) {
         setSearchParams(id === defaultTab ? { ...params } : { tab: id, ...params }, { replace })
     }, [defaultTab, setSearchParams])
 
+    // Anforderung "Fokus auf die Statusmeldung" (Zaehler; ZoneDetailBody setzt den Fokus nach dem Rendern)
+    const [statusFocusSeq, setStatusFocusSeq] = useState(0)
+    const focusStatus = useCallback(() => setStatusFocusSeq((n) => n + 1), [])
+
     const ctx = {
         ...data,
         tabs, activeTab, setTab, searchParams, setSearchParams,
         slots: ZONE_DETAIL_SLOTS,
+        focusStatus, statusFocusSeq,
     }
 
     return (
@@ -53,8 +61,36 @@ function ZoneDetailView({ server, zoneId }) {
 function ZoneDetailBody({ ctx, t, navigate }) {
     const {
         server, zoneId, zoneName, records, error, setError, success, setSuccess, warning, setWarning,
-        userCanEdit, serverCanWrite, otherWritableServers, tabs, activeTab, setTab, recordForm, slots,
+        userCanEdit, serverCanWrite, otherWritableServers, tabs, activeTab, setTab, recordForm, slots, statusFocusSeq,
     } = ctx
+    const headingRef = useRef(null)
+    const successRef = useRef(null)
+    const successFocusedRef = useRef(false)
+    const handledFocusSeq = useRef(statusFocusSeq) // nach einem Neu-Mount (Ganzseiten-Laden) nicht erneut springen
+
+    useEffect(() => {
+        if (statusFocusSeq === handledFocusSeq.current) return
+        handledFocusSeq.current = statusFocusSeq
+        const target = successRef.current || headingRef.current
+        target?.focus()
+    }, [statusFocusSeq])
+
+    // Liegt der Fokus in der Erfolgsmeldung? (focusin statt blur: beim Entfernen eines Elements feuern die Browser
+    // blur uneinheitlich)
+    useEffect(() => {
+        const onFocusIn = (e) => { successFocusedRef.current = !!successRef.current?.contains(e.target) }
+        document.addEventListener('focusin', onFocusIn)
+        return () => document.removeEventListener('focusin', onFocusIn)
+    }, [])
+
+    // Fokussierte Erfolgsmeldung verschwindet -> Fokus auf die Ueberschrift (nicht auf <body>)
+    useEffect(() => {
+        if (success || !successFocusedRef.current) return
+        successFocusedRef.current = false
+        const active = document.activeElement
+        if (!active || active === document.body) headingRef.current?.focus()
+    }, [success])
+
     const headerActions = slots.headerActions.filter((entry) => slotApplies(entry, [ctx]))
     const activeEntry = tabs.find((tab) => tab.id === activeTab) || null
     const ActiveTab = activeEntry?.Component || null
@@ -69,7 +105,7 @@ function ZoneDetailBody({ ctx, t, navigate }) {
                         <ArrowLeft className="w-5 h-5" />
                     </button>
                     <div className="min-w-0">
-                        <h1 className="text-2xl font-bold text-text-primary break-all">{zoneName}</h1>
+                        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-text-primary break-all outline-none">{zoneName}</h1>
                         <p className="text-text-muted text-sm">{t('zoneDetail.recordsCount', { server, count: records.length })}</p>
                     </div>
                 </div>
@@ -90,7 +126,12 @@ function ZoneDetailBody({ ctx, t, navigate }) {
             )}
 
             {success && (
-                <div className="p-4 rounded-xl bg-success/10 border border-success/30 text-success flex items-center gap-3">
+                <div
+                    ref={successRef}
+                    role="status"
+                    tabIndex={-1}
+                    className="p-4 rounded-xl bg-success/10 border border-success/30 text-success flex items-center gap-3 outline-none"
+                >
                     <CheckCircle className="w-5 h-5 shrink-0" />
                     <p className="text-sm flex-1">{success}</p>
                     <button onClick={() => setSuccess('')} className="text-xs hover:underline" aria-label={t('common.close')}>×</button>

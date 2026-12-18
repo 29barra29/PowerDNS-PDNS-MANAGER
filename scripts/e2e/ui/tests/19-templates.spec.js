@@ -3,7 +3,7 @@
 const { test, expect } = require('../fixtures/test')
 const { unique, uniqueZone } = require('../fixtures/api')
 const { t, exact, pattern } = require('../fixtures/i18n')
-const { field, modal, acceptNextConfirm } = require('../fixtures/ui')
+const { field, dialog, acceptNextConfirm } = require('../fixtures/ui')
 
 const bare = (zone) => zone.replace(/\.$/, '')
 
@@ -20,7 +20,7 @@ test.describe('Vorlagen', () => {
 
     await page.goto('/settings?tab=templates')
     await page.getByRole('main').getByRole('button', { name: t('templates.newTemplate') }).first().click()
-    const form = modal(page, t('templates.createNewTemplate'))
+    const form = dialog(page, t('templates.createNewTemplate'))
     await field(form, t('templates.templateName')).fill(name)
     // Record-Zeile: www A 192.0.2.150, TTL zunaechst ungueltig
     await field(form, t('zoneDetail.name')).fill('www')
@@ -38,7 +38,7 @@ test.describe('Vorlagen', () => {
     // Zone mit Vorlage anlegen
     await page.goto('/zones')
     await page.getByRole('button', { name: t('zones.newZone') }).click()
-    const create = modal(page, t('zones.createZone'))
+    const create = dialog(page, t('zones.createZone'))
     const tplSelect = field(create, t('zones.template'))
     const option = tplSelect.locator('option').filter({ hasText: name })
     await expect(option).toContainText(t('zones.templateRecordCount', { count: 1 }))

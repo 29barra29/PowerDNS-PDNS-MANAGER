@@ -1,5 +1,7 @@
 // SOA-Hostmaster-Reparatur (3.0.1, WS301-D): reine Helfer ohne React/i18n-Import (per `node --test` ladbar,
 // frontend/tests/soaRepair.test.mjs). Backend: routers/soa_repair.py (Pruefung/Reparatur, Admin-Uebersicht).
+// Hintergrund: PDNS Manager 2.2.0 bis 2.4.1 hat beim Anlegen einer Zone mit mehreren Nameservern den zweiten als
+// Hostmaster (SOA-RNAME) eingetragen; 3.0.0 korrigiert das nur fuer neue Zonen.
 //
 // Genutzt von zoneDetail/SoaHostmasterBanner.jsx (Banner im Records-Tab) und der Einstellungskarte
 // components/settings/dns-cards/30-soa-repair.card.jsx (Admin: alle Zonen pruefen und reparieren).
@@ -11,8 +13,27 @@ export const SOA_REASON_KEYS = Object.freeze({
     rname_is_configured_ns: 'soaRepair.reasonConfiguredNs',
 })
 
-// Obergrenze je Sammel-Request (Backend: MAX_BULK_ZONES)
-export const SOA_BULK_CHUNK = 200
+// Zonen je Sammel-Request (Backend: MAX_BULK_ZONES = 25). Klein genug, dass ein Request auch bei langsamen
+// PowerDNS-Servern unter den ueblichen Proxy-Timeouts bleibt; die Karte zeigt den Fortschritt je Block.
+export const SOA_BULK_CHUNK = 25
+
+// Fehlercodes des Backends (services/soa_repair.py, SoaRepairError.code bzw. results[].code) -> i18n-Keys.
+// Parameter: zone, server. Unbekannte Codes zeigen die Meldung des Backends.
+export const SOA_ERROR_KEYS = Object.freeze({
+    nothing_to_do: 'soaRepair.errNothingToDo',
+    soa_changed: 'soaRepair.errSoaChanged',
+    secondary_zone: 'soaRepair.errSecondary',
+    soa_missing: 'soaRepair.errSoaUnreadable',
+    soa_unreadable: 'soaRepair.errSoaUnreadable',
+    server_unknown: 'soaRepair.errServerUnknown',
+    server_not_loaded: 'soaRepair.errServerNotLoaded',
+    read_only: 'soaRepair.errReadOnly',
+    zone_missing: 'soaRepair.errZoneMissing',
+    pdns_error: 'soaRepair.errPdns',
+})
+// Codes, deren Backend-Meldung zusaetzliche Information traegt (Text von PowerDNS) -> als Detail anhaengen
+const SOA_ERROR_WITH_DETAIL = new Set(['pdns_error'])
+export const SOA_ERROR_INTERNAL_KEY = 'soaRepair.errInternal'
 
 export const SOA_RESULT_TONES = Object.freeze({ repaired: 'success', unchanged: 'neutral', error: 'danger' })
 
@@ -90,9 +111,12 @@ export function soaResultKey(server, zone) {
     return `${server}\n${soaNameKey(zone)}`
 }
 
-/** Ergebnisse mehrerer Sammel-Antworten zusammenfuehren: { byKey: Map, repaired, unchanged, failed }. */
-export function mergeBulkResults(responses) {
-    const byKey = new Map()
+/**
+ * Ergebnisse mehrerer Sammel-Antworten zusammenfuehren: { byKey: Map, repaired, unchanged, failed }. `prevByKey`
+ * (optional) = Ergebnisse frueherer Laeufe, die in byKey erhalten bleiben (die Zaehler gelten nur fuer `responses`).
+ */
+export function mergeBulkResults(responses, prevByKey = null) {
+    const byKey = new Map(prevByKey || [])
     let repaired = 0
     let unchanged = 0
     let failed = 0
@@ -105,4 +129,63 @@ export function mergeBulkResults(responses) {
         }
     }
     return { byKey, repaired, unchanged, failed }
+}
+
+/**
+ * Uebersetzte Fehlermeldung zu einem Fehler der Reparatur: `err` ist ein Fehler aus api.js ({ code, message,
+ * status }) oder ein Eintrag aus results[] der Sammel-Antwort ({ code, message, status_code, zone, server }).
+ * `ctx` = { zone, server } (Banner: Zone der Ansicht). Unbekannter Code -> Meldung des Backends; ohne Code mit
+ * Status 500 -> interner Fehler.
+ */
+export function soaErrorText(err, t, ctx = {}) {
+    const code = typeof err?.code === 'string' ? err.code : ''
+    const message = typeof err?.message === 'string' ? err.message.trim() : ''
+    const zone = String(err?.zone || ctx.zone || '').replace(/\.$/, '')
+    const server = String(err?.server || ctx.server || '')
+    if (Object.hasOwn(SOA_ERROR_KEYS, code)) {
+        const text = t(SOA_ERROR_KEYS[code], { zone, server })
+        return SOA_ERROR_WITH_DETAIL.has(code) && message ? `${text} (${message})` : text
+    }
+    const status = Number(err?.status_code ?? err?.status)
+    if (!code && status === 500) return t(SOA_ERROR_INTERNAL_KEY)
+    return message
+}
+
+/**
+ * Ist der Ausgang eines Sammel-Requests unbekannt? Bei Verbindungsabbruch, Gateway-Fehler (502/504/524 …),
+ * Zeitueberschreitung oder 5xx kann das Backend Zonen bereits repariert haben, auch ohne Antwort. Nur ein 4xx
+ * (abgelehnt vor der Verarbeitung) gilt als "nichts geaendert".
+ */
+export function soaBulkOutcomeUnknown(err) {
+    const status = Number(err?.status)
+    return !(status >= 400 && status < 500)
+}
+
+/** Zonen nach Ergebnis trennen: erledigt (repariert/bereits korrekt) und offen (ohne Ergebnis oder Fehler). */
+export function splitByResult(zones, byKey) {
+    const open = []
+    const done = []
+    for (const z of zones || []) {
+        const r = byKey?.get?.(soaResultKey(z.server, z.zone))
+        if (r && (r.status === 'repaired' || r.status === 'unchanged')) done.push(z)
+        else open.push(z)
+    }
+    return { open, done }
+}
+
+/**
+ * Erledigte Zonen fuer die Anzeige zusammenfuehren (Ergebnis bleibt sichtbar): bisherige plus neue, ohne Doppelte
+ * und ohne Zonen, die eine frische Pruefung (`openZones`) weiterhin als falsch meldet.
+ */
+export function mergeDone(prevDone, newDone, openZones = []) {
+    const open = new Set((openZones || []).map((z) => soaResultKey(z.server, z.zone)))
+    const out = []
+    const seen = new Set()
+    for (const z of [...(prevDone || []), ...(newDone || [])]) {
+        const key = soaResultKey(z.server, z.zone)
+        if (seen.has(key) || open.has(key)) continue
+        seen.add(key)
+        out.push(z)
+    }
+    return out
 }
