@@ -22,12 +22,16 @@ const EXCEPTIONS = Object.freeze({
 })
 
 // UI-SMOKE-1: diese Dialoge wurden innerhalb von Einstellungs-Karten gerendert und muessen das Portal nutzen.
+// 3.0.1: dazu die zuletzt auf role="dialog" umgestellten Dialoge (Benutzer anlegen/Zonen zuweisen, ACME-Token, Vorlagen)
 const REQUIRED = [
     'components/OneTimeSecretModal.jsx',
     'components/webhooks/WebhookFormModal.jsx',
     'components/webhooks/WebhookDeliveriesDrawer.jsx',
     'components/panelTokens/PanelTokenFormModal.jsx',
     'components/dyndns/DyndnsTokenModal.jsx',
+    'pages/UsersPage.jsx',
+    'components/settings/tabs/acme.tab.jsx',
+    'components/settings/tabs/templates.tab.jsx',
 ]
 
 function walk(dir, out = []) {
