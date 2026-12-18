@@ -26,7 +26,7 @@ export default {
         return this.request('GET', '/zones/maintenance/soa-check', null, { signal })
     },
 
-    // Admin: POST /zones/maintenance/soa-repair, items = [{ server, zone, expected_rname? }] (max. 200)
+    // Admin: POST /zones/maintenance/soa-repair, items = [{ server, zone, expected_rname? }] (max. 25 je Aufruf = Backend MAX_BULK_ZONES; die Karte sendet Bloecke zu SOA_BULK_CHUNK)
     // -> { results: [{ zone, server, status: 'repaired'|'unchanged'|'error', message, ... }], repaired, unchanged, failed }
     repairSoaBulk(items) {
         return this.request('POST', '/zones/maintenance/soa-repair', { zones: items || [] })
