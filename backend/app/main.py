@@ -19,8 +19,10 @@ import importlib
 import ipaddress
 import json
 import logging
+import os
 import pkgutil
 import time
+import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import ModuleType
@@ -89,7 +91,10 @@ DYNDNS_PROXY_HINT = (
     "DynDNS-Rate-Limits arbeiten auf der direkten Peer-IP – hinter einem Reverse-Proxy TRUST_PROXY_HEADERS setzen"
 )
 INVALID_SURROGATE_DETAIL = "Die Anfrage enthält ein ungültiges Zeichen (einzelnes UTF-16-Surrogat)."
-UNENCODABLE_CHAR_DETAIL = "Die Anfrage enthält ein Zeichen, das hier nicht verarbeitet werden kann."
+ENCODING_INTERNAL_DETAIL = (
+    "Interner Fehler: Ein Zeichen konnte nicht kodiert werden (z. B. in einer gespeicherten Einstellung). "
+    "Details im Server-Log."
+)
 UNSTORABLE_CHAR_DETAIL = (
     "Die Anfrage enthält ein ungültiges Zeichen (z. B. ein einzelnes UTF-16-Surrogat), "
     "das nicht gespeichert werden kann."
@@ -435,17 +440,51 @@ def _is_surrogate_error(exc: UnicodeEncodeError) -> bool:
     return any(0xD800 <= ord(ch) <= 0xDFFF for ch in obj[exc.start:exc.end])
 
 
+def _app_package_dir() -> str:
+    return str(Path(__file__).resolve().parent)
+
+
+def _error_origin(exc: BaseException) -> str:
+    """Wo der Fehler entstand, ohne Werte: ``datei:zeile (funktion)`` des innersten Frames und – falls das nicht
+    App-Code ist (z. B. httpx beim Kodieren eines Headers) – zusaetzlich des innersten Frames aus ``app/``."""
+    frames = traceback.extract_tb(exc.__traceback__) if exc.__traceback__ is not None else []
+    if not frames:
+        return "unbekannt"
+
+    def fmt(fr: traceback.FrameSummary) -> str:
+        return f"{fr.filename}:{fr.lineno} ({fr.name})"
+
+    app_dir = _app_package_dir()
+    inner = frames[-1]
+    if inner.filename.startswith(app_dir + os.sep):
+        return fmt(inner)
+    app_frame = next((fr for fr in reversed(frames) if fr.filename.startswith(app_dir + os.sep)), None)
+    return fmt(inner) + (f", aufgerufen aus {fmt(app_frame)}" if app_frame is not None else "")
+
+
 @app.exception_handler(UnicodeEncodeError)
 async def unicode_encode_error_handler(request: Request, exc: UnicodeEncodeError):
-    """Nicht kodierbares Zeichen aus der Anfrage -> 400 statt Rohtext des Codecs (3.0.1).
+    """Nicht kodierbares Zeichen (3.0.1): Anfrage-Fehler -> 400, Server-Fehler -> 500 mit Log-Eintrag.
 
-    Typisch sind einzelne UTF-16-Surrogate aus JSON-Escapes (``"\\ud800"``): Python nimmt sie an, UTF-8 (Datenbank,
-    PowerDNS-API) nicht. Spezifischer als der ValueError-Handler (Auswahl entlang der MRO). Der Zonenimport meldet
-    zusaetzlich die Zeile (``routers/zones.py``). Nie den Wert loggen.
+    - Einzelne UTF-16-Surrogate (``\\ud800``-``\\udfff``) kommen nur aus der Anfrage (JSON-Escapes wie
+      ``"\\ud800"``): Python nimmt sie an, UTF-8 (Datenbank, PowerDNS-API) nicht -> 400 mit deutscher Meldung.
+      Der Zonenimport meldet zusaetzlich die Zeile (``routers/zones.py``).
+    - Jeder andere ``UnicodeEncodeError`` ist ein Fehler auf Serverseite, z. B. ein gespeicherter PowerDNS-API-Key
+      mit einem unsichtbaren Zeichen (httpx kodiert Header als ASCII) -> 500 mit allgemeiner Meldung und
+      ERROR-Log mit Codec, Grund, Position und Ursprung (Datei:Zeile), damit er nicht als Eingabefehler verschwindet.
+
+    Spezifischer als der ValueError-Handler (Auswahl entlang der MRO). Nie den Wert (auch nicht das Zeichen) loggen.
     """
-    logger.info("Anfrage mit nicht kodierbarem Zeichen abgelehnt: %s %s", request.method, request.url.path)
-    detail = INVALID_SURROGATE_DETAIL if _is_surrogate_error(exc) else UNENCODABLE_CHAR_DETAIL
-    return JSONResponse(status_code=400, content={"detail": detail})
+    origin = _error_origin(exc)
+    if _is_surrogate_error(exc):
+        logger.info("Anfrage mit einzelnem UTF-16-Surrogat abgelehnt: %s %s (in %s)",
+                    request.method, request.url.path, origin)
+        return JSONResponse(status_code=400, content={"detail": INVALID_SURROGATE_DETAIL})
+    logger.error(
+        "Zeichen nicht kodierbar bei %s %s: %s (Codec %s, Grund: %s, Position %s-%s) in %s",
+        request.method, request.url.path, type(exc).__name__, exc.encoding, exc.reason, exc.start, exc.end, origin,
+    )
+    return JSONResponse(status_code=500, content={"detail": ENCODING_INTERNAL_DETAIL})
 
 
 @app.exception_handler(DataError)
