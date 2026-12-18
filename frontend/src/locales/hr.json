@@ -41,7 +41,10 @@
     "orPasskey": "ili",
     "passkeyLogin": "Prijava pomoću passkey-a",
     "passkeyWait": "Čekanje na vaš passkey…",
-    "passkeyFailed": "Prijava pomoću passkey-a nije uspjela."
+    "passkeyFailed": "Prijava pomoću passkey-a nije uspjela.",
+    "captchaUnreachable": "Usluga captche nije dostupna: poslužitelj ne može doći do pružatelja captche (provjerite mrežu/DNS poslužitelja). Obavijestite administratora.",
+    "captchaUnreachableTimeout": "Pružatelj captche nije odgovorio na vrijeme (provjerite mrežu/DNS poslužitelja). Pokušajte ponovno kasnije ili obavijestite administratora.",
+    "captchaUnreachableError": "Pružatelj captche ima smetnje (pogreška ili neispravan odgovor). Pokušajte ponovno kasnije ili obavijestite administratora."
   },
   "login": {
     "title": "Prijavite se za nastavak",
@@ -607,7 +610,7 @@
       "tab": "Nadzor",
       "loadFailed": "Postavke nadzora nije moguće učitati.",
       "statusTitle": "Stanje sustava",
-      "statusSubtitle": "Pozadinski zadaci, migracije baze podataka, PowerDNS poslužitelji i šifriranje",
+      "statusSubtitle": "Pozadinski zadaci, migracije baze podataka, PowerDNS poslužitelji, šifriranje i razlučivanje imena",
       "statusOverallOk": "Sve je u redu",
       "statusOverallProblem": "Potrebna pažnja",
       "statusRefresh": "Osvježi",
@@ -670,7 +673,19 @@
       "metricsGrafanaTitle": "Grafana",
       "metricsGrafanaHint": "Dodaj Prometheus kao izvor podataka. Korisni upiti:",
       "metricsSecurityHint": "Ne izlaži /metrics javno na internetu: u obrnutom proxyju dopusti pristup samo Prometheus poslužitelju.",
-      "scrapePlaceholderHost": "<tvoj-host>"
+      "scrapePlaceholderHost": "<tvoj-host>",
+      "dns": {
+        "ok": "Razlučivanje imena radi: {{list}}",
+        "error": "Razlučivanje imena u backend spremniku ne radi: {{list}}",
+        "skipped": "Razlučivanje imena: nisu konfigurirani vanjski hostovi (captcha, SMTP, OIDC, LDAP) – nema što provjeriti",
+        "unknown": "Razlučivanje imena nije bilo moguće provjeriti (postavke nisu čitljive)",
+        "errTemporary": "DNS poslužitelj ne odgovara (privremena pogreška)",
+        "errNotFound": "ime nije pronađeno",
+        "errTimeout": "isteklo vrijeme (nema odgovora)",
+        "errOther": "razlučivanje nije uspjelo",
+        "hint": "Dok je tako, ne rade provjera captche (svaka prijava), e-mailovi, webhookovi prema nazivima hostova i SSO. Rješenje: ponovno pokreni backend spremnik (docker restart dns-manager-api). Čest uzrok: Docker je pokrenuo spremnik prije nego što je mreža hosta bila spremna. Pojedinosti: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)“.",
+        "defaultNameservers": "/etc/resolv.conf u spremniku sadrži „# Used default nameservers.“ – Docker pri pokretanju spremnika nije pronašao upotrebljiv poslužitelj imena na hostu."
+      }
     },
     "authSource": {
       "ldap": "LDAP",
@@ -2219,7 +2234,9 @@
       "secondaryZoneSigning": "Sekundarna zona s vlastitim ključevima: PowerDNS sam potpisuje podatke primljene putem AXFR-a (front-signing). Primarni poslužitelj za to mora isporučivati nepotpisane podatke.",
       "serverReadOnly": "Poslužitelj „{{server}}” postavljen je na „Spremanje: Ne” – DNSSEC promjene ovdje su blokirane.",
       "sha1Ds": "DS retke s digest vrstom 1 (SHA-1) više ne biste trebali koristiti kod registrara.",
-      "versionUnknown": "Verzija PowerDNS-a je nepoznata – funkcije ovisne o verziji nude se bez prethodne provjere."
+      "versionUnknown": "Verzija PowerDNS-a je nepoznata – funkcije ovisne o verziji nude se bez prethodne provjere.",
+      "nsec3LegacyParams": "Zastarjeli NSEC3 parametri ({{nsec3param}}). RFC 9276 preporučuje {{recommended}}: 0 dodatnih iteracija i bez salta. Promjena ponovno potpisuje zonu; DS zapis kod registrara ostaje valjan.",
+      "nsec3LegacyParamsApply": "Prebaci na preporučene vrijednosti (0 iteracija, bez salta)"
     },
     "hintsTitle": "Napomene",
     "iterationsDanger": "Više od 10 iteracija: mnogi resolveri tada zonu smatraju nesigurnom ili vraćaju SERVFAIL.",
@@ -2668,5 +2685,42 @@
     "warnGeo": "Geo funkcije (pickclosest, country, continent, latlon …) zahtijevaju na PowerDNS poslužitelju geoip backend s GeoIP bazom podataka. Geo zapisi u panelu postoje samo putem ovih LUA funkcija.",
     "warnSecondary": "Sekundarni poslužitelji koji nisu PowerDNS s uključenim LUA ne mogu odgovarati na LUA zapise.",
     "warnTitle": "LUA zapisi – pročitaj prije spremanja"
+  },
+  "soaRepair": {
+    "bannerTitle": "SOA hostmaster pokazuje na poslužitelj imena",
+    "bannerExplain": "U SOA polje „hostmaster” (RNAME) upisuje se kontaktna adresa zone, a ne poslužitelj imena. Starije verzije PDNS Managera ovdje su upisivale drugi poslužitelj imena kada ih je bilo konfigurirano više.",
+    "reasonMname": "Hostmaster je isti kao primarni poslužitelj imena (MNAME).",
+    "reasonZoneNs": "Hostmaster je jedan od NS zapisa zone.",
+    "reasonConfiguredNs": "Hostmaster je konfigurirani poslužitelj imena (predložak zone ili naziv poslužitelja).",
+    "reasonGeneric": "Hostmaster izgleda kao poslužitelj imena.",
+    "currentValue": "Trenutno",
+    "suggestedValue": "Prijedlog",
+    "repairButton": "Popravi",
+    "noWriteAccess": "Za popravak su potrebna prava pisanja na zoni i poslužitelju.",
+    "confirmRepair": "Promijeniti SOA hostmaster iz {{current}} u {{suggested}}? Sve ostale SOA vrijednosti ostaju nepromijenjene.",
+    "repairedOk": "SOA hostmaster ispravljen iz {{old}} u {{new}}.",
+    "cardTitle": "Provjera SOA hostmastera",
+    "cardIntro": "PDNS Manager 2.4.1 je kod zona s više poslužitelja imena upisivao drugi poslužitelj imena kao hostmaster (SOA RNAME). Provjera čita SOA svake zone s PowerDNS poslužitelja; popravak mijenja samo hostmaster u hostmaster.<zona>.",
+    "scanButton": "Provjeri zone",
+    "rescanButton": "Provjeri ponovno",
+    "repairAllButton_one": "Popravi sve ({{count}} zona)",
+    "repairAllButton_few": "Popravi sve ({{count}} zone)",
+    "repairAllButton_other": "Popravi sve ({{count}} zona)",
+    "confirmRepairAll_one": "Popraviti SOA hostmaster za {{count}} zonu? Sve ostale SOA vrijednosti ostaju nepromijenjene.",
+    "confirmRepairAll_few": "Popraviti SOA hostmaster za {{count}} zone? Sve ostale SOA vrijednosti ostaju nepromijenjene.",
+    "confirmRepairAll_other": "Popraviti SOA hostmaster za {{count}} zona? Sve ostale SOA vrijednosti ostaju nepromijenjene.",
+    "bulkDone": "Gotovo: popravljeno {{repaired}}, već ispravno {{unchanged}}, neuspješno {{failed}}.",
+    "scanFound_one": "{{count}} zona s pogrešnim hostmasterom (provjereno zona: {{checked}}).",
+    "scanFound_few": "{{count}} zone s pogrešnim hostmasterom (provjereno zona: {{checked}}).",
+    "scanFound_other": "{{count}} zona s pogrešnim hostmasterom (provjereno zona: {{checked}}).",
+    "scanNone": "Nije pronađena nijedna zona s pogrešnim hostmasterom (provjereno zona: {{checked}}).",
+    "scanTruncated": "Provjereno je samo prvih {{limit}} od {{total}} zona.",
+    "scanErrors_one": "{{count}} pogreška čitanja",
+    "scanErrors_few": "{{count}} pogreške čitanja",
+    "scanErrors_other": "{{count}} pogrešaka čitanja",
+    "serverReadOnly": "Poslužitelj je samo za čitanje – popravak nije moguć",
+    "resultRepaired": "Popravljeno",
+    "resultUnchanged": "Već ispravno, ništa nije promijenjeno",
+    "resultError": "Pogreška"
   }
 }

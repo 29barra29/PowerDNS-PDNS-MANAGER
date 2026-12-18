@@ -41,7 +41,10 @@
     "orPasskey": "oder",
     "passkeyLogin": "Mit Passkey anmelden",
     "passkeyWait": "Warte auf deinen Passkey …",
-    "passkeyFailed": "Passkey-Anmeldung fehlgeschlagen."
+    "passkeyFailed": "Passkey-Anmeldung fehlgeschlagen.",
+    "captchaUnreachable": "Captcha-Dienst nicht erreichbar: Der Server kann den Captcha-Anbieter nicht erreichen (Netzwerk/DNS des Servers prüfen). Bitte den Administrator informieren.",
+    "captchaUnreachableTimeout": "Der Captcha-Anbieter hat nicht rechtzeitig geantwortet (Netzwerk/DNS des Servers prüfen). Bitte später erneut versuchen oder den Administrator informieren.",
+    "captchaUnreachableError": "Der Captcha-Anbieter ist gestört (Fehler oder ungültige Antwort). Bitte später erneut versuchen oder den Administrator informieren."
   },
   "login": {
     "title": "Melde dich an, um fortzufahren",
@@ -607,7 +610,7 @@
       "tab": "Monitoring",
       "loadFailed": "Monitoring-Einstellungen konnten nicht geladen werden.",
       "statusTitle": "Systemstatus",
-      "statusSubtitle": "Hintergrund-Aufgaben, Datenbank-Migrationen, PowerDNS-Server und Verschlüsselung",
+      "statusSubtitle": "Hintergrund-Aufgaben, Datenbank-Migrationen, PowerDNS-Server, Verschlüsselung und Namensauflösung",
       "statusOverallOk": "Alles in Ordnung",
       "statusOverallProblem": "Auffälligkeiten",
       "statusRefresh": "Aktualisieren",
@@ -670,7 +673,19 @@
       "metricsGrafanaTitle": "Grafana",
       "metricsGrafanaHint": "Prometheus als Datenquelle hinzufügen. Nützliche Abfragen:",
       "metricsSecurityHint": "/metrics nicht öffentlich ins Internet stellen: im Reverse-Proxy nur für den Prometheus-Server freigeben.",
-      "scrapePlaceholderHost": "<dein-host>"
+      "scrapePlaceholderHost": "<dein-host>",
+      "dns": {
+        "ok": "Namensauflösung funktioniert: {{list}}",
+        "error": "Namensauflösung im Backend-Container gestört: {{list}}",
+        "skipped": "Namensauflösung: keine externen Hosts konfiguriert (Captcha, SMTP, OIDC, LDAP) – nichts zu prüfen",
+        "unknown": "Namensauflösung konnte nicht geprüft werden (Einstellungen nicht lesbar)",
+        "errTemporary": "DNS-Server antwortet nicht (vorübergehender Fehler)",
+        "errNotFound": "Name nicht gefunden",
+        "errTimeout": "Zeitüberschreitung (keine Antwort)",
+        "errOther": "Auflösung fehlgeschlagen",
+        "hint": "Solange das so ist, scheitern Captcha-Prüfung (jede Anmeldung), E-Mails, Webhooks an Hostnamen und SSO. Abhilfe: Backend-Container neu starten (docker restart dns-manager-api). Häufige Ursache: Docker hat den Container gestartet, bevor das Netzwerk des Hosts bereit war. Details: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)“.",
+        "defaultNameservers": "/etc/resolv.conf im Container enthält „# Used default nameservers.“ – Docker hat beim Start des Containers keinen nutzbaren Nameserver des Hosts gefunden."
+      }
     },
     "authSource": {
       "ldap": "LDAP",
@@ -2198,7 +2213,9 @@
       "secondaryZoneSigning": "Secondary-Zone mit eigenen Schlüsseln: PowerDNS signiert die per AXFR empfangenen Daten selbst (Front-Signing). Der Primary muss dafür unsigniert liefern.",
       "serverReadOnly": "Server „{{server}}“ ist auf „Speichern: Nein“ gesetzt – DNSSEC-Änderungen sind hier gesperrt.",
       "sha1Ds": "DS-Zeilen mit Digest-Typ 1 (SHA-1) solltest du beim Registrar nicht mehr verwenden.",
-      "versionUnknown": "Die PowerDNS-Version ist unbekannt – versionsabhängige Funktionen werden ohne Vorabprüfung angeboten."
+      "versionUnknown": "Die PowerDNS-Version ist unbekannt – versionsabhängige Funktionen werden ohne Vorabprüfung angeboten.",
+      "nsec3LegacyParams": "Veraltete NSEC3-Parameter ({{nsec3param}}). RFC 9276 empfiehlt {{recommended}}: 0 zusätzliche Iterationen und kein Salt. Die Umstellung signiert die Zone neu, der DS-Eintrag beim Registrar bleibt gültig.",
+      "nsec3LegacyParamsApply": "Auf empfohlene Werte umstellen (0 Iterationen, kein Salt)"
     },
     "hintsTitle": "Hinweise",
     "iterationsDanger": "Mehr als 10 Iterationen: Viele Resolver behandeln die Zone dann als unsicher oder liefern SERVFAIL.",
@@ -2647,5 +2664,38 @@
     "warnGeo": "Geo-Funktionen (pickclosest, country, continent, latlon …) brauchen auf dem PowerDNS-Server das geoip-Backend mit einer GeoIP-Datenbank. Geo-Records gibt es im Panel nur über diese LUA-Funktionen.",
     "warnSecondary": "Secondaries, die kein PowerDNS mit aktivem LUA sind, können LUA-Records nicht beantworten.",
     "warnTitle": "LUA-Records – bitte vor dem Speichern lesen"
+  },
+  "soaRepair": {
+    "bannerTitle": "SOA-Hostmaster zeigt auf einen Nameserver",
+    "bannerExplain": "Ins SOA-Feld „Hostmaster“ (RNAME) gehört die Kontaktadresse der Zone, kein Nameserver. Ältere Versionen des PDNS Managers haben hier bei mehreren Nameservern den zweiten eingetragen.",
+    "reasonMname": "Der Hostmaster ist identisch mit dem primären Nameserver (MNAME).",
+    "reasonZoneNs": "Der Hostmaster ist einer der NS-Einträge der Zone.",
+    "reasonConfiguredNs": "Der Hostmaster ist ein konfigurierter Nameserver (Zonenvorlage oder Servername).",
+    "reasonGeneric": "Der Hostmaster sieht wie ein Nameserver aus.",
+    "currentValue": "Aktuell",
+    "suggestedValue": "Vorschlag",
+    "repairButton": "Reparieren",
+    "noWriteAccess": "Zum Reparieren sind Schreibrechte auf Zone und Server nötig.",
+    "confirmRepair": "SOA-Hostmaster von {{current}} auf {{suggested}} ändern? Alle anderen SOA-Werte bleiben unverändert.",
+    "repairedOk": "SOA-Hostmaster von {{old}} auf {{new}} korrigiert.",
+    "cardTitle": "SOA-Hostmaster prüfen",
+    "cardIntro": "PDNS Manager 2.4.1 hat bei Zonen mit mehreren Nameservern den zweiten Nameserver als Hostmaster (SOA-RNAME) eingetragen. Die Prüfung liest den SOA jeder Zone von den PowerDNS-Servern; die Reparatur ändert nur den Hostmaster auf hostmaster.<Zone>.",
+    "scanButton": "Zonen prüfen",
+    "rescanButton": "Erneut prüfen",
+    "repairAllButton_one": "Alle reparieren ({{count}} Zone)",
+    "repairAllButton_other": "Alle reparieren ({{count}} Zonen)",
+    "confirmRepairAll_one": "Den SOA-Hostmaster von {{count}} Zone reparieren? Alle anderen SOA-Werte bleiben unverändert.",
+    "confirmRepairAll_other": "Den SOA-Hostmaster von {{count}} Zonen reparieren? Alle anderen SOA-Werte bleiben unverändert.",
+    "bulkDone": "Fertig: {{repaired}} repariert, {{unchanged}} bereits korrekt, {{failed}} fehlgeschlagen.",
+    "scanFound_one": "{{count}} Zone mit falschem Hostmaster ({{checked}} Zonen geprüft).",
+    "scanFound_other": "{{count}} Zonen mit falschem Hostmaster ({{checked}} Zonen geprüft).",
+    "scanNone": "Keine Zone mit falschem Hostmaster gefunden ({{checked}} Zonen geprüft).",
+    "scanTruncated": "Geprüft wurden nur die ersten {{limit}} von {{total}} Zonen.",
+    "scanErrors_one": "{{count}} Lesefehler",
+    "scanErrors_other": "{{count}} Lesefehler",
+    "serverReadOnly": "Server nur lesend – nicht reparierbar",
+    "resultRepaired": "Repariert",
+    "resultUnchanged": "Bereits korrekt, nichts geändert",
+    "resultError": "Fehler"
   }
 }

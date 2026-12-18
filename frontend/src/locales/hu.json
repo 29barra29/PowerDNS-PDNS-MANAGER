@@ -41,7 +41,10 @@
     "orPasskey": "vagy",
     "passkeyLogin": "Bejelentkezés passkey-vel",
     "passkeyWait": "Várakozás a passkey-re…",
-    "passkeyFailed": "A passkey-es bejelentkezés sikertelen."
+    "passkeyFailed": "A passkey-es bejelentkezés sikertelen.",
+    "captchaUnreachable": "A captcha szolgáltatás nem érhető el: a szerver nem éri el a captcha szolgáltatót (ellenőrizd a szerver hálózatát/DNS-ét). Értesítsd a rendszergazdát.",
+    "captchaUnreachableTimeout": "A captcha szolgáltató nem válaszolt időben (ellenőrizd a szerver hálózatát/DNS-ét). Próbáld újra később, vagy értesítsd a rendszergazdát.",
+    "captchaUnreachableError": "A captcha szolgáltató hibásan működik (hiba vagy érvénytelen válasz). Próbáld újra később, vagy értesítsd a rendszergazdát."
   },
   "login": {
     "title": "Jelentkezz be a folytatáshoz",
@@ -607,7 +610,7 @@
       "tab": "Monitorozás",
       "loadFailed": "A monitorozási beállítások nem tölthetők be.",
       "statusTitle": "Rendszerállapot",
-      "statusSubtitle": "Háttérfeladatok, adatbázis-migrációk, PowerDNS-szerverek és titkosítás",
+      "statusSubtitle": "Háttérfeladatok, adatbázis-migrációk, PowerDNS-szerverek, titkosítás és névfeloldás",
       "statusOverallOk": "Minden rendben",
       "statusOverallProblem": "Figyelmet igényel",
       "statusRefresh": "Frissítés",
@@ -670,7 +673,19 @@
       "metricsGrafanaTitle": "Grafana",
       "metricsGrafanaHint": "Add hozzá a Prometheust adatforrásként. Hasznos lekérdezések:",
       "metricsSecurityHint": "Ne tedd nyilvánosan elérhetővé a /metrics végpontot: a reverse proxyban csak a Prometheus-szervert engedd.",
-      "scrapePlaceholderHost": "<a-te-hosztod>"
+      "scrapePlaceholderHost": "<a-te-hosztod>",
+      "dns": {
+        "ok": "A névfeloldás működik: {{list}}",
+        "error": "A névfeloldás nem működik a backend-konténerben: {{list}}",
+        "skipped": "Névfeloldás: nincs beállított külső hoszt (captcha, SMTP, OIDC, LDAP) – nincs mit ellenőrizni",
+        "unknown": "A névfeloldást nem sikerült ellenőrizni (a beállítások nem olvashatók)",
+        "errTemporary": "a DNS-szerver nem válaszol (átmeneti hiba)",
+        "errNotFound": "a név nem található",
+        "errTimeout": "időtúllépés (nincs válasz)",
+        "errOther": "a feloldás sikertelen",
+        "hint": "Amíg ez fennáll, nem működik a captcha-ellenőrzés (minden bejelentkezés), az e-mailek, a hosztnevekre küldött webhookok és az SSO. Megoldás: indítsd újra a backend-konténert (docker restart dns-manager-api). Gyakori ok: a Docker azelőtt indította el a konténert, hogy a gazdagép hálózata készen állt volna. Részletek: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)”.",
+        "defaultNameservers": "A konténer /etc/resolv.conf fájlja tartalmazza a „# Used default nameservers.” sort – a Docker a konténer indításakor nem talált használható névszervert a gazdagépen."
+      }
     },
     "authSource": {
       "ldap": "LDAP",
@@ -2198,7 +2213,9 @@
       "secondaryZoneSigning": "Másodlagos zóna saját kulcsokkal: a PowerDNS maga írja alá az AXFR-rel kapott adatokat (front-signing). Ehhez az elsődleges szervernek aláíratlan adatokat kell szolgáltatnia.",
       "serverReadOnly": "A(z) „{{server}}” szerver „Mentés: Nem” beállítású – a DNSSEC-módosítások itt le vannak tiltva.",
       "sha1Ds": "Az 1-es digest típusú (SHA-1) DS-sorokat már ne használd a regisztrátornál.",
-      "versionUnknown": "A PowerDNS verziója ismeretlen – a verziófüggő funkciók előzetes ellenőrzés nélkül érhetők el."
+      "versionUnknown": "A PowerDNS verziója ismeretlen – a verziófüggő funkciók előzetes ellenőrzés nélkül érhetők el.",
+      "nsec3LegacyParams": "Elavult NSEC3-paraméterek ({{nsec3param}}). Az RFC 9276 ajánlása: {{recommended}} – 0 további iteráció, salt nélkül. Az átállítás újraaláírja a zónát; a regisztrátornál lévő DS rekord érvényes marad.",
+      "nsec3LegacyParamsApply": "Átállítás az ajánlott értékekre (0 iteráció, salt nélkül)"
     },
     "hintsTitle": "Megjegyzések",
     "iterationsDanger": "10-nél több iteráció: sok resolver ilyenkor nem biztonságosnak tekinti a zónát, vagy SERVFAIL-t ad.",
@@ -2647,5 +2664,38 @@
     "warnGeo": "A geo-függvényekhez (pickclosest, country, continent, latlon …) a PowerDNS-szerveren geoip backend és GeoIP-adatbázis szükséges. A panel geo-rekordokat csak ezeken a LUA-függvényeken keresztül kínál.",
     "warnSecondary": "Azok a másodlagos szerverek, amelyek nem bekapcsolt LUA-val futó PowerDNS-ek, nem tudnak LUA-rekordokra válaszolni.",
     "warnTitle": "LUA-rekordok – mentés előtt olvasd el"
+  },
+  "soaRepair": {
+    "bannerTitle": "Az SOA hostmaster egy névszerverre mutat",
+    "bannerExplain": "Az SOA „hostmaster” mezőjébe (RNAME) a zóna kapcsolattartási címe való, nem névszerver. A PDNS Manager régebbi verziói több névszerver esetén ide a másodikat írták be.",
+    "reasonMname": "A hostmaster megegyezik az elsődleges névszerverrel (MNAME).",
+    "reasonZoneNs": "A hostmaster a zóna egyik NS rekordja.",
+    "reasonConfiguredNs": "A hostmaster egy beállított névszerver (zónasablon vagy szervernév).",
+    "reasonGeneric": "A hostmaster névszervernek tűnik.",
+    "currentValue": "Jelenlegi",
+    "suggestedValue": "Javasolt",
+    "repairButton": "Javítás",
+    "noWriteAccess": "A javításhoz írási jog szükséges a zónához és a szerverhez.",
+    "confirmRepair": "Módosítod az SOA hostmastert erről: {{current}}, erre: {{suggested}}? Az SOA többi értéke változatlan marad.",
+    "repairedOk": "SOA hostmaster javítva: {{old}} helyett {{new}}.",
+    "cardTitle": "SOA hostmaster ellenőrzése",
+    "cardIntro": "A PDNS Manager 2.4.1 a több névszerverrel rendelkező zónáknál a második névszervert írta be hostmasterként (SOA RNAME). Az ellenőrzés minden zóna SOA rekordját beolvassa a PowerDNS szerverekről; a javítás csak a hostmastert állítja hostmaster.<zóna> értékre.",
+    "scanButton": "Zónák ellenőrzése",
+    "rescanButton": "Újraellenőrzés",
+    "repairAllButton_one": "Összes javítása ({{count}} zóna)",
+    "repairAllButton_other": "Összes javítása ({{count}} zóna)",
+    "confirmRepairAll_one": "Javítod {{count}} zóna SOA hostmasterét? Az SOA többi értéke változatlan marad.",
+    "confirmRepairAll_other": "Javítod {{count}} zóna SOA hostmasterét? Az SOA többi értéke változatlan marad.",
+    "bulkDone": "Kész: {{repaired}} javítva, {{unchanged}} már helyes, {{failed}} sikertelen.",
+    "scanFound_one": "{{count}} zónában hibás a hostmaster ({{checked}} zóna ellenőrizve).",
+    "scanFound_other": "{{count}} zónában hibás a hostmaster ({{checked}} zóna ellenőrizve).",
+    "scanNone": "Nincs hibás hostmasterű zóna ({{checked}} zóna ellenőrizve).",
+    "scanTruncated": "Csak az első {{limit}} zóna lett ellenőrizve (összesen {{total}}).",
+    "scanErrors_one": "{{count}} olvasási hiba",
+    "scanErrors_other": "{{count}} olvasási hiba",
+    "serverReadOnly": "A szerver csak olvasható – nem javítható",
+    "resultRepaired": "Javítva",
+    "resultUnchanged": "Már helyes, nem történt változás",
+    "resultError": "Hiba"
   }
 }

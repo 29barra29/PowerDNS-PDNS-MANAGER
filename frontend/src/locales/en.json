@@ -41,7 +41,10 @@
     "orPasskey": "or",
     "passkeyLogin": "Sign in with passkey",
     "passkeyWait": "Waiting for your passkey…",
-    "passkeyFailed": "Passkey sign-in failed."
+    "passkeyFailed": "Passkey sign-in failed.",
+    "captchaUnreachable": "Captcha service unreachable: the server cannot reach the captcha provider (check the server's network/DNS). Please inform the administrator.",
+    "captchaUnreachableTimeout": "The captcha provider did not respond in time (check the server's network/DNS). Please try again later or inform the administrator.",
+    "captchaUnreachableError": "The captcha provider is having problems (error or invalid response). Please try again later or inform the administrator."
   },
   "login": {
     "title": "Sign in to continue",
@@ -607,7 +610,7 @@
       "tab": "Monitoring",
       "loadFailed": "Monitoring settings could not be loaded.",
       "statusTitle": "System status",
-      "statusSubtitle": "Background tasks, database migrations, PowerDNS servers and encryption",
+      "statusSubtitle": "Background tasks, database migrations, PowerDNS servers, encryption and name resolution",
       "statusOverallOk": "All good",
       "statusOverallProblem": "Needs attention",
       "statusRefresh": "Refresh",
@@ -670,7 +673,19 @@
       "metricsGrafanaTitle": "Grafana",
       "metricsGrafanaHint": "Add Prometheus as a data source. Useful queries:",
       "metricsSecurityHint": "Do not expose /metrics to the internet: allow only your Prometheus server in the reverse proxy.",
-      "scrapePlaceholderHost": "<your-host>"
+      "scrapePlaceholderHost": "<your-host>",
+      "dns": {
+        "ok": "Name resolution works: {{list}}",
+        "error": "Name resolution is failing inside the backend container: {{list}}",
+        "skipped": "Name resolution: no external hosts configured (captcha, SMTP, OIDC, LDAP) – nothing to check",
+        "unknown": "Name resolution could not be checked (settings not readable)",
+        "errTemporary": "DNS server not answering (temporary failure)",
+        "errNotFound": "name not found",
+        "errTimeout": "timed out (no answer)",
+        "errOther": "lookup failed",
+        "hint": "While this persists, captcha checks (every sign-in), e-mails, webhooks to host names and SSO fail. Fix: restart the backend container (docker restart dns-manager-api). Common cause: Docker started the container before the host's network was ready. Details: INSTALL.md → Troubleshooting → “Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)”.",
+        "defaultNameservers": "/etc/resolv.conf in the container contains “# Used default nameservers.” – Docker found no usable nameserver on the host when the container started."
+      }
     },
     "authSource": {
       "ldap": "LDAP",
@@ -2198,7 +2213,9 @@
       "secondaryZoneSigning": "Secondary zone with its own keys: PowerDNS signs the data received via AXFR itself (front-signing). The primary must deliver unsigned data for that.",
       "serverReadOnly": "Server “{{server}}” is set to “Save: No” – DNSSEC changes are blocked here.",
       "sha1Ds": "You should no longer use DS lines with digest type 1 (SHA-1) at your registrar.",
-      "versionUnknown": "The PowerDNS version is unknown – version-dependent functions are offered without a pre-check."
+      "versionUnknown": "The PowerDNS version is unknown – version-dependent functions are offered without a pre-check.",
+      "nsec3LegacyParams": "Outdated NSEC3 parameters ({{nsec3param}}). RFC 9276 recommends {{recommended}}: 0 additional iterations and no salt. Switching re-signs the zone; the DS record at the registrar stays valid.",
+      "nsec3LegacyParamsApply": "Switch to recommended values (0 iterations, no salt)"
     },
     "hintsTitle": "Notes",
     "iterationsDanger": "More than 10 iterations: many resolvers then treat the zone as insecure or return SERVFAIL.",
@@ -2647,5 +2664,38 @@
     "warnGeo": "Geo functions (pickclosest, country, continent, latlon …) need the geoip backend with a GeoIP database on the PowerDNS server. The panel offers geo records only through these LUA functions.",
     "warnSecondary": "Secondaries that are not PowerDNS with LUA enabled cannot answer LUA records.",
     "warnTitle": "LUA records – please read before saving"
+  },
+  "soaRepair": {
+    "bannerTitle": "SOA hostmaster points to a name server",
+    "bannerExplain": "The SOA “hostmaster” field (RNAME) should hold the zone's contact mailbox, not a name server. Older versions of PDNS Manager put the second name server there when several name servers were configured.",
+    "reasonMname": "The hostmaster equals the primary name server (MNAME).",
+    "reasonZoneNs": "The hostmaster is one of the zone's NS records.",
+    "reasonConfiguredNs": "The hostmaster is a configured name server (zone template or server name).",
+    "reasonGeneric": "The hostmaster looks like a name server.",
+    "currentValue": "Current",
+    "suggestedValue": "Suggested",
+    "repairButton": "Repair",
+    "noWriteAccess": "Repairing requires write access to the zone and the server.",
+    "confirmRepair": "Change the SOA hostmaster from {{current}} to {{suggested}}? All other SOA values stay unchanged.",
+    "repairedOk": "SOA hostmaster changed from {{old}} to {{new}}.",
+    "cardTitle": "Check SOA hostmaster",
+    "cardIntro": "PDNS Manager 2.4.1 set the second name server as hostmaster (SOA RNAME) for zones with several name servers. The check reads the SOA of every zone from the PowerDNS servers; the repair only changes the hostmaster to hostmaster.<zone>.",
+    "scanButton": "Check zones",
+    "rescanButton": "Check again",
+    "repairAllButton_one": "Repair all ({{count}} zone)",
+    "repairAllButton_other": "Repair all ({{count}} zones)",
+    "confirmRepairAll_one": "Repair the SOA hostmaster of {{count}} zone? All other SOA values stay unchanged.",
+    "confirmRepairAll_other": "Repair the SOA hostmaster of {{count}} zones? All other SOA values stay unchanged.",
+    "bulkDone": "Done: {{repaired}} repaired, {{unchanged}} already correct, {{failed}} failed.",
+    "scanFound_one": "{{count}} zone with a wrong hostmaster ({{checked}} zones checked).",
+    "scanFound_other": "{{count}} zones with a wrong hostmaster ({{checked}} zones checked).",
+    "scanNone": "No zone with a wrong hostmaster found ({{checked}} zones checked).",
+    "scanTruncated": "Only the first {{limit}} of {{total}} zones were checked.",
+    "scanErrors_one": "{{count}} read error",
+    "scanErrors_other": "{{count}} read errors",
+    "serverReadOnly": "Server is read-only – cannot be repaired",
+    "resultRepaired": "Repaired",
+    "resultUnchanged": "Already correct, nothing changed",
+    "resultError": "Error"
   }
 }
