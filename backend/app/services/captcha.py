@@ -14,12 +14,22 @@ Geheimnis (F5): ``captcha_secret_key`` liegt verschluesselt in der DB (Zugriff n
 ``secret_unreadable=True`` und ein leeres ``secret_key``. Die Login-Pruefung ist dann bewusst
 **fail-open** (sonst waeren alle Nutzer ausgesperrt; das Login-Rate-Limit bleibt aktiv) und meldet
 das gedrosselt als ERROR; Admins sehen es im Banner/Status.
+
+Fehlerklassen der Provider-Pruefung (3.0.1, ``check_captcha_token``): Anbieter nicht erreichbar (Verbindungs-
+bzw. DNS-Fehler), Zeitueberschreitung, HTTP-Fehlerstatus, ungueltige Antwort, Token abgelehnt. Alle Fehler sind
+**fail-closed** – ein nicht erreichbarer Anbieter laesst nie eine Anmeldung durch. Die Auth-Routen antworten bei
+Stoerungen auf Serverseite mit 503 und ``detail={"message", "code"}`` (``captcha_unreachable``,
+``captcha_timeout``, ``captcha_provider_error``, ``captcha_invalid_response``, ``captcha_error``), bei abgelehnten
+oder fehlenden Tokens wie bisher mit 400 und Text. Das Log nennt bei Namensaufloesungs-Fehlern die typische
+Ursache (DNS im Container nach einem Host-Neustart, INSTALL.md).
 """
 from __future__ import annotations
 
 import logging
 import time
-from typing import Optional, Tuple
+from dataclasses import dataclass
+from typing import Any, Optional, Tuple
+from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,6 +64,52 @@ ALL_KEYS = (KEY_PROVIDER, KEY_SITE_KEY, KEY_SECRET_KEY)
 
 # Timeout fuer den HTTPS-Call zum Provider (typisch <500ms; 5s sind grosszuegig)
 _VERIFY_TIMEOUT = 5.0
+
+# Nur fuer Tests: httpx-Transport (z. B. ``httpx.MockTransport``), siehe ``set_transport_for_tests``
+_transport: Optional[httpx.AsyncBaseTransport] = None
+
+# Fehlercodes der Provider-Pruefung. Die ersten fuenf sind Stoerungen auf Serverseite (503 in ``verify_or_raise``).
+CODE_UNREACHABLE = "captcha_unreachable"          # Verbindungs-/DNS-Fehler zum Anbieter
+CODE_TIMEOUT = "captcha_timeout"                  # Anbieter antwortet nicht rechtzeitig
+CODE_PROVIDER_ERROR = "captcha_provider_error"    # HTTP-Fehlerstatus vom Anbieter
+CODE_INVALID_RESPONSE = "captcha_invalid_response"  # Antwort ist kein JSON-Objekt
+CODE_ERROR = "captcha_error"                      # unerwarteter Fehler beim Pruefen
+CODE_REJECTED = "captcha_rejected"                # Anbieter lehnt das Token ab
+CODE_EXPIRED = "captcha_expired"                  # Token abgelaufen/ungueltig/doppelt
+CODE_MISSING_TOKEN = "captcha_missing_token"
+CODE_CONFIG = "captcha_config"                    # unbekannter Provider bzw. Secret fehlt
+UNAVAILABLE_CODES = frozenset({CODE_UNREACHABLE, CODE_TIMEOUT, CODE_PROVIDER_ERROR, CODE_INVALID_RESPONSE, CODE_ERROR})
+
+MSG_UNREACHABLE = (
+    "Captcha-Dienst nicht erreichbar: Der Server kann den Captcha-Anbieter nicht erreichen "
+    "(Netzwerk/DNS des Servers pruefen)."
+)
+MSG_TIMEOUT = (
+    "Captcha-Dienst antwortet nicht: Der Captcha-Anbieter hat nicht rechtzeitig geantwortet "
+    "(Netzwerk/DNS des Servers pruefen)."
+)
+MSG_PROVIDER_ERROR = "Captcha-Dienst gestoert: Der Captcha-Anbieter hat mit HTTP {status} geantwortet."
+MSG_INVALID_RESPONSE = "Captcha-Dienst gestoert: Der Captcha-Anbieter hat keine gueltige Antwort geliefert."
+MSG_ERROR = "Captcha konnte nicht geprueft werden (unerwarteter Fehler)."
+MSG_EXPIRED = "Captcha ist abgelaufen oder ungueltig - bitte nochmal probieren"
+MSG_REJECTED = "Captcha-Pruefung fehlgeschlagen"
+MSG_MISSING_TOKEN = "Captcha-Token fehlt"
+MSG_MISSING_SECRET = "Captcha-Secret fehlt in den Einstellungen"
+
+# Zusatz fuer Nutzer (Login, Registrierung, Passwort vergessen) bei Stoerungen auf Serverseite
+_HINT_ADMIN = " Bitte den Administrator informieren."
+_HINT_RETRY = " Bitte spaeter erneut versuchen oder den Administrator informieren."
+_USER_HINTS = {
+    CODE_UNREACHABLE: _HINT_ADMIN,
+    CODE_ERROR: _HINT_ADMIN,
+    CODE_TIMEOUT: _HINT_RETRY,
+    CODE_PROVIDER_ERROR: _HINT_RETRY,
+    CODE_INVALID_RESPONSE: _HINT_RETRY,
+}
+
+# Drosselung der Stoerungs-Logs (eine Zeile je Fehlercode und Minute statt einer je Anmeldeversuch)
+_FAILURE_LOG_INTERVAL = 60.0
+_failure_log_state: dict[str, dict[str, float]] = {}
 
 # Drosselung der ERROR-Meldung "Secret nicht lesbar" (sonst eine Zeile je Login-Versuch)
 _UNREADABLE_LOG_INTERVAL = 600.0
@@ -138,55 +194,200 @@ def _log_unreadable_secret() -> None:
 # ----------------------------------------------------------------------------
 # Token-Verifikation
 # ----------------------------------------------------------------------------
-async def verify_captcha_token(
+@dataclass(frozen=True)
+class CaptchaCheck:
+    """Ergebnis von ``check_captcha_token``.
+
+    ``message`` ist die deutsche Kernmeldung, ``code`` einer der ``CODE_*``-Werte, ``detail`` eine technische
+    Zusatzinfo fuer Admins und Logs (Host, Resolver- bzw. HTTP-Fehler) – nie Secret oder Token.
+    """
+
+    ok: bool
+    message: Optional[str] = None
+    code: Optional[str] = None
+    detail: Optional[str] = None
+
+    @property
+    def unavailable(self) -> bool:
+        """Stoerung auf Serverseite (Anbieter nicht erreichbar/gestoert) statt abgelehntem Token."""
+        return self.code in UNAVAILABLE_CODES
+
+    @property
+    def user_message(self) -> Optional[str]:
+        """Meldung fuer Login/Registrierung/Passwort vergessen (ohne technische Details)."""
+        if self.ok:
+            return None
+        return f"{self.message or MSG_REJECTED}{_USER_HINTS.get(self.code or '', '')}"
+
+    @property
+    def admin_message(self) -> Optional[str]:
+        """Meldung fuer den Admin-Test unter Einstellungen -> Sicherheit (mit technischem Detail)."""
+        if self.ok:
+            return None
+        base = self.message or MSG_REJECTED
+        return f"{base} Details: {self.detail}" if self.detail else base
+
+
+def set_transport_for_tests(transport: Optional[httpx.AsyncBaseTransport]) -> None:
+    global _transport
+    _transport = transport
+
+
+def verify_host(provider: Optional[str]) -> Optional[str]:
+    """Hostname des Verify-Endpunkts eines Providers (fuer DNS-Selbsttest und Logs), sonst None."""
+    url = _VERIFY_URLS.get((provider or "").strip().lower())
+    return urlsplit(url).hostname if url else None
+
+
+def _http_client() -> httpx.AsyncClient:
+    kwargs: dict[str, Any] = {"timeout": _VERIFY_TIMEOUT}
+    if _transport is not None:
+        kwargs["transport"] = _transport
+    return httpx.AsyncClient(**kwargs)
+
+
+def _short(text: object, limit: int = 200) -> str:
+    """Einzeiliger, gekuerzter Text fuer Detail und Log."""
+    out = " ".join(str(text or "").split())
+    return out if len(out) <= limit else out[: limit - 1] + "…"
+
+
+def _exc_text(exc: BaseException) -> str:
+    """Fehlertext einer Exception; bei leerem Text die tiefste Ursache, sonst der Klassenname."""
+    cur: Optional[BaseException] = exc
+    for _ in range(6):
+        if cur is None:
+            break
+        text = _short(cur)
+        if text:
+            return text
+        cur = cur.__cause__ or cur.__context__
+    return type(exc).__name__
+
+
+def _log_failure(code: str, level: int, msg: str, *args: object) -> None:
+    """Stoerungs-Log hoechstens einmal je Fehlercode und Minute (mit Zahl der unterdrueckten Meldungen)."""
+    now = time.monotonic()
+    state = _failure_log_state.setdefault(code, {})
+    last = state.get("last")
+    if last is not None and now - last < _FAILURE_LOG_INTERVAL:
+        state["suppressed"] = state.get("suppressed", 0) + 1
+        return
+    suppressed = int(state.pop("suppressed", 0))
+    state["last"] = now
+    if suppressed:
+        msg += " (%d gleiche Meldungen in der letzten Minute unterdrueckt)"
+        args = (*args, suppressed)
+    logger.log(level, msg, *args)
+
+
+def _unreachable(provider: str, host: str, exc: BaseException) -> CaptchaCheck:
+    """Verbindungsfehler einordnen; bei gescheiterter Namensaufloesung mit konkretem Hinweis loggen."""
+    from app.services.dns_selfcheck import DNS_LOG_HINT, is_name_resolution_error
+
+    text = _exc_text(exc)
+    if is_name_resolution_error(exc):
+        # typisch: Docker startete den Container vor dem Netzwerk des Hosts (Ersatz-Nameserver ohne Antwort)
+        _log_failure(CODE_UNREACHABLE, logging.ERROR,
+                     "Captcha-Anbieter %s nicht erreichbar (provider=%s): %s – Namensaufloesung gescheitert. %s",
+                     host, provider, text, DNS_LOG_HINT)
+        return CaptchaCheck(False, MSG_UNREACHABLE, CODE_UNREACHABLE,
+                            f"{host}: Namensaufloesung fehlgeschlagen ({text})")
+    _log_failure(CODE_UNREACHABLE, logging.ERROR,
+                 "Captcha-Anbieter %s nicht erreichbar (provider=%s): %s – Netzwerk, Firewall bzw. Proxy des Servers "
+                 "pruefen (Hinweise: INSTALL.md, Troubleshooting \"DNS im Container\").", host, provider, text)
+    return CaptchaCheck(False, MSG_UNREACHABLE, CODE_UNREACHABLE, f"{host}: {text}")
+
+
+async def check_captcha_token(
     provider: str,
     secret_key: str,
     token: Optional[str],
     remote_ip: Optional[str] = None,
-) -> Tuple[bool, Optional[str]]:
-    """Verifiziert ein vom Browser geliefertes Captcha-Token serverseitig.
+) -> CaptchaCheck:
+    """Verifiziert ein vom Browser geliefertes Captcha-Token serverseitig und ordnet Fehler ein.
 
-    Liefert ``(success, error_message)``. ``error_message`` ist nur bei Misserfolg
-    gesetzt und sollte in der UI angezeigt werden.
+    Fail-closed: jede Stoerung (Verbindung/DNS, Zeitueberschreitung, HTTP-Fehler, ungueltige Antwort, unerwarteter
+    Fehler) liefert ``ok=False``. Erfolg nur bei ``"success": true`` in einem JSON-Objekt.
     """
     provider = (provider or PROVIDER_NONE).strip().lower()
     if provider == PROVIDER_NONE:
-        return True, None
+        return CaptchaCheck(True)
     if provider not in _VERIFY_URLS:
-        return False, f"Unbekannter Captcha-Provider: {provider}"
+        return CaptchaCheck(False, f"Unbekannter Captcha-Provider: {provider}", CODE_CONFIG)
     if not secret_key:
-        return False, "Captcha-Secret fehlt in den Einstellungen"
+        return CaptchaCheck(False, MSG_MISSING_SECRET, CODE_CONFIG)
     if not token:
-        return False, "Captcha-Token fehlt"
+        return CaptchaCheck(False, MSG_MISSING_TOKEN, CODE_MISSING_TOKEN)
 
     payload = {"secret": secret_key, "response": token}
     if remote_ip:
         payload["remoteip"] = remote_ip
 
     url = _VERIFY_URLS[provider]
+    host = verify_host(provider) or provider
     try:
-        async with httpx.AsyncClient(timeout=_VERIFY_TIMEOUT) as client:
+        async with _http_client() as client:
             response = await client.post(url, data=payload)
-        response.raise_for_status()
-        data = response.json()
-    except httpx.TimeoutException:
-        logger.warning("Captcha-Verify Timeout (provider=%s)", provider)
-        return False, "Captcha-Server hat nicht geantwortet"
-    except Exception as exc:  # noqa: BLE001 - alle Fehler an User melden, mit Log
-        logger.error("Captcha-Verify Fehler (provider=%s): %s", provider, exc)
-        return False, "Captcha konnte nicht geprueft werden"
+    except httpx.TimeoutException as exc:
+        # ConnectTimeout umfasst auch eine haengende Namensaufloesung
+        _log_failure(CODE_TIMEOUT, logging.WARNING, "Captcha-Verify Timeout (provider=%s, host=%s, %s) – %s",
+                     provider, host, type(exc).__name__, "Netzwerk/DNS des Servers pruefen")
+        return CaptchaCheck(False, MSG_TIMEOUT, CODE_TIMEOUT,
+                            f"{host}: keine Antwort innerhalb von {_VERIFY_TIMEOUT:g} s ({type(exc).__name__})")
+    except httpx.TransportError as exc:
+        return _unreachable(provider, host, exc)
+    except Exception as exc:  # noqa: BLE001 - fail-closed, mit Log
+        _log_failure(CODE_ERROR, logging.ERROR, "Captcha-Verify Fehler (provider=%s, host=%s): %s: %s",
+                     provider, host, type(exc).__name__, _exc_text(exc))
+        return CaptchaCheck(False, MSG_ERROR, CODE_ERROR, f"{host}: {type(exc).__name__}")
 
-    success = bool(data.get("success"))
-    if success:
-        return True, None
+    if not response.is_success:  # 3xx/4xx/5xx (Redirects werden nicht verfolgt)
+        _log_failure(CODE_PROVIDER_ERROR, logging.WARNING, "Captcha-Anbieter %s antwortet mit HTTP %s (provider=%s)",
+                     host, response.status_code, provider)
+        return CaptchaCheck(False, MSG_PROVIDER_ERROR.format(status=response.status_code), CODE_PROVIDER_ERROR,
+                            f"{host}: HTTP {response.status_code}")
+    try:
+        data = response.json()
+    except ValueError:  # json.JSONDecodeError und Decodierfehler
+        data = None
+    if not isinstance(data, dict):
+        ctype = (response.headers.get("content-type") or "-").split(";")[0].strip()
+        _log_failure(CODE_INVALID_RESPONSE, logging.WARNING,
+                     "Captcha-Anbieter %s liefert keine gueltige JSON-Antwort (provider=%s, HTTP %s, %s)",
+                     host, provider, response.status_code, ctype)
+        return CaptchaCheck(False, MSG_INVALID_RESPONSE, CODE_INVALID_RESPONSE,
+                            f"{host}: HTTP {response.status_code}, Antwort ist kein JSON-Objekt ({_short(ctype, 60)})")
+
+    if data.get("success") is True:
+        return CaptchaCheck(True)
 
     # Provider-spezifische Fehler-Codes ausgeben (hilft beim Debugging in den Logs).
     error_codes = data.get("error-codes") or data.get("errorCodes") or []
+    if not isinstance(error_codes, list):
+        error_codes = [error_codes]
     logger.info("Captcha verify rejected (provider=%s, codes=%s)", provider, error_codes)
     if any(c in ("invalid-input-response", "missing-input-response", "timeout-or-duplicate")
            for c in error_codes):
-        return False, "Captcha ist abgelaufen oder ungueltig - bitte nochmal probieren"
-    return False, "Captcha-Pruefung fehlgeschlagen"
+        return CaptchaCheck(False, MSG_EXPIRED, CODE_EXPIRED)
+    codes = ", ".join(_short(c, 60) for c in error_codes[:5])
+    return CaptchaCheck(False, MSG_REJECTED, CODE_REJECTED, f"Fehlercodes des Anbieters: {codes}" if codes else None)
+
+
+async def verify_captcha_token(
+    provider: str,
+    secret_key: str,
+    token: Optional[str],
+    remote_ip: Optional[str] = None,
+) -> Tuple[bool, Optional[str]]:
+    """Verifiziert ein vom Browser geliefertes Captcha-Token serverseitig (Admin-Test unter Einstellungen).
+
+    Liefert ``(success, error_message)``. ``error_message`` ist nur bei Misserfolg gesetzt und enthaelt bei
+    Stoerungen das technische Detail (Host, Resolver-/HTTP-Fehler) – fuer Admins gedacht. Die Auth-Routen nutzen
+    ``verify_or_raise`` (Meldung ohne Detail).
+    """
+    check = await check_captcha_token(provider, secret_key, token, remote_ip)
+    return check.ok, check.admin_message
 
 
 async def verify_or_raise(
@@ -196,8 +397,10 @@ async def verify_or_raise(
 ) -> None:
     """Komfort-Wrapper fuer die Auth-Routes: lese aktuelle Settings, verify, raise HTTPException.
 
-    Macht nichts, wenn kein Captcha konfiguriert ist. Macht alle Pruefungen still,
-    wenn provider=none, und wirft sonst eine 400 mit klarer Fehlermeldung.
+    Macht nichts, wenn kein Captcha konfiguriert ist. Sonst (fail-closed):
+    - Stoerung auf Serverseite (Anbieter nicht erreichbar, Zeitueberschreitung, HTTP-Fehler, ungueltige Antwort):
+      503 mit ``detail={"message": <Text>, "code": <CODE_*>}`` (das Frontend uebersetzt den Code),
+    - abgelehntes, abgelaufenes oder fehlendes Token: 400 mit Text (wie bisher).
     """
     from fastapi import HTTPException
 
@@ -211,11 +414,14 @@ async def verify_or_raise(
     if not s["secret_key"]:
         return  # Captcha nicht konfiguriert, alles erlaubt
 
-    ok, error = await verify_captcha_token(
+    check = await check_captcha_token(
         provider=s["provider"],
         secret_key=s["secret_key"],
         token=token,
         remote_ip=remote_ip,
     )
-    if not ok:
-        raise HTTPException(status_code=400, detail=error or "Captcha-Pruefung fehlgeschlagen")
+    if check.ok:
+        return
+    if check.unavailable:
+        raise HTTPException(status_code=503, detail={"message": check.user_message, "code": check.code})
+    raise HTTPException(status_code=400, detail=check.user_message or MSG_REJECTED)
