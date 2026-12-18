@@ -71,6 +71,11 @@ SECRETS_UNREADABLE_READS = Gauge(
     "secrets_unreadable_reads", "Nicht entschluesselbare Geheimnis-Lesezugriffe seit dem Start", ["field"],
     namespace=NS, registry=REGISTRY,
 )
+# DNS-Selbsttest (3.0.1): je Zweck (captcha/smtp/oidc/ldap) alle konfigurierten Hosts aufloesbar; ohne Ziel keine Serie
+DNS_RESOLUTION_OK = Gauge(
+    "dns_resolution_ok", "Namensaufloesung der vom Panel genutzten externen Hosts klappt (1/0), gecacht", ["purpose"],
+    namespace=NS, registry=REGISTRY,
+)
 
 LOGIN_METHODS = ("password", "totp", "passkey", "oidc", "ldap")
 LOGIN_RESULTS = ("success", "failure", "rate_limited", "denied", "2fa_required")

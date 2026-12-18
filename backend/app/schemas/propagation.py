@@ -4,7 +4,8 @@
   Admin-Einstellungen ``GET/PUT /api/v1/settings/propagation`` (F12 3.2/3.3).
 - ``Metrics*``: ``GET/PUT /api/v1/settings/metrics`` und ``POST/DELETE /api/v1/settings/metrics/token`` (F13 3.4-3.7).
 - ``MonitoringStatus``: ``GET /api/v1/settings/monitoring/status`` (Bauplan [S14]: Worker-, Migrations-, Server- und
-  Geheimnis-Kurzstatus fuer Admins; ``/health`` liefert diese Details nur lokal).
+  Geheimnis-Kurzstatus fuer Admins; ``/health`` liefert diese Details nur lokal). Ab 3.0.1 mit ``dns``
+  (DNS-Selbsttest des Backends, ``services/dns_selfcheck.py``).
 """
 from __future__ import annotations
 
@@ -146,11 +147,35 @@ class SecretsShortStatus(BaseModel):
     runtime_unreadable: int = 0  # unlesbare Lesezugriffe seit dem Start (Summe)
 
 
+DnsCheckState = Literal["ok", "error", "skipped", "unknown"]
+DnsPurpose = Literal["captcha", "smtp", "oidc", "ldap"]
+
+
+class DnsCheckHost(BaseModel):
+    host: str  # Hostname aus der Konfiguration (klein, ohne Punkt am Ende)
+    purposes: list[DnsPurpose]  # wofuer das Panel den Host braucht
+
+
+class DnsCheckFailure(DnsCheckHost):
+    code: Literal["temporary", "not_found", "timeout", "error"]
+    error: str  # Meldung des Resolvers, z. B. "Temporary failure in name resolution"
+
+
+class DnsSelfcheck(BaseModel):
+    status: DnsCheckState  # skipped: kein externer Host konfiguriert; unknown: Einstellungen nicht lesbar
+    checked: list[DnsCheckHost] = Field(default_factory=list)
+    failed: list[DnsCheckFailure] = Field(default_factory=list)
+    checked_at: Optional[str] = None  # aeltestes verwendetes Ergebnis (Cache 60 s)
+    resolv_conf_default_ns: bool = False  # nur bei Fehlern: /etc/resolv.conf mit "# Used default nameservers."
+
+
 class MonitoringStatus(BaseModel):
     checked_at: str
-    ok: bool  # keine Migrationsfehler, alle Server geladen, Geheimnisse verschluesselt und lesbar, Worker laufen
+    ok: bool  # keine Migrationsfehler, alle Server geladen, Geheimnisse verschluesselt und lesbar, Worker laufen,
+    #           Namensaufloesung der genutzten externen Hosts klappt (dns.status != "error")
     version: str
     background: BackgroundStatus
     migration_errors: int  # Anzahl fehlgeschlagener Schema-/Datenmigrationen beim letzten Start
     servers_not_loaded: dict[str, str]  # Servername -> Grund (z. B. "api key unreadable")
     secrets: SecretsShortStatus
+    dns: Optional[DnsSelfcheck] = None  # DNS-Selbsttest (3.0.1)
