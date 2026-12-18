@@ -340,6 +340,9 @@ SCHEMA_STATEMENTS: list[SchemaEntry] = [
     "CREATE INDEX IF NOT EXISTS ix_audit_logs_zone_ts ON audit_logs (zone_name, `timestamp`)",
     "CREATE INDEX IF NOT EXISTS ix_audit_logs_user_id ON audit_logs (user_id)",
     "CREATE INDEX IF NOT EXISTS ix_audit_logs_revert_of_id ON audit_logs (revert_of_id)",
+    # (9b) 3.0.1: letzte endgueltige Zonenloeschung (record_history.last_final_zone_delete_id) ohne Rueckwaerts-
+    #      Scan ueber den Primaerschluessel – der las bei jedem Zonenverlauf die ganze Tabelle inkl. details.
+    "CREATE INDEX IF NOT EXISTS ix_audit_logs_zone_action_id ON audit_logs (zone_name, resource_type, action, id)",
     # (10) eindeutige externe Identitaet (F10) – nach den Spalten
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_external ON users (auth_source, external_issuer, external_id)",
 ]

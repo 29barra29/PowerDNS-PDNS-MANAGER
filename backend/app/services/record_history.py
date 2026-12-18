@@ -557,6 +557,10 @@ async def last_final_zone_delete_id(db: AsyncSession, zone: str) -> Optional[int
     Eintraege mit kleinerer oder gleicher ID gehoeren zu einer frueheren Zone gleichen Namens [D12, S12]: fuer
     Nicht-Admins ausgeblendet, nie ruecksetzbar (``zone_recreated``). Fehlt das Feld (sehr alte Eintraege), gilt
     die Loeschung als endgueltig (fail-closed).
+
+    Laeuft bei jedem Zonenverlauf. Der Index ``ix_audit_logs_zone_action_id`` (zone_name, resource_type, action, id)
+    liefert die Treffer schon absteigend nach ``id`` (3.0.1); ohne ihn waehlte MariaDB einen Rueckwaerts-Scan ueber
+    den Primaerschluessel, der ``details`` jeder Zeile der ganzen Tabelle las.
     """
     z = normalize_zone_name(zone)
     if not z:

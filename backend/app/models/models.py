@@ -100,6 +100,9 @@ class AuditLog(Base):
         Index("ix_audit_logs_zone_ts", "zone_name", "timestamp"),
         Index("ix_audit_logs_user_id", "user_id"),
         Index("ix_audit_logs_revert_of_id", "revert_of_id"),
+        # 3.0.1: Zonenloeschungen je Zone (record_history.last_final_zone_delete_id); gleiches Statement in
+        # core/database.py SCHEMA_STATEMENTS (9b) fuer bestehende Installationen.
+        Index("ix_audit_logs_zone_action_id", "zone_name", "resource_type", "action", "id"),
     )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
