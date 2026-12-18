@@ -1,9 +1,9 @@
 """Erzeugt eine 2.4.1-Datenbank mit Testdaten fuer den Upgrade-Test (2.4.1 -> 3.0).
 
-Laeuft im Werkzeug-Container (compose-Dienst ``tools``) mit dem Quellstand v2.4.1 auf dem
-PYTHONPATH (``upgrade-241-to-30.sh`` legt ihn per ``git archive`` an und setzt
-``PYTHONPATH=/legacy/backend``). Dadurch entstehen Schema (``init_db`` von 2.4.1), Passwort-Hashes
-und Token-Hashes exakt so, wie 2.4.1 sie schreibt.
+Laeuft im Werkzeug-Container (compose-Dienst ``tools``) mit dem **Altstand-Image** (``upgrade-241-to-30.sh``
+baut es per ``git archive v2.4.1`` mit dem Dockerfile von 2.4.1 und setzt ``PYTHONPATH=/app``), also mit Code
+und Paketen von 2.4.1. Dadurch entstehen Schema (``init_db`` von 2.4.1), Passwort-Hashes und Token-Hashes
+exakt so, wie 2.4.1 sie schreibt.
 
 Aufruf (im Container):
     python /e2e/seed_241.py --out /state/seed.json [--expect-version 2.4.1]

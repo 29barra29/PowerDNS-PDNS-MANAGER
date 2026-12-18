@@ -48,7 +48,7 @@ Zusätzlich (in der CI wöchentlich automatisch und manuell über „Run workflo
 
 ```bash
 scripts/e2e/run-e2e.sh                       # Neuinstallation gegen MariaDB, zwei PowerDNS-Server, Webhook-Empfänger
-scripts/e2e/upgrade-241-to-30.sh --no-build  # Update einer 2.4.1-Datenbank (--with-downgrade: inkl. Downgrade-Weg)
+scripts/e2e/upgrade-241-to-30.sh --no-build  # Update einer 2.4.1-Datenbank (Seed im 2.4.1-Image; --with-downgrade: inkl. Downgrade-Weg)
 scripts/e2e/run-e2e.sh --no-build --ui       # zusätzlich UI-Smoke-Tests (Playwright/Chromium im Container)
 scripts/e2e/static-checks.sh                 # statische Regeln (Shell-Syntax, Router-Ordnung, Route-Policy, Audit, Rollenprüfung, Sprachdateien …)
 ```
