@@ -51,7 +51,10 @@ function dialog(page, title) {
   return all.filter({ hasText: re }).last()
 }
 
-/** Modal ohne role="dialog" (aeltere Dialoge: Karte .glass-card mit Ueberschrift). */
+/**
+ * Dialog ueber seine Karte (.glass-card mit Ueberschrift, exakter Titel). Seit 3.0.1 haben alle Dialoge
+ * role="dialog" – neue Specs nutzen dialog(); modal() bleibt fuer bestehende Specs (z. B. Record-Dialog).
+ */
 function modal(page, title) {
   const re = title instanceof RegExp ? title : exact(title)
   return page.locator('.glass-card').filter({ has: page.getByRole('heading', { name: re }) }).last()

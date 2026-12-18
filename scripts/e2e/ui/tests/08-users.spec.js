@@ -7,7 +7,7 @@
 const { test, expect } = require('../fixtures/test')
 const { PanelApi, receiver, unique, strongPassword } = require('../fixtures/api')
 const { t, exact } = require('../fixtures/i18n')
-const { field, modal, dialog, acceptNextConfirm, loginViaUi, expectLoggedIn, expectFocusInside } = require('../fixtures/ui')
+const { field, dialog, acceptNextConfirm, loginViaUi, expectLoggedIn, expectFocusInside } = require('../fixtures/ui')
 const { db } = require('../fixtures/db')
 const { ADMIN_PASSWORD } = require('../fixtures/env')
 
@@ -42,7 +42,7 @@ test.describe('Benutzerverwaltung', () => {
 
     await page.goto('/users')
     await page.getByRole('button', { name: t('users.newUser') }).click()
-    const create = modal(page, t('users.createUser'))
+    const create = dialog(page, t('users.createUser'))
     await field(create, t('users.username')).fill(username)
     await field(create, t('users.displayName')).fill(`UI ${username}`)
     await field(create, t('users.email')).fill(`${username}@example.com`)

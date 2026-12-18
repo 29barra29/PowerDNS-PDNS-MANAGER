@@ -4,7 +4,7 @@
 const { test, expect } = require('../fixtures/test')
 const { PanelApi, uniqueZone } = require('../fixtures/api')
 const { t, exact, pattern } = require('../fixtures/i18n')
-const { zonePath, dialog, modal, rowWith, expectFocusInside, expectFocusTrapped, expectDialogOnTop } = require('../fixtures/ui')
+const { zonePath, dialog, rowWith, expectFocusInside, expectFocusTrapped, expectDialogOnTop } = require('../fixtures/ui')
 
 /**
  * Standardpruefung eines Dialogs. opts: escCloses (Default true).
@@ -152,24 +152,50 @@ test.describe('Dialoge: Lage, Fokus, ESC', () => {
     await expect(opener).toBeFocused()
   })
 
-  // Aeltere Dialoge ohne role="dialog" (Karte .glass-card mit Ueberschrift): nur die Lage wird geprueft
-  test('Aeltere Dialoge (Server, Vorlagen, ACME, Zone, Benutzer, Record) liegen ueber der Seite', async ({ page, adminApi }) => {
+  // 3.0.1 (Paket Dialog-Fokus): Benutzer anlegen, Zonen zuweisen, Vorlage und ACME-Token haben role="dialog" ueber
+  // lib/useDialogFocus -> volle Pruefung (Lage, Fokus im Dialog, Fokusfalle, ESC, Fokus zurueck zum Ausloeser)
+  test('Benutzer, Vorlagen, ACME (seit 3.0.1 mit role="dialog"): Fokus, ESC, Rueckgabe', async ({ page }) => {
+    const cases = [
+      ['/users', 'users.newUser', 'users.createUser'],
+      ['/settings?tab=templates', 'templates.newTemplate', 'templates.createNewTemplate'],
+      ['/settings?tab=acme', 'settings.acme.newToken', 'settings.acme.newToken'],
+    ]
+    for (const [path, openerKey, titleKey] of cases) {
+      await test.step(path, async () => {
+        await page.goto(path)
+        const opener = page.getByRole('main').getByRole('button', { name: t(openerKey) }).first()
+        await checkDialog(page, opener, dialog(page, t(titleKey)))
+      })
+    }
+  })
+
+  test('Zonen zuweisen (Benutzer ohne Admin-Rolle): Fokus, ESC, Rueckgabe', async ({ page, adminApi }) => {
+    const user = await adminApi.createUser()
+    try {
+      await page.goto('/users')
+      const card = page.locator('.glass-card').filter({ has: page.getByRole('heading', { name: user.username, exact: true }) })
+      await checkDialog(page, card.getByRole('button', { name: t('users.assignZones') }), dialog(page, t('users.assignZones')))
+    } finally {
+      await adminApi.deleteUser(user.id)
+    }
+  })
+
+  // Server-, Zonen- und Record-Dialog (alle mit role="dialog"): hier nur die Lage ueber der Seite; Fokus und ESC
+  // pruefen fuer "Neue Zone" der eigene Test oben, fuer den Record-Dialog die Specs 03/16
+  test('Server-, Zonen- und Record-Dialog liegen ueber der Seite', async ({ page, adminApi }) => {
     const zone = uniqueZone('ui-dlg-old')
     zones.push(zone)
     await adminApi.createZone(zone)
     const cases = [
       ['/settings?tab=servers', 'settingsMore.addServer', 'settingsMore.addNewServer'],
-      ['/settings?tab=templates', 'templates.newTemplate', 'templates.createNewTemplate'],
-      ['/settings?tab=acme', 'settings.acme.newToken', 'settings.acme.newToken'],
       ['/zones', 'zones.newZone', 'zones.createZone'],
-      ['/users', 'users.newUser', 'users.createUser'],
       [zonePath(zone), 'zoneDetail.addRecord', 'zoneDetail.addRecord'],
     ]
     const problems = []
     for (const [path, openerKey, titleKey] of cases) {
       await page.goto(path)
       await page.getByRole('main').getByRole('button', { name: t(openerKey) }).first().click()
-      const box = modal(page, t(titleKey))
+      const box = dialog(page, t(titleKey))
       await expect(box).toBeVisible()
       try {
         await expectDialogOnTop(box)
