@@ -513,17 +513,16 @@ def test_oidc_link_callback_rejected_after_access_revocation(env, oidc, detached
 
 def test_oidc_state_without_iat_fails_closed_only_after_revocation(env, oidc):
     """Alt-State ohne iat (vor dem Update gestartet, max. 10 min): ohne Widerruf weiter gueltig, nach Widerruf nicht."""
-    from jose import jwt as jose_jwt
+    from app.core.auth import decode_token, encode_token
 
     env.set_settings(**OIDC_ON)
     bob = env.add_user("bob")
 
     def legacy_cookie(state):
         tok = state_cookie("link", state=state, user=bob)["Cookie"].split("=", 1)[1]
-        payload = jose_jwt.get_unverified_claims(tok)
+        payload = decode_token(tok)
         payload.pop("iat")
-        return {"Cookie": "pdnsmgr_oidc=" + jose_jwt.encode(payload, settings.JWT_SECRET_KEY,
-                                                            algorithm=settings.JWT_ALGORITHM)}
+        return {"Cookie": "pdnsmgr_oidc=" + encode_token(payload)}
 
     from app.services import access_revocation
     bob.sessions_revoked_at = access_revocation.session_revocation_time()

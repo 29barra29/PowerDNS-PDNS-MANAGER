@@ -27,13 +27,12 @@ from typing import Any, Callable, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
-from jose import jwt as jose_jwt
 from joserfc import jwt
 from joserfc.errors import ClaimError, InvalidKeyIdError, JoseError
 from joserfc.jwk import KeySet
 from joserfc.jws import JWSRegistry
 
-from app.core.auth import decode_token, password_version
+from app.core.auth import decode_token, encode_token, password_version
 from app.core.config import settings
 from app.services.sso_provisioning import ExternalProfile
 from app.services.sso_settings import OidcCfg, SsoConfig, insecure_allowed, redirect_uri
@@ -327,7 +326,7 @@ def create_oidc_state_token(*, state: str, nonce: str, code_verifier: str, issue
         payload["uid"] = int(user_id)
     if pwv is not None:
         payload["pwv"] = pwv
-    return jose_jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return encode_token(payload)
 
 
 def decode_oidc_state_token(token: Optional[str]) -> Optional[dict]:
