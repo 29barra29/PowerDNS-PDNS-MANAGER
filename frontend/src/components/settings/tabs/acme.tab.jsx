@@ -1,11 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, Loader2, X, Key } from 'lucide-react'
 import api from '../../../api'
 import { useDateFormat } from '../../../lib/useDateFormat'
+import { useDialogFocus } from '../../../lib/useDialogFocus'
 import ModalErrorBanner from '../../ModalErrorBanner'
 import OneTimeSecretModal from '../../OneTimeSecretModal'
 import { useSettings } from '../settingsContext'
+import ModalPortal from '../../common/ModalPortal'
 
 // eslint-disable-next-line react-refresh/only-export-components -- Slot-Metadaten (Plan B.14)
 export const tab = { id: 'acme', order: 80, labelKey: 'settings.acme.tab', icon: Key, adminOnly: true }
@@ -13,6 +15,7 @@ export const tab = { id: 'acme', order: 80, labelKey: 'settings.acme.tab', icon:
 // Tab "ACME / Auto-TLS".
 // F8 (Welle 1): Fehler beim Anlegen erscheinen im Dialog (C02, N21); Datum in der UI-Sprache (A12); der neue
 // Token wird ueber OneTimeSecretModal angezeigt (Kopieren mit sichtbarem Erfolg/Fehler, nur per Button schliessbar).
+// 3.0.1: Anlegen-Dialog mit role="dialog" ueber lib/useDialogFocus und ModalPortal (wie der Server-Dialog).
 export default function AcmeTab({ active }) {
     const { t } = useTranslation()
     const { fmtDateTime } = useDateFormat()
@@ -112,6 +115,13 @@ export default function AcmeTab({ active }) {
         setAcmeShowForm(false)
         setAcmeModalError('')
     }
+
+    // Anlegen-Dialog: Fokus beim Oeffnen, Tab-Falle, ESC (nicht waehrend des Anlegens) und Fokus-Rueckgabe an den
+    // Ausloeser ueber lib/useDialogFocus. Nach dem Anlegen schliesst er im selben Schritt, in dem die Einmal-Anzeige
+    // aufgeht: der Fokus geht zuerst an den Knopf "Neuer Token" zurueck, die Einmal-Anzeige merkt ihn sich als
+    // Ausloeser und gibt ihn beim Schliessen wieder dorthin.
+    const createTitleId = useId()
+    const createDialogRef = useDialogFocus({ active: acmeShowForm, onClose: closeCreateForm, canClose: !savingAcmeToken })
 
     async function handleDeleteAcmeToken(id, name) {
         if (!window.confirm(t('settings.acme.confirmDelete', { name }))) return
@@ -243,75 +253,85 @@ certbot certonly \\
 
             {/* Create-Modal */}
             {acmeShowForm && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={(e) => { if (e.target === e.currentTarget) closeCreateForm() }}>
-                    <div className="glass-card p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-lg font-semibold text-text-primary">{t('settings.acme.newToken')}</h3>
-                            <button type="button" onClick={closeCreateForm} className="p-1 text-text-muted hover:text-text-primary" title={t('common.close')} aria-label={t('common.close')}>
-                                <X className="w-5 h-5" />
-                            </button>
+                <ModalPortal>
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={(e) => { if (e.target === e.currentTarget) closeCreateForm() }}>
+                        <div
+                            ref={createDialogRef}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby={createTitleId}
+                            className="glass-card p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto"
+                        >
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 id={createTitleId} className="text-lg font-semibold text-text-primary">{t('settings.acme.newToken')}</h3>
+                                <button type="button" onClick={closeCreateForm} disabled={savingAcmeToken} className="p-1 text-text-muted hover:text-text-primary disabled:opacity-50" title={t('common.close')} aria-label={t('common.close')}>
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+                            <ModalErrorBanner message={acmeModalError} onClose={() => setAcmeModalError('')} />
+                            <form onSubmit={handleCreateAcmeToken} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-text-primary mb-1">{t('settings.acme.formName')}</label>
+                                    <input
+                                        type="text"
+                                        value={acmeForm.name}
+                                        onChange={(e) => setAcmeForm(f => ({ ...f, name: e.target.value }))}
+                                        placeholder={t('settings.acme.formNamePlaceholder')}
+                                        required
+                                        maxLength={100}
+                                        className="w-full px-3 py-2 bg-bg-secondary border border-border rounded-lg text-sm text-text-primary"
+                                        data-autofocus
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-text-primary mb-1">{t('settings.acme.formZones')}</label>
+                                    <p className="text-xs text-text-muted mb-2">{t('settings.acme.formZonesHint')}</p>
+                                    {acmeAvailableZones.length === 0 ? (
+                                        <div className="text-sm text-text-muted italic p-3 border border-border rounded-lg bg-bg-secondary/40">
+                                            {t('settings.acme.noZones')}
+                                        </div>
+                                    ) : (
+                                        <div className="max-h-48 overflow-y-auto border border-border rounded-lg bg-bg-secondary/40 divide-y divide-border">
+                                            {acmeAvailableZones.map((z) => {
+                                                const checked = acmeForm.allowed_zones.includes(z.name)
+                                                return (
+                                                    <label key={`${z.server}:${z.name}`} className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-bg-hover">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            onChange={() => toggleAcmeZone(z.name)}
+                                                            className="rounded border-border"
+                                                        />
+                                                        <span className="text-sm text-text-primary break-all">{z.name}</span>
+                                                        <span className="ml-auto text-xs text-text-muted shrink-0">{z.server}</span>
+                                                    </label>
+                                                )
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="flex flex-col sm:flex-row gap-2 sm:justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={closeCreateForm}
+                                        disabled={savingAcmeToken}
+                                        className="px-4 py-2 bg-bg-secondary hover:bg-bg-hover text-text-primary rounded-lg text-sm font-medium disabled:opacity-50"
+                                    >
+                                        {t('common.cancel')}
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={savingAcmeToken || !acmeForm.name.trim() || acmeForm.allowed_zones.length === 0}
+                                        className="px-4 py-2 bg-gradient-to-r from-accent to-accent-light hover:from-accent-light hover:to-accent text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2"
+                                    >
+                                        {savingAcmeToken ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                                        {t('settings.acme.create')}
+                                    </button>
+                                </div>
+                            </form>
                         </div>
-                        <ModalErrorBanner message={acmeModalError} onClose={() => setAcmeModalError('')} />
-                        <form onSubmit={handleCreateAcmeToken} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-text-primary mb-1">{t('settings.acme.formName')}</label>
-                                <input
-                                    type="text"
-                                    value={acmeForm.name}
-                                    onChange={(e) => setAcmeForm(f => ({ ...f, name: e.target.value }))}
-                                    placeholder={t('settings.acme.formNamePlaceholder')}
-                                    required
-                                    maxLength={100}
-                                    className="w-full px-3 py-2 bg-bg-secondary border border-border rounded-lg text-sm text-text-primary"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-text-primary mb-1">{t('settings.acme.formZones')}</label>
-                                <p className="text-xs text-text-muted mb-2">{t('settings.acme.formZonesHint')}</p>
-                                {acmeAvailableZones.length === 0 ? (
-                                    <div className="text-sm text-text-muted italic p-3 border border-border rounded-lg bg-bg-secondary/40">
-                                        {t('settings.acme.noZones')}
-                                    </div>
-                                ) : (
-                                    <div className="max-h-48 overflow-y-auto border border-border rounded-lg bg-bg-secondary/40 divide-y divide-border">
-                                        {acmeAvailableZones.map((z) => {
-                                            const checked = acmeForm.allowed_zones.includes(z.name)
-                                            return (
-                                                <label key={`${z.server}:${z.name}`} className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-bg-hover">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={checked}
-                                                        onChange={() => toggleAcmeZone(z.name)}
-                                                        className="rounded border-border"
-                                                    />
-                                                    <span className="text-sm text-text-primary break-all">{z.name}</span>
-                                                    <span className="ml-auto text-xs text-text-muted shrink-0">{z.server}</span>
-                                                </label>
-                                            )
-                                        })}
-                                    </div>
-                                )}
-                            </div>
-                            <div className="flex flex-col sm:flex-row gap-2 sm:justify-end">
-                                <button
-                                    type="button"
-                                    onClick={closeCreateForm}
-                                    className="px-4 py-2 bg-bg-secondary hover:bg-bg-hover text-text-primary rounded-lg text-sm font-medium"
-                                >
-                                    {t('common.cancel')}
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={savingAcmeToken || !acmeForm.name.trim() || acmeForm.allowed_zones.length === 0}
-                                    className="px-4 py-2 bg-gradient-to-r from-accent to-accent-light hover:from-accent-light hover:to-accent text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2"
-                                >
-                                    {savingAcmeToken ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                                    {t('settings.acme.create')}
-                                </button>
-                            </div>
-                        </form>
                     </div>
-                </div>
+                </ModalPortal>
             )}
 
             {/* Frisch erstellter Token - nur jetzt im Klartext sichtbar; schliessen nur ueber den Button */}

@@ -1,13 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, Pencil, Loader2, X, Copy, Star } from 'lucide-react'
 import api from '../../../api'
 import { ALL_RECORD_TYPE_KEYS, TEMPLATE_CONTENT_PLACEHOLDERS } from '../../../constants/dnsRecordTypes'
 import { TTL_MAX, TTL_MIN, formatTtl, isValidTtl, parseTtl } from '../../../lib/ttl.js'
+import { useDialogFocus } from '../../../lib/useDialogFocus'
 import DnsRecordTypeHint from '../../DnsRecordTypeHint'
 import ModalErrorBanner from '../../ModalErrorBanner'
 import TtlInput from '../../TtlInput'
 import { useSettings } from '../settingsContext'
+import ModalPortal from '../../common/ModalPortal'
 
 // eslint-disable-next-line react-refresh/only-export-components -- Slot-Metadaten (Plan B.14)
 export const tab = { id: 'templates', order: 40, labelKey: 'settings.templates', icon: Copy, adminOnly: true }
@@ -15,6 +17,7 @@ export const tab = { id: 'templates', order: 40, labelKey: 'settings.templates',
 // Tab "Vorlagen" (Zonen-Vorlagen).
 // F8 (Welle 1): Standard- und Record-TTL ueber TtlInput mit den Grenzen 60..604800 wie im Backend (D10, F8 3.8);
 // Texte uebersetzt (A11); Dialog-Fehler ueber ModalErrorBanner (C05).
+// 3.0.1: Vorlagen-Dialog mit role="dialog" ueber lib/useDialogFocus und ModalPortal (wie der Server-Dialog).
 export default function TemplatesTab() {
     const { t } = useTranslation()
     const { notify, isAdmin } = useSettings()
@@ -38,8 +41,10 @@ export default function TemplatesTab() {
     const [newRecord, setNewRecord] = useState({ ...emptyRecord })
 
 
-    async function loadTemplates() {
-        setLoadingTemplates(true)
+    // quiet: Liste beim Neuladen stehen lassen (kein Lade-Spinner), damit z. B. der Knopf "Bearbeiten" der Zeile
+    // erhalten bleibt und der Fokus nach dem Speichern dorthin zurueckkehren kann (useDialogFocus).
+    async function loadTemplates({ quiet = false } = {}) {
+        if (!quiet) setLoadingTemplates(true)
         try {
             const data = await api.getTemplates()
             setTemplates(data.templates || [])
@@ -77,6 +82,10 @@ export default function TemplatesTab() {
         setShowTemplateForm(false)
         setTemplateModalError('')
     }
+
+    // Fokus beim Oeffnen (Name), Tab-Falle, ESC (nicht waehrend des Speicherns) und Fokus-Rueckgabe an den Ausloeser
+    const templateTitleId = useId()
+    const templateDialogRef = useDialogFocus({ active: showTemplateForm, onClose: closeTemplateModal, canClose: !savingTemplate })
 
     function addRecordToTemplate() {
         if (!newRecord.content.trim()) return
@@ -131,7 +140,7 @@ export default function TemplatesTab() {
                 setSuccess(t('settings.templateCreated'))
             }
             closeTemplateModal()
-            loadTemplates()
+            loadTemplates({ quiet: true })
         } catch (err) {
             setTemplateModalError(err.message)
         } finally {
@@ -228,167 +237,176 @@ export default function TemplatesTab() {
 
         {/* =================== TEMPLATE FORM MODAL =================== */}
         {showTemplateForm && (
-            <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
-                onClick={() => { if (!savingTemplate) closeTemplateModal() }}
-            >
-                <div className="glass-card p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-                    <div className="flex items-center justify-between mb-5">
-                        <h2 className="text-lg font-bold text-text-primary">
-                            {editTemplateId ? t('templates.editTemplate') : t('templates.createNewTemplate')}
-                        </h2>
-                        <button onClick={closeTemplateModal} className="p-1 rounded-lg hover:bg-bg-hover text-text-muted" title={t('common.close')} aria-label={t('common.close')}>
-                            <X className="w-5 h-5" />
-                        </button>
-                    </div>
-
-                    <ModalErrorBanner message={templateModalError} onClose={() => setTemplateModalError('')} />
-
-                    <form onSubmit={handleSaveTemplate} className="space-y-4">
-                        {/* Name & Beschreibung */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">{t('templates.templateName')} *</label>
-                                <input type="text" value={templateForm.name} onChange={e => setTemplateForm({ ...templateForm, name: e.target.value })}
-                                    placeholder={t('templates.templateNamePlaceholder')} className="w-full px-3 py-2 text-sm" required />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">{t('templates.description')}</label>
-                                <input type="text" value={templateForm.description} onChange={e => setTemplateForm({ ...templateForm, description: e.target.value })}
-                                    placeholder={t('templates.descriptionPlaceholder')} className="w-full px-3 py-2 text-sm" />
-                            </div>
+            <ModalPortal>
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+                    onClick={() => { if (!savingTemplate) closeTemplateModal() }}
+                >
+                    <div
+                        ref={templateDialogRef}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby={templateTitleId}
+                        className="glass-card p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between mb-5">
+                            <h2 id={templateTitleId} className="text-lg font-bold text-text-primary">
+                                {editTemplateId ? t('templates.editTemplate') : t('templates.createNewTemplate')}
+                            </h2>
+                            <button type="button" onClick={closeTemplateModal} disabled={savingTemplate} className="p-1 rounded-lg hover:bg-bg-hover text-text-muted disabled:opacity-50" title={t('common.close')} aria-label={t('common.close')}>
+                                <X className="w-5 h-5" />
+                            </button>
                         </div>
 
-                        {/* Nameservers */}
-                        <div>
-                            <label className="block text-sm font-medium text-text-secondary mb-1">{t('templates.nameservers')}</label>
-                            <textarea value={templateForm.nameservers} onChange={e => setTemplateForm({ ...templateForm, nameservers: e.target.value })}
-                                placeholder="ns1.example.com., ns2.example.com." className="w-full px-3 py-2 text-sm min-h-[60px]" />
-                            <p className="text-xs text-text-muted mt-1">{t('templates.nameserversHint')}</p>
-                        </div>
+                        <ModalErrorBanner message={templateModalError} onClose={() => setTemplateModalError('')} />
 
-                        {/* Kind, SOA-EDIT-API, TTL */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">{t('dashboard.type')}</label>
-                                <select value={templateForm.kind} onChange={e => setTemplateForm({ ...templateForm, kind: e.target.value })} className="w-full px-3 py-2 text-sm">
-                                    <option value="Native">Native</option>
-                                    <option value="Master">Master</option>
-                                    <option value="Slave">Slave</option>
-                                </select>
+                        <form onSubmit={handleSaveTemplate} className="space-y-4">
+                            {/* Name & Beschreibung */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">{t('templates.templateName')} *</label>
+                                    <input type="text" value={templateForm.name} onChange={e => setTemplateForm({ ...templateForm, name: e.target.value })}
+                                        placeholder={t('templates.templateNamePlaceholder')} className="w-full px-3 py-2 text-sm" required data-autofocus />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">{t('templates.description')}</label>
+                                    <input type="text" value={templateForm.description} onChange={e => setTemplateForm({ ...templateForm, description: e.target.value })}
+                                        placeholder={t('templates.descriptionPlaceholder')} className="w-full px-3 py-2 text-sm" />
+                                </div>
                             </div>
+
+                            {/* Nameservers */}
                             <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">SOA-EDIT-API</label>
-                                <select value={templateForm.soa_edit_api} onChange={e => setTemplateForm({ ...templateForm, soa_edit_api: e.target.value })} className="w-full px-3 py-2 text-sm">
-                                    <option value="DEFAULT">DEFAULT</option>
-                                    <option value="INCEPTION-INCREMENT">INCEPTION-INCREMENT</option>
-                                    <option value="EPOCH">EPOCH</option>
-                                </select>
+                                <label className="block text-sm font-medium text-text-secondary mb-1">{t('templates.nameservers')}</label>
+                                <textarea value={templateForm.nameservers} onChange={e => setTemplateForm({ ...templateForm, nameservers: e.target.value })}
+                                    placeholder="ns1.example.com., ns2.example.com." className="w-full px-3 py-2 text-sm min-h-[60px]" />
+                                <p className="text-xs text-text-muted mt-1">{t('templates.nameserversHint')}</p>
                             </div>
-                            <div>
-                                <label htmlFor="template-default-ttl" className="block text-sm font-medium text-text-secondary mb-1">{t('templates.defaultTtl')}</label>
-                                <TtlInput
-                                    id="template-default-ttl"
-                                    value={templateForm.default_ttl}
-                                    onChange={(v) => setTemplateForm((f) => ({ ...f, default_ttl: v }))}
-                                />
+
+                            {/* Kind, SOA-EDIT-API, TTL */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">{t('dashboard.type')}</label>
+                                    <select value={templateForm.kind} onChange={e => setTemplateForm({ ...templateForm, kind: e.target.value })} className="w-full px-3 py-2 text-sm">
+                                        <option value="Native">Native</option>
+                                        <option value="Master">Master</option>
+                                        <option value="Slave">Slave</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">SOA-EDIT-API</label>
+                                    <select value={templateForm.soa_edit_api} onChange={e => setTemplateForm({ ...templateForm, soa_edit_api: e.target.value })} className="w-full px-3 py-2 text-sm">
+                                        <option value="DEFAULT">DEFAULT</option>
+                                        <option value="INCEPTION-INCREMENT">INCEPTION-INCREMENT</option>
+                                        <option value="EPOCH">EPOCH</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="template-default-ttl" className="block text-sm font-medium text-text-secondary mb-1">{t('templates.defaultTtl')}</label>
+                                    <TtlInput
+                                        id="template-default-ttl"
+                                        value={templateForm.default_ttl}
+                                        onChange={(v) => setTemplateForm((f) => ({ ...f, default_ttl: v }))}
+                                    />
+                                </div>
                             </div>
-                        </div>
 
-                        {/* Standard-Vorlage Checkbox */}
-                        <label className="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" checked={templateForm.is_default} onChange={e => setTemplateForm({ ...templateForm, is_default: e.target.checked })} className="w-4 h-4 rounded" />
-                            <span className="text-sm text-text-secondary">{t('settings.defaultTemplate')}</span>
-                        </label>
+                            {/* Standard-Vorlage Checkbox */}
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" checked={templateForm.is_default} onChange={e => setTemplateForm({ ...templateForm, is_default: e.target.checked })} className="w-4 h-4 rounded" />
+                                <span className="text-sm text-text-secondary">{t('settings.defaultTemplate')}</span>
+                            </label>
 
-                        {/* Records */}
-                        <div className="border-t border-border pt-4">
-                            <h3 className="text-sm font-semibold text-text-primary mb-3">{t('templates.standardDnsRecords')}</h3>
-                            <p className="text-xs text-text-muted mb-3">{t('settings.templateRecordsHint')}</p>
+                            {/* Records */}
+                            <div className="border-t border-border pt-4">
+                                <h3 className="text-sm font-semibold text-text-primary mb-3">{t('templates.standardDnsRecords')}</h3>
+                                <p className="text-xs text-text-muted mb-3">{t('settings.templateRecordsHint')}</p>
 
-                            {/* Existing records */}
-                            {templateForm.records.length > 0 && (
-                                <div className="space-y-1 mb-3">
-                                    {templateForm.records.map((r, i) => (
-                                        <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-bg-primary border border-border text-sm">
-                                            <span className="font-mono text-text-secondary flex-1">
-                                                <span className="text-accent-light">{r.name}</span>{' '}
-                                                <span className="text-text-muted">{r.type}</span>{' '}
-                                                {r.prio != null && <span className="text-warning">{r.prio} </span>}
-                                                <span className="text-text-primary">{r.content}</span>{' '}
-                                                <span className="text-text-muted">TTL:{r.ttl}</span>
-                                            </span>
-                                            <button type="button" onClick={() => removeRecordFromTemplate(i)} className="p-1 rounded hover:bg-danger/10 text-text-muted hover:text-danger" title={t('common.delete')} aria-label={t('common.delete')}>
-                                                <Trash2 className="w-3 h-3" />
+                                {/* Existing records */}
+                                {templateForm.records.length > 0 && (
+                                    <div className="space-y-1 mb-3">
+                                        {templateForm.records.map((r, i) => (
+                                            <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-bg-primary border border-border text-sm">
+                                                <span className="font-mono text-text-secondary flex-1">
+                                                    <span className="text-accent-light">{r.name}</span>{' '}
+                                                    <span className="text-text-muted">{r.type}</span>{' '}
+                                                    {r.prio != null && <span className="text-warning">{r.prio} </span>}
+                                                    <span className="text-text-primary">{r.content}</span>{' '}
+                                                    <span className="text-text-muted">TTL:{r.ttl}</span>
+                                                </span>
+                                                <button type="button" onClick={() => removeRecordFromTemplate(i)} className="p-1 rounded hover:bg-danger/10 text-text-muted hover:text-danger" title={t('common.delete')} aria-label={t('common.delete')}>
+                                                    <Trash2 className="w-3 h-3" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {/* Add new record row – flex-wrap, genug Platz für Prio (nur MX) */}
+                                <div className="space-y-2">
+                                    <div className="flex flex-wrap items-start gap-3">
+                                        <div className="min-w-[7rem] w-[28%] max-w-[10rem] shrink-0">
+                                            <label className="block text-xs font-medium text-text-secondary mb-1">{t('zoneDetail.name')}</label>
+                                            <input type="text" value={newRecord.name} onChange={e => setNewRecord({ ...newRecord, name: e.target.value })}
+                                                placeholder="@" className="w-full h-9 px-2.5 text-xs rounded-lg border border-border bg-bg-primary" />
+                                        </div>
+                                        <div className="min-w-[5.5rem] w-24 shrink-0">
+                                            <label className="block text-xs font-medium text-text-secondary mb-1">{t('dashboard.type')}</label>
+                                            <select value={newRecord.type} onChange={e => setNewRecord({ ...newRecord, type: e.target.value })} className="w-full h-9 px-2 text-xs rounded-lg border border-border bg-bg-primary">
+                                                {ALL_RECORD_TYPE_KEYS.map((tp) => (
+                                                    <option key={tp} value={tp}>{tp}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div className="min-w-[12rem] flex-1 basis-[min(100%,18rem)]">
+                                            <label className="block text-xs font-medium text-text-secondary mb-1">
+                                                {t(`templates.recordLabel${newRecord.type}`, { defaultValue: t('templates.recordLabelRdata') })}
+                                            </label>
+                                            <input type="text" value={newRecord.content} onChange={e => setNewRecord({ ...newRecord, content: e.target.value })}
+                                                placeholder={TEMPLATE_CONTENT_PLACEHOLDERS[newRecord.type] || '…'}
+                                                className="w-full min-w-0 h-9 px-2.5 text-xs rounded-lg border border-border bg-bg-primary" />
+                                        </div>
+                                        <div className="min-w-[12rem] w-56 shrink-0">
+                                            <label htmlFor="template-record-ttl" className="block text-xs font-medium text-text-secondary mb-1">{t('zoneDetail.ttl')}</label>
+                                            <TtlInput
+                                                id="template-record-ttl"
+                                                value={newRecord.ttl}
+                                                onChange={(v) => setNewRecord((r) => ({ ...r, ttl: v }))}
+                                            />
+                                        </div>
+                                        {newRecord.type === 'MX' && (
+                                            <div className="min-w-[6.5rem] w-28 shrink-0">
+                                                <label className="block text-xs font-medium text-text-secondary mb-1">{t('zoneDetail.fieldPriority')}</label>
+                                                <input type="number" value={newRecord.prio ?? ''} onChange={e => setNewRecord({ ...newRecord, prio: parseInt(e.target.value, 10) || 0 })}
+                                                    placeholder="10" className="w-full h-9 px-2.5 text-xs rounded-lg border border-border bg-bg-primary" />
+                                            </div>
+                                        )}
+                                        <div className="min-w-[8.5rem] shrink-0 self-start">
+                                            <label className="block text-xs font-medium text-text-secondary mb-1 opacity-0 pointer-events-none select-none" aria-hidden="true">.</label>
+                                            <button type="button" onClick={addRecordToTemplate}
+                                                className="w-full h-9 px-3 text-xs font-medium border border-accent/40 text-accent-light rounded-lg hover:bg-accent/10 flex items-center justify-center gap-1">
+                                                <Plus className="w-3.5 h-3.5" /> {t('settings.add')}
                                             </button>
                                         </div>
-                                    ))}
+                                    </div>
+                                    <DnsRecordTypeHint recordType={newRecord.type} compact />
                                 </div>
-                            )}
-
-                            {/* Add new record row – flex-wrap, genug Platz für Prio (nur MX) */}
-                            <div className="space-y-2">
-                                <div className="flex flex-wrap items-start gap-3">
-                                    <div className="min-w-[7rem] w-[28%] max-w-[10rem] shrink-0">
-                                        <label className="block text-xs font-medium text-text-secondary mb-1">{t('zoneDetail.name')}</label>
-                                        <input type="text" value={newRecord.name} onChange={e => setNewRecord({ ...newRecord, name: e.target.value })}
-                                            placeholder="@" className="w-full h-9 px-2.5 text-xs rounded-lg border border-border bg-bg-primary" />
-                                    </div>
-                                    <div className="min-w-[5.5rem] w-24 shrink-0">
-                                        <label className="block text-xs font-medium text-text-secondary mb-1">{t('dashboard.type')}</label>
-                                        <select value={newRecord.type} onChange={e => setNewRecord({ ...newRecord, type: e.target.value })} className="w-full h-9 px-2 text-xs rounded-lg border border-border bg-bg-primary">
-                                            {ALL_RECORD_TYPE_KEYS.map((tp) => (
-                                                <option key={tp} value={tp}>{tp}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                    <div className="min-w-[12rem] flex-1 basis-[min(100%,18rem)]">
-                                        <label className="block text-xs font-medium text-text-secondary mb-1">
-                                            {t(`templates.recordLabel${newRecord.type}`, { defaultValue: t('templates.recordLabelRdata') })}
-                                        </label>
-                                        <input type="text" value={newRecord.content} onChange={e => setNewRecord({ ...newRecord, content: e.target.value })}
-                                            placeholder={TEMPLATE_CONTENT_PLACEHOLDERS[newRecord.type] || '…'}
-                                            className="w-full min-w-0 h-9 px-2.5 text-xs rounded-lg border border-border bg-bg-primary" />
-                                    </div>
-                                    <div className="min-w-[12rem] w-56 shrink-0">
-                                        <label htmlFor="template-record-ttl" className="block text-xs font-medium text-text-secondary mb-1">{t('zoneDetail.ttl')}</label>
-                                        <TtlInput
-                                            id="template-record-ttl"
-                                            value={newRecord.ttl}
-                                            onChange={(v) => setNewRecord((r) => ({ ...r, ttl: v }))}
-                                        />
-                                    </div>
-                                    {newRecord.type === 'MX' && (
-                                        <div className="min-w-[6.5rem] w-28 shrink-0">
-                                            <label className="block text-xs font-medium text-text-secondary mb-1">{t('zoneDetail.fieldPriority')}</label>
-                                            <input type="number" value={newRecord.prio ?? ''} onChange={e => setNewRecord({ ...newRecord, prio: parseInt(e.target.value, 10) || 0 })}
-                                                placeholder="10" className="w-full h-9 px-2.5 text-xs rounded-lg border border-border bg-bg-primary" />
-                                        </div>
-                                    )}
-                                    <div className="min-w-[8.5rem] shrink-0 self-start">
-                                        <label className="block text-xs font-medium text-text-secondary mb-1 opacity-0 pointer-events-none select-none" aria-hidden="true">.</label>
-                                        <button type="button" onClick={addRecordToTemplate}
-                                            className="w-full h-9 px-3 text-xs font-medium border border-accent/40 text-accent-light rounded-lg hover:bg-accent/10 flex items-center justify-center gap-1">
-                                            <Plus className="w-3.5 h-3.5" /> {t('settings.add')}
-                                        </button>
-                                    </div>
-                                </div>
-                                <DnsRecordTypeHint recordType={newRecord.type} compact />
                             </div>
-                        </div>
 
-                        <div className="flex justify-end gap-3 pt-2 border-t border-border">
-                            <button type="button" onClick={closeTemplateModal} disabled={savingTemplate} className="px-4 py-2 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50">
-                                {t('common.cancel')}
-                            </button>
-                            <button type="submit" disabled={savingTemplate} className="px-5 py-2 bg-gradient-to-r from-accent to-purple-600 text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-2">
-                                {savingTemplate && <Loader2 className="w-4 h-4 animate-spin" />}
-                                {editTemplateId ? t('templates.saveButton') : t('templates.createButton')}
-                            </button>
-                        </div>
-                    </form>
+                            <div className="flex justify-end gap-3 pt-2 border-t border-border">
+                                <button type="button" onClick={closeTemplateModal} disabled={savingTemplate} className="px-4 py-2 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50">
+                                    {t('common.cancel')}
+                                </button>
+                                <button type="submit" disabled={savingTemplate} className="px-5 py-2 bg-gradient-to-r from-accent to-purple-600 text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-2">
+                                    {savingTemplate && <Loader2 className="w-4 h-4 animate-spin" />}
+                                    {editTemplateId ? t('templates.saveButton') : t('templates.createButton')}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
-            </div>
+            </ModalPortal>
         )}
         </>
     )
