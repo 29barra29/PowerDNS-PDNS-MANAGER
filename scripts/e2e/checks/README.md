@@ -110,7 +110,7 @@ Arbeitsordner des Laufs beschreibbar unter `/state`.
 
 ## Seed-Daten im Upgrade-Pfad (`ctx.seed`)
 
-Erzeugt von `seed_241.py` mit dem 2.4.1-Code:
+Erzeugt von `seed_241.py` im Altstand-Image (Code und Pakete von 2.4.1):
 
 | Schluessel | Inhalt |
 |---|---|
@@ -125,6 +125,7 @@ Erzeugt von `seed_241.py` mit dem 2.4.1-Code:
 | `servers` | `{"ns1": {"url", "api_key"}, "ns2": …}` – in `server_configs` im Klartext |
 | `settings` | `{"smtp_password", "captcha_secret_key"}` in `system_settings` (Captcha-Provider `none`) |
 | `audit_ids` | IDs der Audit-Zeilen im v1-Format (Zone-CREATE, Record CREATE/UPDATE/DELETE, Fehler-Eintrag, LOGIN, PANEL_TOKEN_CREATE), Zeitstempel 3 Tage alt |
+| `soa_legacy` | `{"zone": "soa-legacy.e2e-seed.test.", "nameservers", "details", "soa": {srv: Inhalt}, "rname": {srv: RNAME}, "rname_is_second_ns"}` – ueber den Zonen-Endpunkt des Altstands (`routers/zones.create_zone`) mit zwei Nameservern angelegt; 2.2.0 bis 2.4.1 setzen dabei den zweiten Nameserver als SOA-RNAME (Pruefung: `checks/ws301_soa_repair.py`) |
 
 Reicht der Seed fuer einen Feature-Check nicht aus, beantragt der Workstream die Erweiterung in
 seiner Integrationsnotiz (Besitzer: W0-TESTINFRA bzw. Integrator) – Check-Module legen zusaetzliche

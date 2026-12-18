@@ -15,6 +15,9 @@ Angelegt wird:
 - Benutzer ``admin`` (Admin), ``alice`` (Benutzerin mit aktivem TOTP), ``bob`` (Benutzer ohne Zonen)
 - Server-Konfigurationen ns1/ns2 mit Klartext-API-Key (2.4.1-Format)
 - Zonen alpha/beta/gamma.e2e-seed.test. auf beiden PowerDNS-Servern (direkt ueber die PowerDNS-API)
+- Zone soa-legacy.e2e-seed.test. ueber den Zonen-Endpunkt des Altstands (``routers/zones.create_zone``) mit
+  zwei Nameservern: 2.2.0 bis 2.4.1 setzen dabei den zweiten Nameserver als SOA-RNAME (Fall fuer die
+  SOA-Hostmaster-Reparatur ab 3.0.1; Ergebnis je Server in ``soa_legacy``)
 - Zonenrechte: alice -> alpha (manage), beta (read); bob -> keine
 - Webhooks (Klartext-Secret): admin -> /hook/seed-admin (alle Ereignisse), alice -> /hook/seed-alice (record)
 - Panel-Tokens: admin aktiv, alice aktiv, admin inaktiv (is_active=0)
@@ -42,6 +45,8 @@ ZONES = {
     "beta": f"beta.{SEED_DOMAIN}",
     "gamma": f"gamma.{SEED_DOMAIN}",
 }
+SOA_LEGACY_ZONE = f"soa-legacy.{SEED_DOMAIN}"
+SOA_LEGACY_NS = [f"ns1.{SEED_DOMAIN}", f"ns2.{SEED_DOMAIN}"]
 
 
 def _log(msg: str) -> None:
@@ -96,6 +101,47 @@ def _create_pdns_zone(server_name: str, server: dict, zone: str) -> None:
         if code in (200, 204):
             return
     raise SystemExit(f"PowerDNS {server_name}: Zone {zone} konnte nicht angelegt werden ({code}): {text[:300]}")
+
+
+def _pdns_soa(server_name: str, server: dict, zone: str) -> str:
+    code, text = _pdns_request(server, "GET", f"/zones/{zone}")
+    if code != 200:
+        raise SystemExit(f"PowerDNS {server_name}: Zone {zone} nicht lesbar ({code}): {text[:300]}")
+    for rr in json.loads(text).get("rrsets", []):
+        if rr.get("type") == "SOA" and rr.get("name") == zone and rr.get("records"):
+            return str(rr["records"][0]["content"])
+    raise SystemExit(f"PowerDNS {server_name}: Zone {zone} ohne SOA")
+
+
+async def _create_zone_like_legacy(db, admin, pdns: dict) -> dict:
+    """Legt ``SOA_LEGACY_ZONE`` ueber den Zonen-Endpunkt des Altstands an (wie ein Admin im Zonen-Dialog).
+
+    Server wie beim Start des Altstands aus ``server_configs`` (``load_from_db_configs``); der Endpunkt waehlt
+    alle aktiven, schreibbaren Server. Rueckgabe: Zone, Nameserver, Ergebnis je Server und der SOA danach.
+    """
+    from sqlalchemy import select
+
+    from app.models.models import ServerConfig
+    from app.routers import zones as zones_router
+    from app.schemas.dns import ZoneCreate
+    from app.services.pdns_client import pdns_manager
+
+    await db.flush()
+    pdns_manager.load_from_db_configs((await db.execute(select(ServerConfig))).scalars().all())
+    res = await zones_router.create_zone(
+        ZoneCreate(name=SOA_LEGACY_ZONE, kind="Native", nameservers=list(SOA_LEGACY_NS)), admin=admin, db=db)
+    details = dict(getattr(res, "details", None) or {})
+    soa = {}
+    for name, srv in pdns.items():
+        if not str(details.get(name, "")).startswith("created"):
+            raise SystemExit(f"Altstand: Zone {SOA_LEGACY_ZONE} auf {name} nicht angelegt: {details}")
+        soa[name] = _pdns_soa(name, srv, SOA_LEGACY_ZONE)
+    rnames = {name: content.split()[1] for name, content in soa.items()}
+    buggy = all(r.rstrip(".").lower() == SOA_LEGACY_NS[1].rstrip(".").lower() for r in rnames.values())
+    _log(f"Zone {SOA_LEGACY_ZONE} mit dem Altstand angelegt, SOA-RNAME {rnames}"
+         f"{' (zweiter Nameserver – Fehler des Altstands)' if buggy else ''}")
+    return {"zone": SOA_LEGACY_ZONE, "nameservers": list(SOA_LEGACY_NS), "details": details, "soa": soa,
+            "rname": rnames, "rname_is_second_ns": buggy}
 
 
 async def seed(out_path: str, expect_version: str | None) -> dict:
@@ -162,6 +208,9 @@ async def seed(out_path: str, expect_version: str | None) -> dict:
         for idx, (name, srv) in enumerate(pdns.items()):
             db.add(ServerConfig(name=name, display_name=name.upper(), url=srv["url"], api_key=srv["api_key"],
                                 description="Seed 2.4.1", is_active=True, allow_writes=True, sort_order=idx))
+
+        # --- Zone ueber den Zonen-Endpunkt des Altstands (SOA-RNAME = zweiter Nameserver) -----
+        soa_legacy = await _create_zone_like_legacy(db, admin, pdns)
 
         # --- Zonenrechte -----------------------------------------------------------
         db.add_all([
@@ -257,6 +306,7 @@ async def seed(out_path: str, expect_version: str | None) -> dict:
             "webhooks": hooks,
             "settings": {"smtp_password": smtp_password, "captcha_secret_key": captcha_secret},
             "audit_ids": audit_ids,
+            "soa_legacy": soa_legacy,
         })
 
     await engine.dispose()
