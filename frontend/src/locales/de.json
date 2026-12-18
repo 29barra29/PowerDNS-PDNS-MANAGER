@@ -44,7 +44,8 @@
     "passkeyFailed": "Passkey-Anmeldung fehlgeschlagen.",
     "captchaUnreachable": "Captcha-Dienst nicht erreichbar: Der Server kann den Captcha-Anbieter nicht erreichen (Netzwerk/DNS des Servers prüfen). Bitte den Administrator informieren.",
     "captchaUnreachableTimeout": "Der Captcha-Anbieter hat nicht rechtzeitig geantwortet (Netzwerk/DNS des Servers prüfen). Bitte später erneut versuchen oder den Administrator informieren.",
-    "captchaUnreachableError": "Der Captcha-Anbieter ist gestört (Fehler oder ungültige Antwort). Bitte später erneut versuchen oder den Administrator informieren."
+    "captchaUnreachableError": "Der Captcha-Anbieter hat mit einem Fehler oder einer ungültigen Antwort reagiert. Bitte später erneut versuchen oder den Administrator informieren.",
+    "captchaCheckFailed": "Das Captcha konnte wegen eines unerwarteten Fehlers nicht geprüft werden. Bitte erneut versuchen oder den Administrator informieren."
   },
   "login": {
     "title": "Melde dich an, um fortzufahren",
@@ -680,11 +681,13 @@
         "skipped": "Namensauflösung: keine externen Hosts konfiguriert (Captcha, SMTP, OIDC, LDAP) – nichts zu prüfen",
         "unknown": "Namensauflösung konnte nicht geprüft werden (Einstellungen nicht lesbar)",
         "errTemporary": "DNS-Server antwortet nicht (vorübergehender Fehler)",
-        "errNotFound": "Name nicht gefunden",
+        "errNotFound": "Name existiert nicht",
         "errTimeout": "Zeitüberschreitung (keine Antwort)",
         "errOther": "Auflösung fehlgeschlagen",
-        "hint": "Solange das so ist, scheitern Captcha-Prüfung (jede Anmeldung), E-Mails, Webhooks an Hostnamen und SSO. Abhilfe: Backend-Container neu starten (docker restart dns-manager-api). Häufige Ursache: Docker hat den Container gestartet, bevor das Netzwerk des Hosts bereit war. Details: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)“.",
-        "defaultNameservers": "/etc/resolv.conf im Container enthält „# Used default nameservers.“ – Docker hat beim Start des Containers keinen nutzbaren Nameserver des Hosts gefunden."
+        "hint": "Solange die Namensauflösung gestört ist, scheitern Captcha-Prüfung (jede Anmeldung), E-Mails, Webhooks an Hostnamen und SSO. Abhilfe: Backend-Container neu starten (docker restart dns-manager-api). Häufige Ursache: Docker hat den Container gestartet, bevor das Netzwerk des Hosts bereit war. Details: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)“.",
+        "defaultNameservers": "/etc/resolv.conf im Container enthält „# Used default nameservers.“ – Docker hat beim Start des Containers keinen nutzbaren Nameserver des Hosts gefunden.",
+        "hintNotFound": "Name existiert nicht (betrifft {{services}}): Bitte Hostnamen bzw. Anbieter in den Einstellungen prüfen (Tippfehler?) und ob ein DNS-Filter den Namen sperrt. Ein Neustart des Containers hilft hier nicht.",
+        "hintOther": "Unerwarteter Fehler bei der Namensauflösung: Die Ursache steht in der Meldung oben und im Backend-Log."
       }
     },
     "authSource": {
@@ -2667,7 +2670,7 @@
   },
   "soaRepair": {
     "bannerTitle": "SOA-Hostmaster zeigt auf einen Nameserver",
-    "bannerExplain": "Ins SOA-Feld „Hostmaster“ (RNAME) gehört die Kontaktadresse der Zone, kein Nameserver. Ältere Versionen des PDNS Managers haben hier bei mehreren Nameservern den zweiten eingetragen.",
+    "bannerExplain": "Ins SOA-Feld „Hostmaster“ (RNAME) gehört die Kontaktadresse der Zone, kein Nameserver. PDNS Manager 2.2.0 bis 2.4.1 hat hier beim Anlegen von Zonen mit mehreren Nameservern den zweiten eingetragen.",
     "reasonMname": "Der Hostmaster ist identisch mit dem primären Nameserver (MNAME).",
     "reasonZoneNs": "Der Hostmaster ist einer der NS-Einträge der Zone.",
     "reasonConfiguredNs": "Der Hostmaster ist ein konfigurierter Nameserver (Zonenvorlage oder Servername).",
@@ -2679,7 +2682,7 @@
     "confirmRepair": "SOA-Hostmaster von {{current}} auf {{suggested}} ändern? Alle anderen SOA-Werte bleiben unverändert.",
     "repairedOk": "SOA-Hostmaster von {{old}} auf {{new}} korrigiert.",
     "cardTitle": "SOA-Hostmaster prüfen",
-    "cardIntro": "PDNS Manager 2.4.1 hat bei Zonen mit mehreren Nameservern den zweiten Nameserver als Hostmaster (SOA-RNAME) eingetragen. Die Prüfung liest den SOA jeder Zone von den PowerDNS-Servern; die Reparatur ändert nur den Hostmaster auf hostmaster.<Zone>.",
+    "cardIntro": "PDNS Manager 2.2.0 bis 2.4.1 hat beim Anlegen von Zonen mit mehreren Nameservern den zweiten Nameserver als Hostmaster (SOA-RNAME) eingetragen. Die Prüfung liest den SOA jeder Zone von den PowerDNS-Servern; die Reparatur ändert nur den Hostmaster auf hostmaster.<Zone>.",
     "scanButton": "Zonen prüfen",
     "rescanButton": "Erneut prüfen",
     "repairAllButton_one": "Alle reparieren ({{count}} Zone)",
@@ -2687,15 +2690,37 @@
     "confirmRepairAll_one": "Den SOA-Hostmaster von {{count}} Zone reparieren? Alle anderen SOA-Werte bleiben unverändert.",
     "confirmRepairAll_other": "Den SOA-Hostmaster von {{count}} Zonen reparieren? Alle anderen SOA-Werte bleiben unverändert.",
     "bulkDone": "Fertig: {{repaired}} repariert, {{unchanged}} bereits korrekt, {{failed}} fehlgeschlagen.",
-    "scanFound_one": "{{count}} Zone mit falschem Hostmaster ({{checked}} Zonen geprüft).",
-    "scanFound_other": "{{count}} Zonen mit falschem Hostmaster ({{checked}} Zonen geprüft).",
-    "scanNone": "Keine Zone mit falschem Hostmaster gefunden ({{checked}} Zonen geprüft).",
+    "scanFound_one": "{{count}} Zone mit falschem Hostmaster ({{checked}}).",
+    "scanFound_other": "{{count}} Zonen mit falschem Hostmaster ({{checked}}).",
+    "scanNone": "Keine Zone mit falschem Hostmaster gefunden ({{checked}}).",
     "scanTruncated": "Geprüft wurden nur die ersten {{limit}} von {{total}} Zonen.",
     "scanErrors_one": "{{count}} Lesefehler",
     "scanErrors_other": "{{count}} Lesefehler",
     "serverReadOnly": "Server nur lesend – nicht reparierbar",
     "resultRepaired": "Repariert",
     "resultUnchanged": "Bereits korrekt, nichts geändert",
-    "resultError": "Fehler"
+    "resultError": "Fehler",
+    "zonesChecked_one": "{{count}} Zone geprüft",
+    "zonesChecked_other": "{{count}} Zonen geprüft",
+    "scanRemaining_one": "Noch {{count}} Zone mit falschem Hostmaster.",
+    "scanRemaining_other": "Noch {{count}} Zonen mit falschem Hostmaster.",
+    "scanRemainingNone": "Keine Zone mit falschem Hostmaster mehr offen.",
+    "bulkProgress_one": "Reparatur läuft: {{done}} von {{count}} Zone bearbeitet …",
+    "bulkProgress_other": "Reparatur läuft: {{done}} von {{count}} Zonen bearbeitet …",
+    "bulkPartial": "Bis zum Abbruch: {{repaired}} repariert, {{unchanged}} bereits korrekt, {{failed}} fehlgeschlagen.",
+    "bulkUnknown_one": "Keine Antwort vom Server (Verbindung unterbrochen oder Zeitüberschreitung): Ob {{count}} Zone repariert wurde, ist unklar. Der Lauf wurde angehalten; die Liste wird neu geprüft und zeigt den tatsächlichen Stand.",
+    "bulkUnknown_other": "Keine Antwort vom Server (Verbindung unterbrochen oder Zeitüberschreitung): Ob {{count}} Zonen repariert wurden, ist unklar. Der Lauf wurde angehalten; die Liste wird neu geprüft und zeigt den tatsächlichen Stand.",
+    "bulkRejected": "Reparatur abgebrochen: {{message}}",
+    "rescanFailed": "Erneute Prüfung fehlgeschlagen: {{message}}",
+    "errNothingToDo": "Nichts zu tun: Der SOA-Hostmaster der Zone {{zone}} ist bereits korrekt.",
+    "errSoaChanged": "Der SOA der Zone {{zone}} wurde inzwischen geändert. Bitte neu laden und erneut prüfen.",
+    "errSecondary": "Die Zone {{zone}} ist auf Server „{{server}}“ eine Sekundärzone – den SOA bitte auf dem Primary korrigieren.",
+    "errSoaUnreadable": "Der SOA der Zone {{zone}} fehlt oder ist nicht lesbar – keine automatische Reparatur möglich.",
+    "errServerUnknown": "Server „{{server}}“ ist nicht konfiguriert.",
+    "errServerNotLoaded": "Server „{{server}}“ ist nicht geladen (API-Key fehlt oder ist nicht lesbar).",
+    "errReadOnly": "Server „{{server}}“ ist auf „Speichern: Nein“ gesetzt – hier ist keine Reparatur möglich.",
+    "errZoneMissing": "Die Zone {{zone}} existiert auf Server „{{server}}“ nicht.",
+    "errPdns": "PowerDNS hat die Änderung nicht übernommen oder ist nicht erreichbar.",
+    "errInternal": "Interner Fehler bei der Reparatur – Details im Server-Log."
   }
 }

@@ -44,7 +44,8 @@
     "passkeyFailed": "Passkey sign-in failed.",
     "captchaUnreachable": "Captcha service unreachable: the server cannot reach the captcha provider (check the server's network/DNS). Please inform the administrator.",
     "captchaUnreachableTimeout": "The captcha provider did not respond in time (check the server's network/DNS). Please try again later or inform the administrator.",
-    "captchaUnreachableError": "The captcha provider is having problems (error or invalid response). Please try again later or inform the administrator."
+    "captchaUnreachableError": "The captcha provider returned an error or an invalid response. Please try again later or inform the administrator.",
+    "captchaCheckFailed": "The captcha could not be checked because of an unexpected error. Please try again or inform the administrator."
   },
   "login": {
     "title": "Sign in to continue",
@@ -680,11 +681,13 @@
         "skipped": "Name resolution: no external hosts configured (captcha, SMTP, OIDC, LDAP) – nothing to check",
         "unknown": "Name resolution could not be checked (settings not readable)",
         "errTemporary": "DNS server not answering (temporary failure)",
-        "errNotFound": "name not found",
+        "errNotFound": "name does not exist",
         "errTimeout": "timed out (no answer)",
         "errOther": "lookup failed",
-        "hint": "While this persists, captcha checks (every sign-in), e-mails, webhooks to host names and SSO fail. Fix: restart the backend container (docker restart dns-manager-api). Common cause: Docker started the container before the host's network was ready. Details: INSTALL.md → Troubleshooting → “Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)”.",
-        "defaultNameservers": "/etc/resolv.conf in the container contains “# Used default nameservers.” – Docker found no usable nameserver on the host when the container started."
+        "hint": "As long as name resolution is broken, captcha checks (every sign-in), emails, webhooks to host names and SSO fail. Fix: restart the backend container (docker restart dns-manager-api). Common cause: Docker started the container before the host's network was ready. Details: INSTALL.md → Troubleshooting → “Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)”.",
+        "defaultNameservers": "/etc/resolv.conf in the container contains “# Used default nameservers.” – Docker found no usable nameserver on the host when the container started.",
+        "hintNotFound": "Name does not exist (affects {{services}}): check the host name or provider in the settings (typo?) and whether a DNS filter blocks the name. Restarting the container does not help here.",
+        "hintOther": "Unexpected name resolution error: the message above and the backend log show the cause."
       }
     },
     "authSource": {
@@ -2667,7 +2670,7 @@
   },
   "soaRepair": {
     "bannerTitle": "SOA hostmaster points to a name server",
-    "bannerExplain": "The SOA “hostmaster” field (RNAME) should hold the zone's contact mailbox, not a name server. Older versions of PDNS Manager put the second name server there when several name servers were configured.",
+    "bannerExplain": "The SOA “hostmaster” field (RNAME) should hold the zone's contact mailbox, not a name server. PDNS Manager 2.2.0 to 2.4.1 put the second name server there when creating zones with several name servers.",
     "reasonMname": "The hostmaster equals the primary name server (MNAME).",
     "reasonZoneNs": "The hostmaster is one of the zone's NS records.",
     "reasonConfiguredNs": "The hostmaster is a configured name server (zone template or server name).",
@@ -2679,7 +2682,7 @@
     "confirmRepair": "Change the SOA hostmaster from {{current}} to {{suggested}}? All other SOA values stay unchanged.",
     "repairedOk": "SOA hostmaster changed from {{old}} to {{new}}.",
     "cardTitle": "Check SOA hostmaster",
-    "cardIntro": "PDNS Manager 2.4.1 set the second name server as hostmaster (SOA RNAME) for zones with several name servers. The check reads the SOA of every zone from the PowerDNS servers; the repair only changes the hostmaster to hostmaster.<zone>.",
+    "cardIntro": "PDNS Manager 2.2.0 to 2.4.1 set the second name server as hostmaster (SOA RNAME) when creating zones with several name servers. The check reads the SOA of every zone from the PowerDNS servers; the repair only changes the hostmaster to hostmaster.<zone>.",
     "scanButton": "Check zones",
     "rescanButton": "Check again",
     "repairAllButton_one": "Repair all ({{count}} zone)",
@@ -2687,15 +2690,37 @@
     "confirmRepairAll_one": "Repair the SOA hostmaster of {{count}} zone? All other SOA values stay unchanged.",
     "confirmRepairAll_other": "Repair the SOA hostmaster of {{count}} zones? All other SOA values stay unchanged.",
     "bulkDone": "Done: {{repaired}} repaired, {{unchanged}} already correct, {{failed}} failed.",
-    "scanFound_one": "{{count}} zone with a wrong hostmaster ({{checked}} zones checked).",
-    "scanFound_other": "{{count}} zones with a wrong hostmaster ({{checked}} zones checked).",
-    "scanNone": "No zone with a wrong hostmaster found ({{checked}} zones checked).",
+    "scanFound_one": "{{count}} zone with a wrong hostmaster ({{checked}}).",
+    "scanFound_other": "{{count}} zones with a wrong hostmaster ({{checked}}).",
+    "scanNone": "No zone with a wrong hostmaster found ({{checked}}).",
     "scanTruncated": "Only the first {{limit}} of {{total}} zones were checked.",
     "scanErrors_one": "{{count}} read error",
     "scanErrors_other": "{{count}} read errors",
     "serverReadOnly": "Server is read-only – cannot be repaired",
     "resultRepaired": "Repaired",
     "resultUnchanged": "Already correct, nothing changed",
-    "resultError": "Error"
+    "resultError": "Error",
+    "zonesChecked_one": "{{count}} zone checked",
+    "zonesChecked_other": "{{count}} zones checked",
+    "scanRemaining_one": "{{count}} zone with a wrong hostmaster left.",
+    "scanRemaining_other": "{{count}} zones with a wrong hostmaster left.",
+    "scanRemainingNone": "No zones with a wrong hostmaster left.",
+    "bulkProgress_one": "Repairing: {{done}} of {{count}} zone processed …",
+    "bulkProgress_other": "Repairing: {{done}} of {{count}} zones processed …",
+    "bulkPartial": "Before the run stopped: {{repaired}} repaired, {{unchanged}} already correct, {{failed}} failed.",
+    "bulkUnknown_one": "No response from the server (connection lost or timed out): it is unclear whether {{count}} zone was repaired. The run was stopped; the list is checked again and shows the actual state.",
+    "bulkUnknown_other": "No response from the server (connection lost or timed out): it is unclear whether {{count}} zones were repaired. The run was stopped; the list is checked again and shows the actual state.",
+    "bulkRejected": "Repair stopped: {{message}}",
+    "rescanFailed": "Checking again failed: {{message}}",
+    "errNothingToDo": "Nothing to do: the SOA hostmaster of zone {{zone}} is already correct.",
+    "errSoaChanged": "The SOA of zone {{zone}} has changed in the meantime. Please reload and check again.",
+    "errSecondary": "Zone {{zone}} is a secondary zone on server “{{server}}” – please correct the SOA on the primary.",
+    "errSoaUnreadable": "The SOA of zone {{zone}} is missing or unreadable – automatic repair is not possible.",
+    "errServerUnknown": "Server “{{server}}” is not configured.",
+    "errServerNotLoaded": "Server “{{server}}” is not loaded (API key missing or unreadable).",
+    "errReadOnly": "Server “{{server}}” is set to “Save: No” – no repair is possible here.",
+    "errZoneMissing": "Zone {{zone}} does not exist on server “{{server}}”.",
+    "errPdns": "PowerDNS did not apply the change or is unreachable.",
+    "errInternal": "Internal error during the repair – see the server log for details."
   }
 }

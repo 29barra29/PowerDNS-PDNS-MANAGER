@@ -44,7 +44,8 @@
     "passkeyFailed": "A passkey-es bejelentkezés sikertelen.",
     "captchaUnreachable": "A captcha szolgáltatás nem érhető el: a szerver nem éri el a captcha szolgáltatót (ellenőrizd a szerver hálózatát/DNS-ét). Értesítsd a rendszergazdát.",
     "captchaUnreachableTimeout": "A captcha szolgáltató nem válaszolt időben (ellenőrizd a szerver hálózatát/DNS-ét). Próbáld újra később, vagy értesítsd a rendszergazdát.",
-    "captchaUnreachableError": "A captcha szolgáltató hibásan működik (hiba vagy érvénytelen válasz). Próbáld újra később, vagy értesítsd a rendszergazdát."
+    "captchaUnreachableError": "A captcha szolgáltató hibával vagy érvénytelen válasszal felelt. Próbáld újra később, vagy értesítsd a rendszergazdát.",
+    "captchaCheckFailed": "A captchát váratlan hiba miatt nem sikerült ellenőrizni. Próbáld újra, vagy értesítsd a rendszergazdát."
   },
   "login": {
     "title": "Jelentkezz be a folytatáshoz",
@@ -680,11 +681,13 @@
         "skipped": "Névfeloldás: nincs beállított külső hoszt (captcha, SMTP, OIDC, LDAP) – nincs mit ellenőrizni",
         "unknown": "A névfeloldást nem sikerült ellenőrizni (a beállítások nem olvashatók)",
         "errTemporary": "a DNS-szerver nem válaszol (átmeneti hiba)",
-        "errNotFound": "a név nem található",
+        "errNotFound": "a név nem létezik",
         "errTimeout": "időtúllépés (nincs válasz)",
         "errOther": "a feloldás sikertelen",
-        "hint": "Amíg ez fennáll, nem működik a captcha-ellenőrzés (minden bejelentkezés), az e-mailek, a hosztnevekre küldött webhookok és az SSO. Megoldás: indítsd újra a backend-konténert (docker restart dns-manager-api). Gyakori ok: a Docker azelőtt indította el a konténert, hogy a gazdagép hálózata készen állt volna. Részletek: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)”.",
-        "defaultNameservers": "A konténer /etc/resolv.conf fájlja tartalmazza a „# Used default nameservers.” sort – a Docker a konténer indításakor nem talált használható névszervert a gazdagépen."
+        "hint": "Amíg a névfeloldás hibás, sikertelen a captcha-ellenőrzés (minden bejelentkezés), az e-mail-küldés, a hosztnevekre küldött webhookok és az SSO. Megoldás: indítsd újra a backend-konténert (docker restart dns-manager-api). Gyakori ok: a Docker azelőtt indította el a konténert, hogy a gazdagép hálózata készen állt volna. Részletek: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)”.",
+        "defaultNameservers": "A konténer /etc/resolv.conf fájlja tartalmazza a „# Used default nameservers.” sort – a Docker a konténer indításakor nem talált használható névszervert a gazdagépen.",
+        "hintNotFound": "A név nem létezik (érintett: {{services}}): ellenőrizd a hosztnevet, illetve a szolgáltatót a beállításokban (elírás?), és hogy nem tiltja-e egy DNS-szűrő a nevet. A konténer újraindítása itt nem segít.",
+        "hintOther": "Váratlan hiba a névfeloldás során: az okot a fenti üzenet és a backend naplója tartalmazza."
       }
     },
     "authSource": {
@@ -2667,7 +2670,7 @@
   },
   "soaRepair": {
     "bannerTitle": "Az SOA hostmaster egy névszerverre mutat",
-    "bannerExplain": "Az SOA „hostmaster” mezőjébe (RNAME) a zóna kapcsolattartási címe való, nem névszerver. A PDNS Manager régebbi verziói több névszerver esetén ide a másodikat írták be.",
+    "bannerExplain": "Az SOA „hostmaster” mezőjébe (RNAME) a zóna kapcsolattartási címe való, nem névszerver. A PDNS Manager 2.2.0–2.4.1 verziói a több névszerverrel létrehozott zónáknál ide a második névszervert írták be.",
     "reasonMname": "A hostmaster megegyezik az elsődleges névszerverrel (MNAME).",
     "reasonZoneNs": "A hostmaster a zóna egyik NS rekordja.",
     "reasonConfiguredNs": "A hostmaster egy beállított névszerver (zónasablon vagy szervernév).",
@@ -2679,7 +2682,7 @@
     "confirmRepair": "Módosítod az SOA hostmastert erről: {{current}}, erre: {{suggested}}? Az SOA többi értéke változatlan marad.",
     "repairedOk": "SOA hostmaster javítva: {{old}} helyett {{new}}.",
     "cardTitle": "SOA hostmaster ellenőrzése",
-    "cardIntro": "A PDNS Manager 2.4.1 a több névszerverrel rendelkező zónáknál a második névszervert írta be hostmasterként (SOA RNAME). Az ellenőrzés minden zóna SOA rekordját beolvassa a PowerDNS szerverekről; a javítás csak a hostmastert állítja hostmaster.<zóna> értékre.",
+    "cardIntro": "A PDNS Manager 2.2.0–2.4.1 verziói a több névszerverrel létrehozott zónáknál a második névszervert írták be hostmasterként (SOA RNAME). Az ellenőrzés minden zóna SOA rekordját beolvassa a PowerDNS szerverekről; a javítás csak a hostmastert állítja hostmaster.<zóna> értékre.",
     "scanButton": "Zónák ellenőrzése",
     "rescanButton": "Újraellenőrzés",
     "repairAllButton_one": "Összes javítása ({{count}} zóna)",
@@ -2687,15 +2690,37 @@
     "confirmRepairAll_one": "Javítod {{count}} zóna SOA hostmasterét? Az SOA többi értéke változatlan marad.",
     "confirmRepairAll_other": "Javítod {{count}} zóna SOA hostmasterét? Az SOA többi értéke változatlan marad.",
     "bulkDone": "Kész: {{repaired}} javítva, {{unchanged}} már helyes, {{failed}} sikertelen.",
-    "scanFound_one": "{{count}} zónában hibás a hostmaster ({{checked}} zóna ellenőrizve).",
-    "scanFound_other": "{{count}} zónában hibás a hostmaster ({{checked}} zóna ellenőrizve).",
-    "scanNone": "Nincs hibás hostmasterű zóna ({{checked}} zóna ellenőrizve).",
+    "scanFound_one": "{{count}} zónában hibás a hostmaster ({{checked}}).",
+    "scanFound_other": "{{count}} zónában hibás a hostmaster ({{checked}}).",
+    "scanNone": "Nincs hibás hostmasterű zóna ({{checked}}).",
     "scanTruncated": "Csak az első {{limit}} zóna lett ellenőrizve (összesen {{total}}).",
     "scanErrors_one": "{{count}} olvasási hiba",
     "scanErrors_other": "{{count}} olvasási hiba",
     "serverReadOnly": "A szerver csak olvasható – nem javítható",
     "resultRepaired": "Javítva",
     "resultUnchanged": "Már helyes, nem történt változás",
-    "resultError": "Hiba"
+    "resultError": "Hiba",
+    "zonesChecked_one": "{{count}} zóna ellenőrizve",
+    "zonesChecked_other": "{{count}} zóna ellenőrizve",
+    "scanRemaining_one": "Még {{count}} zónában hibás a hostmaster.",
+    "scanRemaining_other": "Még {{count}} zónában hibás a hostmaster.",
+    "scanRemainingNone": "Már nincs hibás hostmasterű zóna.",
+    "bulkProgress_one": "Javítás folyamatban: {{done}}/{{count}} zóna feldolgozva …",
+    "bulkProgress_other": "Javítás folyamatban: {{done}}/{{count}} zóna feldolgozva …",
+    "bulkPartial": "A megszakításig: {{repaired}} javítva, {{unchanged}} már helyes, {{failed}} sikertelen.",
+    "bulkUnknown_one": "Nincs válasz a szervertől (megszakadt a kapcsolat vagy időtúllépés történt): nem egyértelmű, hogy {{count}} zóna javítása megtörtént-e. A futás leállt; a lista újraellenőrzés után a tényleges állapotot mutatja.",
+    "bulkUnknown_other": "Nincs válasz a szervertől (megszakadt a kapcsolat vagy időtúllépés történt): nem egyértelmű, hogy {{count}} zóna javítása megtörtént-e. A futás leállt; a lista újraellenőrzés után a tényleges állapotot mutatja.",
+    "bulkRejected": "A javítás megszakadt: {{message}}",
+    "rescanFailed": "Az újraellenőrzés sikertelen: {{message}}",
+    "errNothingToDo": "Nincs teendő: a(z) {{zone}} zóna SOA hostmastere már helyes.",
+    "errSoaChanged": "A(z) {{zone}} zóna SOA rekordja időközben megváltozott. Töltsd újra az oldalt, és ellenőrizd újra.",
+    "errSecondary": "A(z) {{zone}} zóna a(z) „{{server}}” szerveren másodlagos zóna – az SOA-t az elsődleges szerveren javítsd.",
+    "errSoaUnreadable": "A(z) {{zone}} zóna SOA rekordja hiányzik vagy nem olvasható – automatikus javítás nem lehetséges.",
+    "errServerUnknown": "A(z) „{{server}}” szerver nincs beállítva.",
+    "errServerNotLoaded": "A(z) „{{server}}” szerver nincs betöltve (az API-kulcs hiányzik vagy nem olvasható).",
+    "errReadOnly": "A(z) „{{server}}” szerver „Mentés: Nem” beállítású – itt nem lehet javítani.",
+    "errZoneMissing": "A(z) {{zone}} zóna nem létezik a(z) „{{server}}” szerveren.",
+    "errPdns": "A PowerDNS nem alkalmazta a módosítást, vagy nem érhető el.",
+    "errInternal": "Belső hiba a javítás során – a részletek a szervernaplóban találhatók."
   }
 }

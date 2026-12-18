@@ -44,7 +44,8 @@
     "passkeyFailed": "Prijava pomoću passkey-a nije uspela.",
     "captchaUnreachable": "Captcha servis nije dostupan: server ne može da dođe do provajdera captche (proverite mrežu/DNS servera). Obavestite administratora.",
     "captchaUnreachableTimeout": "Provajder captche nije odgovorio na vreme (proverite mrežu/DNS servera). Pokušajte ponovo kasnije ili obavestite administratora.",
-    "captchaUnreachableError": "Provajder captche ima smetnje (greška ili neispravan odgovor). Pokušajte ponovo kasnije ili obavestite administratora."
+    "captchaUnreachableError": "Provajder captche je vratio grešku ili neispravan odgovor. Pokušajte ponovo kasnije ili obavestite administratora.",
+    "captchaCheckFailed": "Captcha nije mogla da se proveri zbog neočekivane greške. Pokušajte ponovo ili obavestite administratora."
   },
   "login": {
     "title": "Prijavite se za nastavak",
@@ -680,11 +681,13 @@
         "skipped": "Razrešavanje imena: nisu podešeni spoljni hostovi (captcha, SMTP, OIDC, LDAP) – nema šta da se proveri",
         "unknown": "Razrešavanje imena nije moglo da se proveri (podešavanja nisu čitljiva)",
         "errTemporary": "DNS server ne odgovara (privremena greška)",
-        "errNotFound": "ime nije pronađeno",
+        "errNotFound": "ime ne postoji",
         "errTimeout": "isteklo vreme (nema odgovora)",
         "errOther": "razrešavanje nije uspelo",
-        "hint": "Dok je tako, ne rade provera captche (svaka prijava), e-poruke, webhookovi ka nazivima hostova i SSO. Rešenje: ponovo pokreni backend kontejner (docker restart dns-manager-api). Čest uzrok: Docker je pokrenuo kontejner pre nego što je mreža hosta bila spremna. Detalji: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)“.",
-        "defaultNameservers": "/etc/resolv.conf u kontejneru sadrži „# Used default nameservers.“ – Docker pri pokretanju kontejnera nije pronašao upotrebljiv nameserver hosta."
+        "hint": "Dok razrešavanje imena ne radi, ne rade provera captche (svaka prijava), e-poruke, webhookovi ka nazivima hostova i SSO. Rešenje: ponovo pokrenite backend kontejner (docker restart dns-manager-api). Čest uzrok: Docker je pokrenuo kontejner pre nego što je mreža hosta bila spremna. Detalji: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)“.",
+        "defaultNameservers": "/etc/resolv.conf u kontejneru sadrži „# Used default nameservers.“ – Docker pri pokretanju kontejnera nije pronašao upotrebljiv nameserver hosta.",
+        "hintNotFound": "Ime ne postoji (odnosi se na {{services}}): proverite naziv hosta odnosno provajdera u podešavanjima (greška u kucanju?) i da li DNS filter blokira ime. Ponovno pokretanje kontejnera ovde ne pomaže.",
+        "hintOther": "Neočekivana greška pri razrešavanju imena: uzrok je naveden u poruci iznad i u logu backenda."
       }
     },
     "authSource": {
@@ -2688,7 +2691,7 @@
   },
   "soaRepair": {
     "bannerTitle": "SOA hostmaster pokazuje na nameserver",
-    "bannerExplain": "U SOA polje „hostmaster” (RNAME) upisuje se kontakt adresa zone, a ne nameserver. Starije verzije PDNS Managera su ovde upisivale drugi nameserver kada ih je bilo podešeno više.",
+    "bannerExplain": "U SOA polje „hostmaster“ (RNAME) upisuje se kontaktna adresa zone, a ne nameserver. PDNS Manager od verzije 2.2.0 do 2.4.1 je ovde pri kreiranju zona sa više nameservera upisivao drugi nameserver.",
     "reasonMname": "Hostmaster je isti kao primarni nameserver (MNAME).",
     "reasonZoneNs": "Hostmaster je jedan od NS zapisa zone.",
     "reasonConfiguredNs": "Hostmaster je podešeni nameserver (šablon zone ili naziv servera).",
@@ -2700,7 +2703,7 @@
     "confirmRepair": "Promeniti SOA hostmaster sa {{current}} na {{suggested}}? Sve ostale SOA vrednosti ostaju nepromenjene.",
     "repairedOk": "SOA hostmaster ispravljen sa {{old}} na {{new}}.",
     "cardTitle": "Provera SOA hostmastera",
-    "cardIntro": "PDNS Manager 2.4.1 je kod zona sa više nameservera upisivao drugi nameserver kao hostmaster (SOA RNAME). Provera čita SOA svake zone sa PowerDNS servera; popravka menja samo hostmaster na hostmaster.<zona>.",
+    "cardIntro": "PDNS Manager od verzije 2.2.0 do 2.4.1 je pri kreiranju zona sa više nameservera upisivao drugi nameserver kao hostmaster (SOA RNAME). Provera čita SOA svake zone sa PowerDNS servera; popravka menja samo hostmaster na hostmaster.<zona>.",
     "scanButton": "Proveri zone",
     "rescanButton": "Proveri ponovo",
     "repairAllButton_one": "Popravi sve ({{count}} zona)",
@@ -2710,10 +2713,10 @@
     "confirmRepairAll_few": "Popraviti SOA hostmaster za {{count}} zone? Sve ostale SOA vrednosti ostaju nepromenjene.",
     "confirmRepairAll_other": "Popraviti SOA hostmaster za {{count}} zona? Sve ostale SOA vrednosti ostaju nepromenjene.",
     "bulkDone": "Gotovo: popravljeno {{repaired}}, već ispravno {{unchanged}}, neuspešno {{failed}}.",
-    "scanFound_one": "{{count}} zona sa pogrešnim hostmasterom (provereno zona: {{checked}}).",
-    "scanFound_few": "{{count}} zone sa pogrešnim hostmasterom (provereno zona: {{checked}}).",
-    "scanFound_other": "{{count}} zona sa pogrešnim hostmasterom (provereno zona: {{checked}}).",
-    "scanNone": "Nije pronađena nijedna zona sa pogrešnim hostmasterom (provereno zona: {{checked}}).",
+    "scanFound_one": "{{count}} zona sa pogrešnim hostmasterom ({{checked}}).",
+    "scanFound_few": "{{count}} zone sa pogrešnim hostmasterom ({{checked}}).",
+    "scanFound_other": "{{count}} zona sa pogrešnim hostmasterom ({{checked}}).",
+    "scanNone": "Nije pronađena nijedna zona sa pogrešnim hostmasterom ({{checked}}).",
     "scanTruncated": "Provereno je samo prvih {{limit}} od {{total}} zona.",
     "scanErrors_one": "{{count}} greška pri čitanju",
     "scanErrors_few": "{{count}} greške pri čitanju",
@@ -2721,6 +2724,32 @@
     "serverReadOnly": "Server je samo za čitanje – popravka nije moguća",
     "resultRepaired": "Popravljeno",
     "resultUnchanged": "Već ispravno, ništa nije promenjeno",
-    "resultError": "Greška"
+    "resultError": "Greška",
+    "zonesChecked_one": "{{count}} proverena zona",
+    "zonesChecked_few": "{{count}} proverene zone",
+    "zonesChecked_other": "{{count}} proverenih zona",
+    "scanRemaining_one": "Još {{count}} zona sa pogrešnim hostmasterom.",
+    "scanRemaining_few": "Još {{count}} zone sa pogrešnim hostmasterom.",
+    "scanRemaining_other": "Još {{count}} zona sa pogrešnim hostmasterom.",
+    "scanRemainingNone": "Više nema zona sa pogrešnim hostmasterom.",
+    "bulkProgress_one": "Popravka u toku: obrađeno {{done}} od {{count}} zone …",
+    "bulkProgress_few": "Popravka u toku: obrađeno {{done}} od {{count}} zone …",
+    "bulkProgress_other": "Popravka u toku: obrađeno {{done}} od {{count}} zona …",
+    "bulkPartial": "Do prekida: popravljeno {{repaired}}, već ispravno {{unchanged}}, neuspešno {{failed}}.",
+    "bulkUnknown_one": "Nema odgovora servera (veza je prekinuta ili je isteklo vreme): nije jasno da li je {{count}} zona popravljena. Postupak je zaustavljen; lista se ponovo proverava i prikazuje stvarno stanje.",
+    "bulkUnknown_few": "Nema odgovora servera (veza je prekinuta ili je isteklo vreme): nije jasno da li su {{count}} zone popravljene. Postupak je zaustavljen; lista se ponovo proverava i prikazuje stvarno stanje.",
+    "bulkUnknown_other": "Nema odgovora servera (veza je prekinuta ili je isteklo vreme): nije jasno da li je {{count}} zona popravljeno. Postupak je zaustavljen; lista se ponovo proverava i prikazuje stvarno stanje.",
+    "bulkRejected": "Popravka prekinuta: {{message}}",
+    "rescanFailed": "Ponovna provera nije uspela: {{message}}",
+    "errNothingToDo": "Nema šta da se popravi: SOA hostmaster zone {{zone}} je već ispravan.",
+    "errSoaChanged": "SOA zone {{zone}} je u međuvremenu promenjen. Osvežite stranicu i proverite ponovo.",
+    "errSecondary": "Zona {{zone}} je na serveru „{{server}}“ sekundarna zona – SOA ispravite na primarnom serveru.",
+    "errSoaUnreadable": "SOA zone {{zone}} nedostaje ili nije čitljiv – automatska popravka nije moguća.",
+    "errServerUnknown": "Server „{{server}}“ nije podešen.",
+    "errServerNotLoaded": "Server „{{server}}“ nije učitan (API ključ nedostaje ili nije čitljiv).",
+    "errReadOnly": "Server „{{server}}“ je podešen na „Čuvanje: Ne“ – popravka ovde nije moguća.",
+    "errZoneMissing": "Zona {{zone}} ne postoji na serveru „{{server}}“.",
+    "errPdns": "PowerDNS nije primenio promenu ili nije dostupan.",
+    "errInternal": "Interna greška pri popravci – detalji su u logu servera."
   }
 }
