@@ -11,7 +11,7 @@ Compose-Projekt `pdnsmgr-e2e` und beruehrt eine parallel laufende Produktion nic
 | `static-checks.sh` | statische Regeln des Bauplans (grep/AST, ohne Container) |
 | `compose.e2e.yaml` | Dienste `db`, `pdns1`, `pdns2`, `receiver`, `backend` (+ Werkzeug-Dienst `tools`) |
 | `lib.sh` | gemeinsame Shell-Funktionen der beiden Lauf-Skripte |
-| `seed_241.py` | erzeugt mit dem 2.4.1-Code Schema und Altdaten fuer den Upgrade-Test |
+| `seed_241.py` | erzeugt im Altstand-Image (Code und Pakete von 2.4.1) Schema und Altdaten fuer den Upgrade-Test |
 | `webhook-receiver.py` | Webhook-Empfaenger (nur Standardbibliothek) |
 | `pdns.conf` | gemeinsame PowerDNS-Einstellungen beider Testserver |
 | `checks/` | Check-Framework (`__init__.py`), Basis-Checks (`base.py`), Feature-Checks je Workstream, [ctx-API](checks/README.md) |
@@ -38,7 +38,7 @@ Aus der Wurzel des Checkouts (Worktree):
 
 ```bash
 scripts/e2e/run-e2e.sh                     # baut pdnsmgr-e2e:local, Neuinstallation, alle check_fresh
-scripts/e2e/upgrade-241-to-30.sh --no-build # nutzt das Image, Upgrade v2.4.1 -> aktueller Stand
+scripts/e2e/upgrade-241-to-30.sh --no-build # nutzt das Image, Upgrade v2.4.1 -> aktueller Stand (baut bei Bedarf das 2.4.1-Image)
 scripts/e2e/upgrade-241-to-30.sh --no-build --with-downgrade # zusaetzlich Downgrade auf 2.4.1 und Re-Upgrade
 scripts/e2e/run-e2e.sh --no-build --ui     # Neuinstallation + UI-Smoke-Tests (Playwright)
 scripts/e2e/static-checks.sh               # statische Regeln (vor Wellenende 0b: --legacy-ok)
@@ -48,9 +48,10 @@ Optionen (beide Lauf-Skripte): `--no-build` (vorhandenes Image), `--keep` (Umgeb
 Abbau spaeter mit `scripts/e2e/run-e2e.sh --down`), `--only base,f5` (nur diese Check-Module).
 `run-e2e.sh --list` zeigt die gefundenen Module. `run-e2e.sh --ui` fuehrt nach den API-Checks die
 UI-Smoke-Tests aus, `--ui-only` nur diese (Playwright-Argumente per `E2E_UI_ARGS`, siehe `ui/README.md`). `upgrade-241-to-30.sh --ref <tag>` waehlt den
-Altstand (Default `v2.4.1`, braucht die Git-Tags).
+Altstand (Default `v2.4.1`, braucht die Git-Tags), `--rebuild-legacy` baut dessen Image neu.
 
-Umgebung: `E2E_IMAGE` (Default `pdnsmgr-e2e:local`), `E2E_WORKDIR` (Arbeitsordner, Default `mktemp`),
+Umgebung: `E2E_IMAGE` (Default `pdnsmgr-e2e:local`), `E2E_LEGACY_IMAGE` (nur Upgrade: fertiges Image des
+Altstands statt des eigenen Builds `pdnsmgr-e2e-legacy:<ref>`), `E2E_WORKDIR` (Arbeitsordner, Default `mktemp`),
 `E2E_WAIT_TIMEOUT` (Sekunden bis „healthy“, Default 240), `E2E_LOG_LEVEL` (Backend, Default `info`),
 `E2E_PDNS_LOGLEVEL` (PowerDNS, Default 5).
 
@@ -59,7 +60,8 @@ Ende der Ausgabe) mit `backend-*.log`, `report-<modus>.json` und – beim Upgrad
 (Testgeheimnisse, Modus 0600).
 
 Typische Laufzeiten auf dem Entwicklungs-Host (warmer Build-Cache): Image ~20 s, Neuinstallation ~35 s,
-Upgrade ~40 s. Kalter Build 3–5 Minuten (npm ci + Frontend-Build im Dockerfile).
+Upgrade ~40 s. Kalter Build 3–5 Minuten (npm ci + Frontend-Build im Dockerfile); das gilt beim ersten
+Upgrade-Lauf auch fuer das Altstand-Image, danach wird es wiederverwendet.
 
 ## Ablauf im Detail
 
@@ -70,14 +72,18 @@ traegt beide PowerDNS-Server ein, `INITIAL_ADMIN_PASSWORD` legt den Admin an) �
 Admin-Login, Admin-Panel-Token, Testbenutzer `e2e-user` mit eigenem Panel-Token → `check_fresh(ctx)`
 aller Module (`base` zuerst, dann alphabetisch) → Abbau.
 
-**Upgrade (`upgrade-241-to-30.sh`)**: `git archive <ref> VERSION backend` in den Arbeitsordner →
-`db`, `pdns1`, `pdns2`, `receiver` starten → `seed_241.py` mit `PYTHONPATH=/legacy/backend`
-(2.4.1-`init_db`, Hashes und Datenformate aus dem 2.4.1-Code; Inhalt siehe Docstring) →
+**Upgrade (`upgrade-241-to-30.sh`)**: Altstand-Image `pdnsmgr-e2e-legacy:<ref>` bereitstellen
+(`git archive <ref>` als Build-Kontext mit dem `backend/Dockerfile` des Altstands, also Code **und**
+Paketversionen von 2.4.1; ein vorhandenes Image desselben Commits – Label `pdnsmgr.e2e.legacy-commit` – wird
+wiederverwendet) → `db`, `pdns1`, `pdns2`, `receiver` starten → `seed_241.py` im Dienst `tools` mit dem
+Altstand-Image (`E2E_IMAGE` nur fuer diesen Aufruf umgestellt, `PYTHONPATH=/app`; 2.4.1-`init_db`, Hashes,
+Datenformate und eine ueber den Zonen-Endpunkt von 2.4.1 angelegte Zone; Inhalt siehe Docstring) →
 Backend des aktuellen Stands starten (erster Start migriert) → `check_upgrade(ctx)` →
 `docker compose restart backend` → `check_upgrade_restart(ctx)` (Module ohne diese Funktion werden
-uebersprungen) → Abbau. Der 2.4.1-Code laeuft dabei im aktuellen Image (gleiche oder neuere
-Paketversionen), nicht in einem echten 2.4.1-Image. `--with-downgrade` prueft zusaetzlich den Weg
-`prepare-downgrade` -> 2.4.1-Code -> erneuter Start des aktuellen Stands (Bauplan A.8, `checks/f5.py`).
+uebersprungen) → Abbau. Das aktuelle Image eignet sich nicht fuer den Altstand: ab 3.0.1 fehlt dort z. B.
+`python-jose`, das der 2.4.1-Code importiert. `--with-downgrade` prueft zusaetzlich den Weg
+`prepare-downgrade` -> 2.4.1 (Dienst `backend` mit dem Altstand-Image, Container `pdnsmgr-e2e-legacy`) ->
+erneuter Start des aktuellen Stands (Bauplan A.8, `checks/f5.py`).
 
 ## Webhook-Empfaenger
 

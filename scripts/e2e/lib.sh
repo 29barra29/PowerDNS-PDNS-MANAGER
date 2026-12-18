@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # lib.sh – gemeinsame Funktionen fuer run-e2e.sh und upgrade-241-to-30.sh (wird per `source` geladen).
 #
+# Images: E2E_IMAGE (aktueller Stand, Default pdnsmgr-e2e:local) fuer backend und tools; der Upgrade-Test
+# startet Seed und Downgrade-Container mit E2E_IMAGE=$E2E_LEGACY_IMAGE (Altstand, e2e_legacy_image).
+#
 # Sicherheitsregeln (Produktion laeuft auf demselben Host):
 # - docker compose NUR mit -p pdnsmgr-e2e und -f scripts/e2e/compose.e2e.yaml (Funktion e2e_compose);
 #   die compose.yaml im Repo-Wurzelverzeichnis wird nie angefasst.
@@ -93,6 +96,46 @@ e2e_build_image() {
   docker run --rm -e JWT_SECRET_KEY=e2e-smoke --entrypoint python "$E2E_IMAGE" -c "import app.main" >/dev/null \
     || e2e_die "Image-Smoke 'import app.main' fehlgeschlagen"
   e2e_log "Image $E2E_IMAGE bereit"
+}
+
+# Image des Altstands fuer den Upgrade-Test (Seed und Downgrade): eigener Build aus `git archive <ref>` mit dem
+# Dockerfile DES ALTSTANDS, damit dessen Code mit dessen Paketen laeuft (2.4.1 braucht z. B. python-jose, das ab
+# 3.0.1 nicht mehr im aktuellen Image liegt). Ergebnis in E2E_LEGACY_IMAGE.
+# - Vorgabe per Umgebung: E2E_LEGACY_IMAGE=<image> (muss vorhanden sein, wird nicht gebaut).
+# - Sonst Tag pdnsmgr-e2e-legacy:<ref> (Zeichen ausser [A-Za-z0-9_.-] -> "-"); ein vorhandenes Image mit
+#   demselben Commit (Label pdnsmgr.e2e.legacy-commit) wird wiederverwendet, sonst neu gebaut.
+# Aufruf: e2e_legacy_image <ref> [force]
+e2e_legacy_image() {
+  local ref="$1" force="${2:-}" commit tag have
+  if [ -n "${E2E_LEGACY_IMAGE:-}" ]; then
+    docker image inspect "$E2E_LEGACY_IMAGE" >/dev/null 2>&1 \
+      || e2e_die "E2E_LEGACY_IMAGE=$E2E_LEGACY_IMAGE ist nicht vorhanden"
+    e2e_log "Altstand-Image (Vorgabe): $E2E_LEGACY_IMAGE"
+    export E2E_LEGACY_IMAGE
+    return 0
+  fi
+  commit="$(git -C "$E2E_REPO_ROOT" rev-parse --verify --quiet "$ref^{commit}")" \
+    || e2e_die "Git-Ref $ref nicht gefunden (Tags holen: git fetch --tags)"
+  tag="pdnsmgr-e2e-legacy:$(printf '%s' "$ref" | tr -c 'A-Za-z0-9_.-' '-' | cut -c1-100)"
+  have="$(docker image inspect -f '{{index .Config.Labels "pdnsmgr.e2e.legacy-commit"}}' "$tag" 2>/dev/null || true)"
+  if [ -z "$force" ] && [ "$have" = "$commit" ]; then
+    e2e_log "Altstand-Image $tag vorhanden (Commit ${commit:0:12})"
+  else
+    e2e_log "baue Altstand-Image $tag aus git archive $ref (Commit ${commit:0:12}, Dockerfile des Altstands) ..."
+    # Nur die Pfade, die backend/Dockerfile braucht (+ .dockerignore des Altstands, falls vorhanden).
+    local paths=(VERSION backend frontend)
+    git -C "$E2E_REPO_ROOT" cat-file -e "$commit:.dockerignore" 2>/dev/null && paths+=(.dockerignore)
+    git -C "$E2E_REPO_ROOT" archive --format=tar "$commit" "${paths[@]}" \
+      | DOCKER_BUILDKIT=1 "$E2E_WITH_SLOT" docker build --pull=false -q -t "$tag" \
+          --label "pdnsmgr.e2e.legacy-ref=$ref" --label "pdnsmgr.e2e.legacy-commit=$commit" \
+          -f backend/Dockerfile - >/dev/null \
+      || e2e_die "docker build des Altstands $ref fehlgeschlagen"
+  fi
+  docker run --rm -e JWT_SECRET_KEY=e2e-smoke --entrypoint python "$tag" -c "import app.main" >/dev/null \
+    || e2e_die "Image-Smoke 'import app.main' im Altstand-Image $tag fehlgeschlagen"
+  E2E_LEGACY_IMAGE="$tag"
+  export E2E_LEGACY_IMAGE
+  e2e_log "Altstand-Image $E2E_LEGACY_IMAGE bereit"
 }
 
 # Zufaellige Laufzeit-Geheimnisse fuer das Backend (nur fuer diesen Lauf).

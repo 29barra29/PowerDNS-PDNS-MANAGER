@@ -5,7 +5,8 @@
   den Peer, Audit ``UPDATE`` v2 mit ``source: "soa_repair"``, Webhook ``record.updated``.
 - Idempotenz (409 ``nothing_to_do``), Konflikt (``expected_rname``), Rechte (Lese-Rolle, Lese-Token, Scope,
   Server "Speichern: Nein"), Sekundaerzonen, PowerDNS-Fehler (Fehler-Audit).
-- Admin: Uebersicht (begrenzt, Scope, Sekundaerzonen) und Sammel-Reparatur mit Teilfehlern.
+- Admin: Uebersicht (begrenzt, Scope, Sekundaerzonen, Primary vor Sekundaerzone je Zone) und Sammel-Reparatur
+  mit Teilfehlern (hoechstens 25 Zonen je Anfrage).
 - NSEC3-Hinweis ``nsec3_legacy_params`` (RFC 9276) und Standard ``1 0 0 -``.
 """
 from __future__ import annotations
@@ -42,7 +43,7 @@ def _assess(content, ns=("ns1.example.com.", "ns2.example.com."), known=(), zone
 
 
 @pytest.mark.parametrize("content,ns,known,ok,reason", [
-    # 2.4.1-Fehler: zweiter Nameserver als RNAME
+    # Fehler aus 2.2.0 bis 2.4.1: zweiter Nameserver als RNAME
     (SOA_WRONG, ("ns1.example.com.", "ns2.example.com."), (), False, svc.REASON_ZONE_NS),
     # Gross/klein und fehlender Punkt aendern nichts
     ("ns1.example.com. NS2.Example.COM 1 2 3 4 5", ("ns1.example.com.", "ns2.example.com."), (), False,
@@ -111,6 +112,19 @@ def test_rname_builder_semantics():
     assert build("ns1", make_zone(Z, [])) is None                            # kein SOA
     slave = make_zone(Z, [rr(Z, "SOA", SOA_WRONG)], kind="Slave")
     assert build("ns2", slave) is None                                       # Sekundaerzone: per AXFR
+
+
+def test_rname_builder_keeps_stored_ttl_zero():
+    """Eine gespeicherte TTL 0 bleibt 0 (frueher machte ``or 3600`` daraus 3600); nur eine fehlende TTL -> 3600."""
+    build = svc.rname_builder(Z, "ns2.example.com.", "hostmaster.example.com.")
+    (payload,) = build("ns1", make_zone(Z, [rr(Z, "SOA", SOA_WRONG, ttl=0)]))
+    assert payload["ttl"] == 0 and payload["records"][0]["content"] == SOA_OK
+    no_ttl = make_zone(Z, [rr(Z, "SOA", SOA_WRONG)])
+    del no_ttl["rrsets"][0]["ttl"]
+    (payload,) = build("ns1", no_ttl)
+    assert payload["ttl"] == 3600
+    assert svc.stored_ttl({"ttl": 0}) == 0 and svc.stored_ttl({"ttl": "300"}) == 300
+    assert svc.stored_ttl({}) == svc.stored_ttl(None) == svc.DEFAULT_TTL == 3600
 
 
 async def test_configured_nameservers_from_templates_and_servers():
@@ -195,7 +209,7 @@ def _zone(soa=SOA_WRONG, *, name=Z, kind="Native", ns=("ns1.example.com.", "ns2.
 
 @pytest.fixture
 def two(fake_pdns, monkeypatch):
-    """ns1 (Primary) und ns2 mit getrennten Datenbanken, beide mit dem falschen RNAME aus 2.4.1."""
+    """ns1 (Primary) und ns2 mit getrennten Datenbanken, beide mit dem falschen RNAME aus 2.2.0 bis 2.4.1."""
     monkeypatch.setattr(fanout, "REREAD_DELAY", 0)
     fake_pdns.ns1.add_zone(_zone())
     fake_pdns.ns2.add_zone(_zone(SOA_WRONG.replace("2026100501", "2026100577")))
@@ -431,6 +445,20 @@ async def test_repair_skips_read_only_peer(two, admin, audit, events):
     assert res.fanout == {"ns1": "saved", "ns2": "skipped (read-only)"} and two.ns2.patches == []
 
 
+async def test_repair_keeps_ttl_zero_in_patch_and_webhook(fake_pdns, fake_db, admin, audit, events, monkeypatch):
+    monkeypatch.setattr(fanout, "REREAD_DELAY", 0)
+    fake_pdns.ns1.add_zone(_zone(ttl=0))
+    fake_pdns.ns2.add_zone(_zone(ttl=0))
+    res = await router.repair_zone_soa("ns1", Z, fake_db, None, admin)
+    assert res.status == "repaired" and res.fanout == {"ns1": "saved", "ns2": "saved"}
+    for client in (fake_pdns.ns1, fake_pdns.ns2):
+        (patch,) = client.patches
+        assert patch[0]["ttl"] == 0
+        assert client.rrset(Z, Z, "SOA")["ttl"] == 0
+    (ev,) = events.calls
+    assert ev["data"]["ttl"] == 0
+
+
 # =============================================================================================
 # Admin: Uebersicht und Sammel-Reparatur
 # =============================================================================================
@@ -488,6 +516,44 @@ async def test_scan_read_only_server_marks_issue_not_writable(many, admin):
     assert by_zone[many.c]["server"] == "ns1" and by_zone[many.c]["writable"] is False
 
 
+async def test_scan_prefers_primary_over_secondary_listed_first(fake_pdns, fake_db, admin):
+    """Slave auf ns1 (zuerst gelistet) und Master auf ns2: die Zone wird auf ns2 geprueft, nicht ausgelassen."""
+    fake_pdns.ns1.add_zone(_zone(kind="Slave"))
+    fake_pdns.ns2.add_zone(_zone(kind="Master"))
+    res = await router.scan_soa_hostmaster(fake_db, admin)
+    assert [(z["zone"], z["server"], z["reason"], z["writable"]) for z in res["zones"]] == [
+        (Z, "ns2", svc.REASON_ZONE_NS, True)]
+    assert (res["checked"], res["total"], res["truncated"], res["errors"]) == (1, 1, False, [])
+    # Consumer (Katalogzone) zaehlt ebenfalls als Sekundaerzone
+    fake_pdns.ns1.zones.clear()
+    fake_pdns.ns1.add_zone(_zone(kind="Consumer"))
+    res = await svc.scan_zones(fake_db)
+    assert [(z["zone"], z["server"]) for z in res["zones"]] == [(Z, "ns2")] and res["checked"] == 1
+
+
+async def test_scan_prefers_primary_on_read_only_server_over_writable_secondary(fake_pdns, admin):
+    """Master nur auf dem lesenden ns1, Slave auf dem schreibbaren ns2: geprueft wird ns1 (``writable=False``)."""
+    fake_pdns.ns1.add_zone(_zone(kind="Master"))
+    fake_pdns.ns2.add_zone(_zone(kind="Slave"))
+    db = FakeDB(server_configs=[server_config("ns1", allow_writes=False), server_config("ns2")])
+    res = await svc.scan_zones(db)
+    assert [(z["zone"], z["server"], z["writable"]) for z in res["zones"]] == [(Z, "ns1", False)]
+    assert (res["checked"], res["total"]) == (1, 1)
+    # beide Primaries: der schreibbare gewinnt, auch wenn er spaeter in list_servers() steht
+    fake_pdns.ns2.zones.clear()
+    fake_pdns.ns2.add_zone(_zone(kind="Native"))
+    res = await svc.scan_zones(db)
+    assert [(z["zone"], z["server"], z["writable"]) for z in res["zones"]] == [(Z, "ns2", True)]
+
+
+async def test_scan_skips_zone_that_is_secondary_everywhere(fake_pdns, fake_db, admin):
+    fake_pdns.ns1.add_zone(_zone(kind="Slave"))
+    fake_pdns.ns2.add_zone(_zone(kind="Secondary"))
+    res = await router.scan_soa_hostmaster(fake_db, admin)
+    assert (res["zones"], res["checked"], res["total"], res["errors"]) == ([], 0, 0, [])
+    assert fake_pdns.ns1.count("GET", "/zones/") == 0 and fake_pdns.ns2.count("GET", "/zones/") == 0
+
+
 async def test_bulk_repair_partial_failure_continues(many, fake_db, admin, audit, events, monkeypatch):
     many.pdns.ns1.add_zone(_zone("ns1.example.com. ns2.example.com. 1 2 3 4 5", name="d.example."))
     many.pdns.ns1.add_zone(_zone("ns1.example.com. ns2.example.com. 1 2 3 4 5", name="e.example."))
@@ -543,6 +609,10 @@ async def test_bulk_respects_token_scope(many, fake_db, admin, audit):
 
 
 def test_bulk_request_limits():
+    # 25 Zonen je Anfrage: bleibt auch mit mehreren Servern deutlich unter Proxy-Timeouts (nginx 60 s, Tunnel 100 s)
+    assert svc.MAX_BULK_ZONES == 25
+    ok = SoaBulkRequest(zones=[SoaBulkItem(server="ns1", zone=f"z{i}.example.") for i in range(svc.MAX_BULK_ZONES)])
+    assert len(ok.zones) == 25
     with pytest.raises(Exception):
         SoaBulkRequest(zones=[])
     with pytest.raises(Exception):

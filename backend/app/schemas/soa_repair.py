@@ -89,7 +89,10 @@ class SoaBulkItem(BaseModel):
 
 
 class SoaBulkRequest(BaseModel):
-    """Body von ``POST /zones/maintenance/soa-repair``: Liste der zu reparierenden Zonen (sequenziell)."""
+    """Body von ``POST /zones/maintenance/soa-repair``: Liste der zu reparierenden Zonen (sequenziell).
+
+    Hoechstens ``MAX_BULK_ZONES`` (25) Eintraege je Anfrage, mehr -> 422; groessere Mengen in Bloecken senden.
+    """
 
     model_config = ConfigDict(extra="forbid")
 

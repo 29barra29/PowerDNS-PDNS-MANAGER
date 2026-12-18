@@ -3,6 +3,8 @@
 - Globaler Handler fuer ``UnicodeEncodeError`` und MariaDB-Fehler 1366 (einzelne UTF-16-Surrogate in Anfragen):
   400 mit deutscher Meldung statt 500 bzw. Codec-Rohtext. Ohne DB ueber eine Mini-App mit den Handlern der App
   und ueber den echten Endpunkt ``PUT /auth/me`` (Session-Fake); mit MariaDB (``requires_db``) Ende-zu-Ende.
+  Andere ``UnicodeEncodeError`` (Serverseite, z. B. API-Key mit unsichtbarem Zeichen im Header) -> 500 mit
+  allgemeiner Meldung und ERROR-Log mit Codec, Grund und Ursprung, nie mit dem Wert.
 - LDAP-Thread-Pool wird beim Herunterfahren beendet (lifespan), auch wenn er nie angelegt wurde.
 - Eine Implementierung der oeffentlichen Basis-URL (``password_reset_mail.public_base_url``) fuer beide Aufrufer.
 """
@@ -93,14 +95,57 @@ def test_handlers_map_encoding_errors_to_400(caplog):
         r = client.post("/surrogate")
     assert r.status_code == 400 and r.json() == {"detail": SURROGATE}
     assert "POST /surrogate" in caplog.text and "udc80" not in caplog.text   # nie der Wert
-    r = client.post("/ascii")
-    assert r.status_code == 400 and r.json() == {"detail": main.UNENCODABLE_CHAR_DETAIL}
+    (rec,) = [x for x in caplog.records if x.name == "app.main"]
+    assert rec.levelname == "INFO" and "test_301_reste.py:" in rec.getMessage()
     r = client.post("/db1366")
     assert r.status_code == 400 and r.json() == {"detail": UNSTORABLE}
     # unveraendert: andere Datenfehler 500, ValueError 400 mit "error"
     r = client.post("/db1264")
     assert r.status_code == 500
     assert client.post("/value").json() == {"error": "Server 'ns9' unbekannt"}
+
+
+def test_server_side_encoding_error_is_500_and_logged_without_value(caplog):
+    """Kein Surrogat (hier: ASCII-Codec und "ü") = Fehler auf Serverseite: 500, ERROR-Log mit Ursprung."""
+    client = TestClient(_mini_app(), raise_server_exceptions=False)
+    with caplog.at_level("INFO", logger="app.main"):
+        r = client.post("/ascii")
+    assert r.status_code == 500 and r.json() == {"detail": main.ENCODING_INTERNAL_DETAIL}
+    (rec,) = [x for x in caplog.records if x.name == "app.main"]
+    msg = rec.getMessage()
+    assert rec.levelname == "ERROR"
+    assert "POST /ascii" in msg and "UnicodeEncodeError" in msg and "Codec ascii" in msg
+    assert "ordinal not in range(128)" in msg and "Position 2-4" in msg   # "üß"
+    assert "test_301_reste.py:" in msg and "(ascii_only)" in msg
+    assert "Grüße" not in caplog.text and "ü" not in caplog.text and "xfc" not in caplog.text
+
+
+def test_pdns_api_key_with_zero_width_space_is_500_with_origin(caplog):
+    """Gespeicherter API-Key mit Zero-Width-Space: httpx kodiert den Header als ASCII. Frueher 400 "Die Anfrage
+    enthaelt ein Zeichen ..." ohne Log-Eintrag; jetzt 500 und ERROR-Log mit httpx- und App-Frame, ohne den Key."""
+    from app.services.pdns_client import PowerDNSClient
+
+    pdns = PowerDNSClient("ns1", "http://192.0.2.10:8081", "Geheim\u200bSchluessel42")
+    app = _mini_app()
+
+    @app.get("/server-info")
+    async def server_info():
+        return await pdns._request("GET", "")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    with caplog.at_level("INFO", logger="app.main"):
+        r = client.get("/server-info")
+    assert r.status_code == 500 and r.json() == {"detail": main.ENCODING_INTERNAL_DETAIL}
+    (rec,) = [x for x in caplog.records if x.name == "app.main"]
+    msg = rec.getMessage()
+    assert rec.levelname == "ERROR" and "GET /server-info" in msg and "Codec ascii" in msg
+    assert "httpx" in msg and "aufgerufen aus" in msg and "app/services/pdns_client.py:" in msg and "(_request)" in msg
+    for secret in ("Geheim", "Schluessel42", "\u200b", "200b"):
+        assert secret not in caplog.text
+
+
+def test_error_origin_without_traceback():
+    assert main._error_origin(UnicodeEncodeError("ascii", "x", 0, 1, "kaputt")) == "unbekannt"
 
 
 def test_other_data_errors_still_propagate():
