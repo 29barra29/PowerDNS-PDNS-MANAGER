@@ -109,6 +109,8 @@ def test_rname_builder_semantics():
     other = "ns1.example.com. admin.example.org. 1 2 3 4 5"
     assert build("ns1", make_zone(Z, [rr(Z, "SOA", other)])) is None         # anderes RNAME: nicht anfassen
     assert build("ns1", make_zone(Z, [])) is None                            # kein SOA
+    slave = make_zone(Z, [rr(Z, "SOA", SOA_WRONG)], kind="Slave")
+    assert build("ns2", slave) is None                                       # Sekundaerzone: per AXFR
 
 
 async def test_configured_nameservers_from_templates_and_servers():
@@ -345,6 +347,14 @@ async def test_repair_peer_already_fixed_or_custom_is_left_alone(fake_pdns, fake
     fake_pdns.ns1.add_zone(_zone())
     res = await router.repair_zone_soa("ns1", Z, fake_db, None, admin)
     assert res.fanout == {"ns1": "saved", "ns2": "skipped (no changes needed)"}
+
+
+async def test_repair_leaves_secondary_peer_alone(fake_pdns, fake_db, admin, audit, events, monkeypatch):
+    monkeypatch.setattr(fanout, "REREAD_DELAY", 0)
+    fake_pdns.ns1.add_zone(_zone())
+    fake_pdns.ns2.add_zone(_zone(kind="Slave"))
+    res = await router.repair_zone_soa("ns1", Z, fake_db, None, admin)
+    assert res.fanout == {"ns1": "saved", "ns2": "skipped (no matching content)"} and fake_pdns.ns2.patches == []
 
 
 async def test_repair_race_soa_changed_between_check_and_write(two, fake_db, admin, audit, monkeypatch):

@@ -35,7 +35,6 @@ import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional
-from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -227,11 +226,15 @@ def rname_builder(apex: str, expected_rname: str, new_rname: str) -> fanout.RRse
     - RNAME schon ``new_rname`` -> ``[]`` (``skipped (no changes needed)``)
     - RNAME == ``expected_rname`` -> REPLACE mit TTL, disabled-Flag und uebrigen Feldern wie gelesen
     - sonst (anderes RNAME, kein/unlesbarer SOA) -> ``None`` (``skipped (no matching content)``)
+    - Sekundaerzone auf einem Peer -> ``None``: deren SOA kommt per AXFR vom Primary, ein Write wuerde beim naechsten
+      Transfer ueberschrieben
     """
     want = name_key(new_rname)
     old = name_key(expected_rname)
 
     def build(server_name: str, zone_json: dict) -> Optional[list[dict]]:
+        if isinstance(zone_json, dict) and is_secondary_kind(zone_json.get("kind")):
+            return None
         soa, _ = apex_state(zone_json, apex)
         records = (soa or {}).get("records") or []
         if not records:
