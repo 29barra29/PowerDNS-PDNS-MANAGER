@@ -1,0 +1,48 @@
+{
+  "_doc": "JWTs aus PDNS Manager 3.0.0 (python-jose 3.5.0), erzeugt mit den echten create_*-Funktionen; Ablauf ~2100 (ausser access_expired). Nur Test-Geheimnisse.",
+  "password_hash": "fixture-password-hash-3.0.0",
+  "sets": [
+    {
+      "secret": "fixture-secret-pdns-manager-3.0.0-python-jose",
+      "algorithm": "HS256",
+      "tokens": {
+        "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3Iiwicm9sZSI6ImFkbWluIiwidHlwIjoiYWNjZXNzIiwicHd2IjoiOTFlMjc2ODQ0NWYxNzgyNiIsImlhdCI6MTc5NzU3NzExMiwiZXhwIjo0MTMxMjQxMTEyfQ.ZAJw8zE-No2J6eLETBcIhexGXFad7Zvef5W5U9JykAE",
+        "password_reset": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwidHlwIjoicGFzc3dvcmRfcmVzZXQiLCJwd3YiOiI5MWUyNzY4NDQ1ZjE3ODI2IiwiZXhwIjo0MTMxMjQxMTEyfQ.KjNS-NhMw8JuLwjcbZRccQ66fQRSxRyFGfkVuaOz5_0",
+        "2fa_pending": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwidHlwIjoiMmZhX3BlbmRpbmciLCJtIjoibGRhcCIsImV4cCI6NDEzMTI0MTExMn0.Khdhsa0n0Fw-VSiNFiJJdli28_-XrnVe4MKUAkxgXBw",
+        "webauthn_reg": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjaGFsIjoiY21WbkxXTm9ZV3hzWlc1blpRIiwidHlwIjoid2ViYXV0aG5fcmVnIiwic3ViIjoiNyIsImV4cCI6NDEzMTI0MTExMn0.IJel-6xwSppQ8kgntanLWu95OhkmJcrSvErmGru6mf4",
+        "webauthn_auth": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjaGFsIjoiWVhWMGFDMWphR0ZzYkdWdVoyVSIsInR5cCI6IndlYmF1dGhuX2F1dGgiLCJleHAiOjQxMzEyNDExMTJ9.FNmFwT0r_n9wVzZ98IUtHCMV4TXysyOBm_2nrxOyqKI",
+        "oidc_state_login": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0eXAiOiJvaWRjX3N0YXRlIiwic3QiOiJzdC1sb2dpbiIsIm4iOiJuLWxvZ2luIiwiY3YiOiJjdi1sb2dpbiIsImlzcyI6Imh0dHBzOi8vaWRwLmV4YW1wbGUuY29tIiwiaXQiOiJsb2dpbiIsImlhdCI6MTc5NzU3NzExMiwiZXhwIjo0MTMxMjQxMTEyfQ.x5XpyCTKX1lqZctHQghxatIVNrHmyvEQZvtmUO2p55I",
+        "oidc_state_link": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0eXAiOiJvaWRjX3N0YXRlIiwic3QiOiJzdC1saW5rIiwibiI6Im4tbGluayIsImN2IjoiY3YtbGluayIsImlzcyI6Imh0dHBzOi8vaWRwLmV4YW1wbGUuY29tIiwiaXQiOiJsaW5rIiwiaWF0IjoxNzk3NTc3MTEyLCJleHAiOjQxMzEyNDExMTIsInVpZCI6NywicHd2IjoiOTFlMjc2ODQ0NWYxNzgyNiJ9.4U1xNHHsGlDDHPj3kAQLC9TUJJlgmIW1T96jkZU-U30",
+        "access_expired": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3Iiwicm9sZSI6ImFkbWluIiwidHlwIjoiYWNjZXNzIiwicHd2IjoiOTFlMjc2ODQ0NWYxNzgyNiIsImlhdCI6MTc5NzU3NzExMiwiZXhwIjoxNzk3NTczNTEyfQ.w5cP8gIHUHxC5sgecOVAtV72Iqrm3F2jSIfMsnAM_iI"
+      }
+    },
+    {
+      "secret": "testsecret",
+      "algorithm": "HS256",
+      "tokens": {
+        "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3Iiwicm9sZSI6ImFkbWluIiwidHlwIjoiYWNjZXNzIiwicHd2IjoiOTFlMjc2ODQ0NWYxNzgyNiIsImlhdCI6MTc5NzU3NzExMiwiZXhwIjo0MTMxMjQxMTEyfQ.pA2wdGTmmkz5lk_s28uOCL0464CvDlB0lmgbeC04Jyc",
+        "password_reset": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwidHlwIjoicGFzc3dvcmRfcmVzZXQiLCJwd3YiOiI5MWUyNzY4NDQ1ZjE3ODI2IiwiZXhwIjo0MTMxMjQxMTEyfQ.teZ4cQrc5iiW8BgEBO0c7QVPSngo_RbiyCHUKvDoSfQ",
+        "2fa_pending": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwidHlwIjoiMmZhX3BlbmRpbmciLCJtIjoibGRhcCIsImV4cCI6NDEzMTI0MTExMn0.Z-MqeiI4P3bW4etueQKBMmZW2wq5x1c9Ze139YAGlvg",
+        "webauthn_reg": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjaGFsIjoiY21WbkxXTm9ZV3hzWlc1blpRIiwidHlwIjoid2ViYXV0aG5fcmVnIiwic3ViIjoiNyIsImV4cCI6NDEzMTI0MTExMn0.H9MjiWbLaV6ay56e0l9vqDO4OCEWRdpMoIB1xPaIOsI",
+        "webauthn_auth": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJjaGFsIjoiWVhWMGFDMWphR0ZzYkdWdVoyVSIsInR5cCI6IndlYmF1dGhuX2F1dGgiLCJleHAiOjQxMzEyNDExMTJ9.UZEuEUNtNyCqntfJkAYLPIO3ZOX9KQMYKUzA5bmJcHM",
+        "oidc_state_login": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0eXAiOiJvaWRjX3N0YXRlIiwic3QiOiJzdC1sb2dpbiIsIm4iOiJuLWxvZ2luIiwiY3YiOiJjdi1sb2dpbiIsImlzcyI6Imh0dHBzOi8vaWRwLmV4YW1wbGUuY29tIiwiaXQiOiJsb2dpbiIsImlhdCI6MTc5NzU3NzExMiwiZXhwIjo0MTMxMjQxMTEyfQ.y1pZHH1zej4gQOQHOhhpSgnTosJ4758QCNmL2bZUidM",
+        "oidc_state_link": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0eXAiOiJvaWRjX3N0YXRlIiwic3QiOiJzdC1saW5rIiwibiI6Im4tbGluayIsImN2IjoiY3YtbGluayIsImlzcyI6Imh0dHBzOi8vaWRwLmV4YW1wbGUuY29tIiwiaXQiOiJsaW5rIiwiaWF0IjoxNzk3NTc3MTEyLCJleHAiOjQxMzEyNDExMTIsInVpZCI6NywicHd2IjoiOTFlMjc2ODQ0NWYxNzgyNiJ9.Y6luF0UYGCgZnJBV4xhKTRkXsMI8a4lwjbC1OjOySw8",
+        "access_expired": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3Iiwicm9sZSI6ImFkbWluIiwidHlwIjoiYWNjZXNzIiwicHd2IjoiOTFlMjc2ODQ0NWYxNzgyNiIsImlhdCI6MTc5NzU3NzExMiwiZXhwIjoxNzk3NTczNTEyfQ.aedNJ2YthqW_-7IY-OGY7kemEHI6sIO_BoSduA-H4-s"
+      }
+    },
+    {
+      "secret": "fixture-secret-pdns-manager-3.0.0-hs512",
+      "algorithm": "HS512",
+      "tokens": {
+        "access": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3Iiwicm9sZSI6ImFkbWluIiwidHlwIjoiYWNjZXNzIiwicHd2IjoiOTFlMjc2ODQ0NWYxNzgyNiIsImlhdCI6MTc5NzU3NzExMiwiZXhwIjo0MTMxMjQxMTEyfQ.Y01s6hwEbCxG-zeeiF6PwDVSNMQ4ijYQ-ndEKK9Rmwjo6FZeJL_J3CqbeSB-d-OV-6mmrRHmx1-krXa8Y4DjWg",
+        "password_reset": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwidHlwIjoicGFzc3dvcmRfcmVzZXQiLCJwd3YiOiI5MWUyNzY4NDQ1ZjE3ODI2IiwiZXhwIjo0MTMxMjQxMTEyfQ.vMWPEXcQ-rgyBVpXA_hqMV1g-TvfjSR6pDC5LFFbyfLQCH1DOzNOmIvWuyYOwLrNPXJIcj-GuMZjxT_iEGnb2Q",
+        "2fa_pending": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3IiwidHlwIjoiMmZhX3BlbmRpbmciLCJtIjoibGRhcCIsImV4cCI6NDEzMTI0MTExMn0.adD3-oau0-2HqxexvbW2I6Qvi_4Jlrjw3DpFVWNAC8P_FRPpOBx1uynorEEFIHs85TAP01X-72mW_YtVV7uQOQ",
+        "webauthn_reg": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJjaGFsIjoiY21WbkxXTm9ZV3hzWlc1blpRIiwidHlwIjoid2ViYXV0aG5fcmVnIiwic3ViIjoiNyIsImV4cCI6NDEzMTI0MTExMn0.V7TFTXtB9FaVY5yXffht2hwX2yZ-KUrq7_vwZPhQkCuCMvhLdllXpoYho2LYASMb1votTgIjsrLT3KSydRvAaA",
+        "webauthn_auth": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJjaGFsIjoiWVhWMGFDMWphR0ZzYkdWdVoyVSIsInR5cCI6IndlYmF1dGhuX2F1dGgiLCJleHAiOjQxMzEyNDExMTJ9.bmoE-TIM4EMapPU1T5Mp4w1VIz4KKmU0vUPj7mDi325r2FmlFH6EJOrp4_cXOU83_F_yRZWyYzEDZUZhUMBKXg",
+        "oidc_state_login": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJ0eXAiOiJvaWRjX3N0YXRlIiwic3QiOiJzdC1sb2dpbiIsIm4iOiJuLWxvZ2luIiwiY3YiOiJjdi1sb2dpbiIsImlzcyI6Imh0dHBzOi8vaWRwLmV4YW1wbGUuY29tIiwiaXQiOiJsb2dpbiIsImlhdCI6MTc5NzU3NzExMiwiZXhwIjo0MTMxMjQxMTEyfQ.j8zGXTFeet13x0pi5dyapfBQTeVsyg-cqfCzqqYeSnZT46BGaUhhmi1HNy0l5aKPJ5tAriQ9MQB1vbeiE_HNMA",
+        "oidc_state_link": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJ0eXAiOiJvaWRjX3N0YXRlIiwic3QiOiJzdC1saW5rIiwibiI6Im4tbGluayIsImN2IjoiY3YtbGluayIsImlzcyI6Imh0dHBzOi8vaWRwLmV4YW1wbGUuY29tIiwiaXQiOiJsaW5rIiwiaWF0IjoxNzk3NTc3MTEyLCJleHAiOjQxMzEyNDExMTIsInVpZCI6NywicHd2IjoiOTFlMjc2ODQ0NWYxNzgyNiJ9.fQabc04DDFOR9pxXJCqMF2xPKN5WHhRZs-bq-lXRWt51HXbw2ItXA-TOZcgqiXg4kxe57lDXL4WnSk4m4iuUoA",
+        "access_expired": "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3Iiwicm9sZSI6ImFkbWluIiwidHlwIjoiYWNjZXNzIiwicHd2IjoiOTFlMjc2ODQ0NWYxNzgyNiIsImlhdCI6MTc5NzU3NzExMiwiZXhwIjoxNzk3NTczNTEyfQ.dqfxlQcCRCDJAXoDsiRlPoYK86YXKfXYNarAT4ncCQYOV9MVsp33jPhdM3FLvlXUI_quw0wZK84kRJFVy-xwjw"
+      }
+    }
+  ]
+}
