@@ -17,16 +17,20 @@ F10 (Welle 2, additiv): Pending-2FA-Token mit Methode (``create_two_factor_pendi
 ``verify_step_up`` (erneute Bestaetigung vor kritischen Aktionen, B.3 [S8]).
 """
 import hashlib
+import math
 import time
 import pyotp
 import logging
 import secrets as _secrets
+import warnings
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
+from joserfc import jwt
+from joserfc.errors import InvalidClaimError, JoseError, SecurityWarning
+from joserfc.jwk import OctKey
 from pwdlib import PasswordHash
 from pydantic import BaseModel, Field
 from pwdlib.hashers.bcrypt import BcryptHasher
@@ -181,6 +185,88 @@ def _consume_webauthn_challenge(challenge_b64: str) -> bool:
     return True
 
 
+# --- JWT (HMAC mit joserfc) ---------------------------------------------------------------------
+# Bis 3.0.0 signierte python-jose (unmaintained, PYSEC-2026-4298). Seit 3.0.1 joserfc mit derselben Semantik:
+# Algorithmus = ``settings.JWT_ALGORITHM`` (nur HMAC), beim Pruefen wird nur dieser Algorithmus akzeptiert;
+# ``exp`` wird geprueft, ``nbf`` (falls vorhanden) ebenso, ``iat`` nur auf den Typ; ``sub``/``jti`` muessen
+# Strings sein; ein Token mit ``aud`` wird abgelehnt (es wird keine Audience erwartet). Datumswerte in
+# ``exp``/``iat``/``nbf`` werden als ganzzahlige Unix-Zeit serialisiert. Tokens aus 3.0.0 bleiben gueltig
+# (tests/test_jwt_joserfc.py prueft mit python-jose erzeugte Fixture-Tokens).
+# Neu und bewusst strenger: ``exp`` ist Pflicht (alle Tokens des Panels haben es), ein leerer Schluessel wird
+# abgelehnt (python-jose haette mit leerem Schluessel signiert).
+JWT_HMAC_ALGORITHMS = ("HS256", "HS384", "HS512")
+# joserfc warnt bei HMAC-Schluesseln unter 112 Bit (NIST SP 800-131A) mit einer SecurityWarning. Kurze
+# Schluessel bestehender Installationen funktionieren weiter; statt der Bibliothekswarnung gibt es einmal je
+# Schluessel eine eigene Log-Warnung mit Handlungsanweisung.
+JWT_MIN_SECRET_BYTES = 14
+_jwt_key_cache: Optional[tuple[str, OctKey]] = None
+
+
+class _TokenClaimsRegistry(jwt.JWTClaimsRegistry):
+    """Claim-Pruefung wie bisher ``jose.jwt.decode`` ohne ``audience``/``issuer``/``subject``.
+
+    joserfc prueft ``exp``/``nbf``, ``sub``/``jti``/``iss`` als String und lehnt Nicht-Zahlen, Bool und NaN in
+    Datums-Claims ab. Abweichungen zu joserfc (python-jose-Verhalten beibehalten) stehen in den Methoden.
+    """
+
+    def validate_iat(self, value: object) -> None:
+        # Nur der Typ – joserfc lehnt zusaetzlich ein ``iat`` in der Zukunft ab; das wuerde nach einem
+        # Zurueckstellen der Systemuhr (NTP) frisch ausgestellte Sitzungen verwerfen.
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or (isinstance(value, float) and not math.isfinite(value)):
+            raise InvalidClaimError("iat")
+
+    def validate_aud(self, value: object) -> None:
+        # python-jose lehnte ohne erwartete Audience jedes Token mit ``aud`` ab (fremdes Token mit demselben
+        # Schluessel); joserfc wuerde ``aud`` ohne Vorgabe nur auf den Typ pruefen.
+        raise InvalidClaimError("aud")
+
+
+_TOKEN_CLAIMS = _TokenClaimsRegistry(exp={"essential": True})
+
+
+def _jwt_algorithm() -> str:
+    """``settings.JWT_ALGORITHM`` – nur HMAC (``none`` oder asymmetrische Verfahren nie zulassen)."""
+    alg = settings.JWT_ALGORITHM
+    if alg not in JWT_HMAC_ALGORITHMS:
+        raise ValueError(f"JWT_ALGORITHM {alg!r} wird nicht unterstuetzt (erlaubt: {', '.join(JWT_HMAC_ALGORITHMS)})")
+    return alg
+
+
+def _jwt_key() -> OctKey:
+    """HMAC-Schluessel aus ``settings.JWT_SECRET_KEY`` (UTF-8, wie python-jose), je Schluesselwert gecacht.
+
+    Leerer Schluessel oder ein oeffentlicher Schluessel/Zertifikat als Geheimnis -> ``ValueError`` (joserfc).
+    """
+    global _jwt_key_cache
+    secret = settings.JWT_SECRET_KEY or ""
+    cached = _jwt_key_cache
+    if cached is not None and cached[0] == secret:
+        return cached[1]
+    raw = secret.encode("utf-8")
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="Key size should be", category=SecurityWarning)
+        key = OctKey.import_key(raw)
+    if len(raw) < JWT_MIN_SECRET_BYTES:
+        logger.warning(
+            "JWT_SECRET_KEY ist kuerzer als %d Byte (%d Bit). Anmeldungen funktionieren weiter, fuer den Betrieb "
+            "aber einen langen Zufallsschluessel setzen (z. B. openssl rand -hex 64); danach ist eine neue Anmeldung "
+            "noetig.", JWT_MIN_SECRET_BYTES, JWT_MIN_SECRET_BYTES * 8,
+        )
+    _jwt_key_cache = (secret, key)
+    return key
+
+
+def encode_token(claims: dict) -> str:
+    """Signiert ``claims`` als JWT (``settings.JWT_ALGORITHM``, Header ``typ=JWT``).
+
+    ``datetime``-Werte in ``exp``/``iat``/``nbf`` werden zu ganzzahligen Unix-Zeitstempeln; ``claims`` selbst
+    bleibt unveraendert.
+    """
+    alg = _jwt_algorithm()
+    return jwt.encode({"alg": alg}, dict(claims), _jwt_key(), algorithms=[alg])
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None, *, user=None) -> str:
     """Create a JWT access (session) token. Always tagged with typ=access.
 
@@ -195,15 +281,23 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None, *
     # iat = Anmeldezeitpunkt (request.state.auth_time; Step-up fuer externe Konten, Bauplan B.3 [S8])
     to_encode.setdefault("iat", now)
     to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return encode_token(to_encode)
 
 
 def decode_token(token: str) -> Optional[dict]:
-    """Decode a JWT token without enforcing a token type."""
+    """Decode a JWT token without enforcing a token type.
+
+    ``None`` bei jedem ungueltigen Token (Signatur, Algorithmus, Ablauf, Claims, Format) – nie eine Ausnahme.
+    """
     try:
-        return jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-    except JWTError:
+        alg = _jwt_algorithm()
+        claims = jwt.decode(token, _jwt_key(), algorithms=[alg]).claims
+        if not isinstance(claims, dict):
+            return None
+        _TOKEN_CLAIMS.validate(claims)
+    except (JoseError, ValueError, TypeError, KeyError, AttributeError):
         return None
+    return claims
 
 
 def create_password_reset_token(
@@ -221,7 +315,7 @@ def create_password_reset_token(
     to_encode = {"sub": str(user_id), "typ": TOKEN_TYPE_PASSWORD_RESET, "pwv": password_version(hashed_password)}
     expire = datetime.now(timezone.utc) + timedelta(minutes=max(1, int(expires_minutes)))
     to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return encode_token(to_encode)
 
 
 # Erste Anmeldestufe vor dem TOTP-Schritt (Claim "m" im Pending-Token, F10 5.2). Unbekannte Werte gelten als
@@ -239,7 +333,7 @@ def create_two_factor_pending_token(user_id: int, *, method: str = "password") -
     to_encode = {"sub": str(user_id), "typ": TOKEN_TYPE_2FA_PENDING, "m": m}
     expire = datetime.now(timezone.utc) + timedelta(minutes=5)
     to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return encode_token(to_encode)
 
 
 def decode_two_factor_pending_payload(token: Optional[str]) -> Optional[dict]:
@@ -318,7 +412,7 @@ def create_webauthn_challenge_token(
     if user_id is not None:
         to_encode["sub"] = str(user_id)
     to_encode["exp"] = datetime.now(timezone.utc) + timedelta(minutes=5)
-    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return encode_token(to_encode)
 
 
 def decode_webauthn_challenge_token(token: str, *, purpose: str) -> Optional[dict]:
