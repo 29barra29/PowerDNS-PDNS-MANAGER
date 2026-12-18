@@ -176,6 +176,28 @@ class Nsec3Params:
         return f"1 {1 if self.optout else 0} {self.iterations} {self.salt}"
 
 
+# Empfehlung RFC 9276 (Abschnitt 3.1): 0 zusaetzliche Iterationen, kein Salt. Standard fuer neu aktiviertes NSEC3
+# (``schemas/dnssec.NsecOptions``: nsec3_iterations=0, nsec3_salt="-") und Ziel des Hinweises ``nsec3_legacy_params``.
+NSEC3_RECOMMENDED_ITERATIONS = 0
+NSEC3_RECOMMENDED_SALT = "-"
+
+
+def recommended_nsec3(optout: bool = False) -> Nsec3Params:
+    """Empfohlene NSEC3-Parameter (RFC 9276); das Opt-out-Flag bleibt wie bisher."""
+    return Nsec3Params(optout=bool(optout), iterations=NSEC3_RECOMMENDED_ITERATIONS, salt=NSEC3_RECOMMENDED_SALT)
+
+
+def nsec3_is_legacy(nsec: Optional[dict]) -> bool:
+    """NSEC3 aktiv mit Iterationen > 0 oder Salt (Werte aus ``nsec_info``); unlesbare Parameter -> ``False``."""
+    if (nsec or {}).get("mode") != "nsec3":
+        return False
+    it = nsec.get("iterations")
+    salt = nsec.get("salt")
+    if not isinstance(it, int) or isinstance(it, bool):
+        return False
+    return it > NSEC3_RECOMMENDED_ITERATIONS or salt not in (None, NSEC3_RECOMMENDED_SALT)
+
+
 def parse_nsec3param(value: Optional[str]) -> Optional[Nsec3Params]:
     """Strenges Parsen (Eingaben): ``None``/leer -> ``None`` (NSEC), sonst genau vier Tokens mit Grenzen."""
     s = (value or "").strip()
@@ -511,6 +533,12 @@ def build_hints(*, keys: list[KeyView], meta: dict, nsec: dict, supports_publish
             add("nsec3_salt", "info")
         if nsec.get("opt_out"):
             add("nsec3_optout", "info")
+        if nsec3_is_legacy(nsec):
+            # Handlungs-Hinweis (Oberflaeche: Umstellen per PUT …/nsec3, Opt-out/Narrow bleiben); Stufe info, weil
+            # nsec3_iterations_* bzw. nsec3_salt die Bewertung schon tragen
+            add("nsec3_legacy_params", "info", nsec3param=str(nsec.get("nsec3param") or ""),
+                iterations=nsec["iterations"], salt=str(nsec.get("salt") or "-"),
+                recommended=recommended_nsec3(bool(nsec.get("opt_out"))).to_param())
     if supports_published is False:
         add("published_unsupported", "info", version=version or "")
     if not version:

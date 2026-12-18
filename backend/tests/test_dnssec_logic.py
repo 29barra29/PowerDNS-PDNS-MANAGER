@@ -204,10 +204,11 @@ def test_build_hints_clean_zone_has_none():
 def test_build_hints_iterations_and_salt():
     assert "nsec3_iterations_nonzero" not in codes(_hints(meta={"nsec3param": "1 0 0 -", "api_rectify": True}))
     h = _hints(meta={"nsec3param": "1 1 5 ab", "api_rectify": True})
-    assert codes(h) == ["nsec3_iterations_nonzero", "nsec3_salt", "nsec3_optout"]
+    # 3.0.1: zusaetzlich der Handlungs-Hinweis nsec3_legacy_params (RFC 9276, Stufe info)
+    assert codes(h) == ["nsec3_iterations_nonzero", "nsec3_salt", "nsec3_optout", "nsec3_legacy_params"]
     assert h[0]["params"] == {"iterations": 5} and h[0]["level"] == "warning"
     h = _hints(meta={"nsec3param": "1 0 20 -", "api_rectify": True})
-    assert codes(h) == ["nsec3_iterations_high"] and h[0]["level"] == "danger"
+    assert codes(h) == ["nsec3_iterations_high", "nsec3_legacy_params"] and h[0]["level"] == "danger"
 
 
 def test_build_hints_versions_and_state():
