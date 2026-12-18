@@ -1,19 +1,22 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
     AlertTriangle, Check, Globe, Key, Loader2, Plus, Power, PowerOff, Shield, Trash2, User, X,
 } from 'lucide-react'
 import api from '../api'
 import ModalErrorBanner from '../components/ModalErrorBanner'
+import ModalPortal from '../components/common/ModalPortal'
 import UserBadges from '../components/users/UserBadges'
 import UserSecurityModal from '../components/userSecurity/UserSecurityModal'
 import { createUserPayload, orphanZones } from '../components/userSecurity/userSecurityModel'
 import { userDeleteConfirmKey, usersSsoContext } from '../components/sso/ssoModel'
+import { useDialogFocus } from '../lib/useDialogFocus'
 
 // Benutzerverwaltung (Admin). F3 §2.3/§2.5/§6.5: Rollenwechsel mit Rueckfrage, Aktivieren/Deaktivieren,
 // Dialog "Passwort & Sicherheit", E-Mail und erzwungener Passwortwechsel beim Anlegen; eigenes Konto gesperrt.
 // F8-I02 (f152): verwaiste Zonenrechte im Zonen-Editor sichtbar und abwaehlbar; F8-C05: Modal-Fehler im Modal.
 // F10 §2.8: sso-Block aus GET /auth/users als Badge-Kontext (Rollen-Tooltip), eigene Loesch-Rueckfrage fuer externe Konten.
+// 3.0.1: Dialoge "Benutzer anlegen" und "Zonen zuweisen" mit role="dialog" ueber lib/useDialogFocus und ModalPortal.
 const EMPTY_FORM = { username: '', password: '', display_name: '', email: '', role: 'user', must_change_password: true }
 
 export default function UsersPage() {
@@ -229,6 +232,15 @@ export default function UsersPage() {
         }
     }
 
+    // Dialoge "Benutzer anlegen" und "Zonen zuweisen": Fokus beim Oeffnen, Tab-Falle, ESC (nicht waehrend des
+    // Speicherns) und Fokus-Rueckgabe an den Ausloeser ueber lib/useDialogFocus (3.0.1; vorher ohne role="dialog").
+    // Die Hooks stehen vor dem Lade-Return, damit ihre Reihenfolge stabil bleibt.
+    const createTitleId = useId()
+    const zonesTitleId = useId()
+    const zonesUserId = useId()
+    const createDialogRef = useDialogFocus({ active: showCreate, onClose: closeCreateModal, canClose: !saving })
+    const zonesDialogRef = useDialogFocus({ active: !!editZonesUser, onClose: closeZoneEditor, canClose: !saving })
+
     const handleSecurityChanged = useCallback((message) => {
         if (message) setSuccess(message)
         loadData()
@@ -390,161 +402,182 @@ export default function UsersPage() {
 
             {/* ===== Create User Modal ===== */}
             {showCreate && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-                    onClick={() => { if (!saving) closeCreateModal() }}
-                >
-                    <div className="glass-card p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-                        <h2 className="text-lg font-bold text-text-primary mb-4">{t('users.createUser')}</h2>
+                <ModalPortal>
+                    <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+                        onClick={() => { if (!saving) closeCreateModal() }}
+                    >
+                        <div
+                            ref={createDialogRef}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby={createTitleId}
+                            className="glass-card p-6 w-full max-w-md max-h-[90vh] overflow-y-auto"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <h2 id={createTitleId} className="text-lg font-bold text-text-primary mb-4">{t('users.createUser')}</h2>
 
-                        <ModalErrorBanner message={createError} onClose={() => setCreateError('')} />
+                            <ModalErrorBanner message={createError} onClose={() => setCreateError('')} />
 
-                        <form onSubmit={handleCreate} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">{t('users.username')}</label>
-                                <input type="text" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })}
-                                    placeholder={t('users.usernamePlaceholder')} className="w-full px-3 py-2 text-sm" required minLength={3} pattern="[A-Za-z0-9._\-]+" title={t('users.usernamePattern')} />
-                                <p className="text-xs text-text-muted mt-1">{t('users.usernameHint')}</p>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">{t('users.displayName')}</label>
-                                <input type="text" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })}
-                                    placeholder={t('users.displayNamePlaceholder')} className="w-full px-3 py-2 text-sm" />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">{t('users.email')}</label>
-                                <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
-                                    className="w-full px-3 py-2 text-sm" autoComplete="off" maxLength={255} />
-                                <p className="text-xs text-text-muted mt-1">{t('users.emailHint')}</p>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">{t('users.password')}</label>
-                                <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
-                                    placeholder="••••••••" className="w-full px-3 py-2 text-sm" required minLength={8} maxLength={128} autoComplete="new-password" />
-                                <p className="text-xs text-text-muted mt-1">{t('users.passwordPolicy')}</p>
-                            </div>
-                            <label className="flex items-center gap-2 text-sm text-text-secondary">
-                                <input type="checkbox" checked={form.must_change_password}
-                                    onChange={(e) => setForm({ ...form, must_change_password: e.target.checked })} />
-                                {t('users.mustChangeOnFirstLogin')}
-                            </label>
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">{t('settings.role')}</label>
-                                <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="w-full px-3 py-2 text-sm">
-                                    <option value="user">{t('layout.user')}</option>
-                                    <option value="admin">{t('users.administrator')}</option>
-                                </select>
-                            </div>
-                            <div className="flex justify-end gap-3 pt-2">
-                                <button type="button" onClick={closeCreateModal} disabled={saving} className="px-4 py-2 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50">{t('common.cancel')}</button>
-                                <button type="submit" disabled={saving} className="px-4 py-2 bg-gradient-to-r from-accent to-purple-600 text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-2">
-                                    {saving && <Loader2 className="w-4 h-4 animate-spin" />} {t('settings.create')}
-                                </button>
-                            </div>
-                        </form>
+                            <form onSubmit={handleCreate} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">{t('users.username')}</label>
+                                    <input type="text" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })}
+                                        placeholder={t('users.usernamePlaceholder')} className="w-full px-3 py-2 text-sm" required minLength={3} pattern="[A-Za-z0-9._\-]+" title={t('users.usernamePattern')}
+                                        data-autofocus />
+                                    <p className="text-xs text-text-muted mt-1">{t('users.usernameHint')}</p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">{t('users.displayName')}</label>
+                                    <input type="text" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })}
+                                        placeholder={t('users.displayNamePlaceholder')} className="w-full px-3 py-2 text-sm" />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">{t('users.email')}</label>
+                                    <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+                                        className="w-full px-3 py-2 text-sm" autoComplete="off" maxLength={255} />
+                                    <p className="text-xs text-text-muted mt-1">{t('users.emailHint')}</p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">{t('users.password')}</label>
+                                    <input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
+                                        placeholder="••••••••" className="w-full px-3 py-2 text-sm" required minLength={8} maxLength={128} autoComplete="new-password" />
+                                    <p className="text-xs text-text-muted mt-1">{t('users.passwordPolicy')}</p>
+                                </div>
+                                <label className="flex items-center gap-2 text-sm text-text-secondary">
+                                    <input type="checkbox" checked={form.must_change_password}
+                                        onChange={(e) => setForm({ ...form, must_change_password: e.target.checked })} />
+                                    {t('users.mustChangeOnFirstLogin')}
+                                </label>
+                                <div>
+                                    <label className="block text-sm font-medium text-text-secondary mb-1">{t('settings.role')}</label>
+                                    <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="w-full px-3 py-2 text-sm">
+                                        <option value="user">{t('layout.user')}</option>
+                                        <option value="admin">{t('users.administrator')}</option>
+                                    </select>
+                                </div>
+                                <div className="flex justify-end gap-3 pt-2">
+                                    <button type="button" onClick={closeCreateModal} disabled={saving} className="px-4 py-2 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50">{t('common.cancel')}</button>
+                                    <button type="submit" disabled={saving} className="px-4 py-2 bg-gradient-to-r from-accent to-purple-600 text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-2">
+                                        {saving && <Loader2 className="w-4 h-4 animate-spin" />} {t('settings.create')}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
-                </div>
+                </ModalPortal>
             )}
 
             {/* ===== Zone Assignment Modal ===== */}
             {editZonesUser && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-                    onClick={() => { if (!saving) closeZoneEditor() }}
-                >
-                    <div className="glass-card p-6 w-full max-w-lg max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-between mb-4">
-                            <div>
-                                <h2 className="text-lg font-bold text-text-primary">{t('users.assignZones')}</h2>
-                                <p className="text-sm text-text-muted">{t('users.forUser')} <span className="text-text-primary font-medium">{displayName(editZonesUser)}</span></p>
-                            </div>
-                            <button onClick={closeZoneEditor} className="p-1 rounded-lg hover:bg-bg-hover text-text-muted" aria-label={t('common.close')}>
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
-
-                        <ModalErrorBanner message={zonesError} onClose={() => setZonesError('')} />
-
-                        {zonesLoadErrors.length > 0 && (
-                            <div className="mb-3 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs flex items-start gap-2">
-                                <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                <span>{t('users.zonesLoadPartial', { servers: zonesLoadErrors.join(', ') })}</span>
-                            </div>
-                        )}
-
-                        <p className="text-xs text-text-muted mb-3">
-                            {t('users.zonesSelectHint')}
-                        </p>
-
-                        {orphans.length > 0 && (
-                            <p className="text-xs text-warning mb-2">{t('users.zonesHiddenHint', { count: orphans.length })}</p>
-                        )}
-
-                        <div className="space-y-2">
-                            {zoneRows.length === 0 ? (
-                                <p className="text-sm text-text-muted text-center py-4">{t('users.noZonesAvailable')}</p>
-                            ) : (
-                                zoneRows.map((z) => {
-                                    const active = selectedZones.includes(z.name)
-                                    return (
-                                        <div
-                                            key={`${z.orphan ? 'o' : 'z'}:${z.name}`}
-                                            className={`flex items-stretch gap-2 rounded-lg border transition-all ${active
-                                                ? (z.orphan ? 'bg-warning/10 border-warning/40' : 'bg-accent/10 border-accent/40')
-                                                : 'bg-bg-primary border-border text-text-secondary hover:border-border hover:bg-bg-hover'
-                                                }`}
-                                        >
-                                            <button
-                                                type="button"
-                                                onClick={() => toggleZone(z.name)}
-                                                className="flex-1 min-w-0 flex items-center gap-3 p-3 text-left"
-                                            >
-                                                <div className={`w-5 h-5 rounded shrink-0 flex items-center justify-center border ${active ? 'bg-accent border-accent' : 'border-border'}`}>
-                                                    {active && <Check className="w-3 h-3 text-white" />}
-                                                </div>
-                                                <Globe className={`w-4 h-4 shrink-0 ${active ? 'text-accent-light' : 'text-text-muted'}`} />
-                                                <span className="font-mono text-sm text-text-primary break-all">{z.name.replace(/\.$/, '')}</span>
-                                                {z.orphan ? (
-                                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-warning/10 text-warning border border-warning/30 ml-auto shrink-0">{t('users.zoneUnavailable')}</span>
-                                                ) : (
-                                                    <span className="text-xs text-text-muted ml-auto shrink-0">({z.server})</span>
-                                                )}
-                                            </button>
-                                            {active && (
-                                                <label className="flex items-center gap-1.5 pr-2 shrink-0 self-center">
-                                                    <span className="text-[10px] text-text-muted sr-only sm:not-sr-only sm:inline">{t('users.zonePermColumn')}</span>
-                                                    <select
-                                                        value={zonePerm[z.name] || 'manage'}
-                                                        onClick={(e) => e.stopPropagation()}
-                                                        onChange={(e) => setZonePermission(z.name, e.target.value)}
-                                                        className="text-xs bg-bg-primary border border-border rounded-md px-2 py-1.5 max-w-[7.5rem] text-text-primary"
-                                                    >
-                                                        <option value="manage">{t('users.zonePermManage')}</option>
-                                                        <option value="read">{t('users.zonePermRead')}</option>
-                                                    </select>
-                                                </label>
-                                            )}
-                                        </div>
-                                    )
-                                })
-                            )}
-                        </div>
-
-                        <div className="flex justify-between items-center mt-4 pt-4 border-t border-border">
-                            <p className="text-xs text-text-muted">{t('users.zonesSelected', { count: selectedZones.length })}</p>
-                            <div className="flex gap-3">
-                                <button onClick={closeZoneEditor} disabled={saving} className="px-4 py-2 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50">{t('common.cancel')}</button>
-                                <button
-                                    onClick={saveZones}
-                                    disabled={saving}
-                                    className="px-4 py-2 bg-gradient-to-r from-accent to-purple-600 text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-2"
-                                >
-                                    {saving && <Loader2 className="w-4 h-4 animate-spin" />} {t('common.save')}
+                <ModalPortal>
+                    <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+                        onClick={() => { if (!saving) closeZoneEditor() }}
+                    >
+                        <div
+                            ref={zonesDialogRef}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby={zonesTitleId}
+                            aria-describedby={zonesUserId}
+                            className="glass-card p-6 w-full max-w-lg max-h-[80vh] overflow-y-auto"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="flex items-center justify-between mb-4">
+                                <div>
+                                    <h2 id={zonesTitleId} className="text-lg font-bold text-text-primary">{t('users.assignZones')}</h2>
+                                    <p id={zonesUserId} className="text-sm text-text-muted">{t('users.forUser')} <span className="text-text-primary font-medium">{displayName(editZonesUser)}</span></p>
+                                </div>
+                                <button type="button" onClick={closeZoneEditor} disabled={saving} className="p-1 rounded-lg hover:bg-bg-hover text-text-muted disabled:opacity-50" aria-label={t('common.close')}>
+                                    <X className="w-5 h-5" />
                                 </button>
+                            </div>
+
+                            <ModalErrorBanner message={zonesError} onClose={() => setZonesError('')} />
+
+                            {zonesLoadErrors.length > 0 && (
+                                <div className="mb-3 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs flex items-start gap-2">
+                                    <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                    <span>{t('users.zonesLoadPartial', { servers: zonesLoadErrors.join(', ') })}</span>
+                                </div>
+                            )}
+
+                            <p className="text-xs text-text-muted mb-3">
+                                {t('users.zonesSelectHint')}
+                            </p>
+
+                            {orphans.length > 0 && (
+                                <p className="text-xs text-warning mb-2">{t('users.zonesHiddenHint', { count: orphans.length })}</p>
+                            )}
+
+                            <div className="space-y-2">
+                                {zoneRows.length === 0 ? (
+                                    <p className="text-sm text-text-muted text-center py-4">{t('users.noZonesAvailable')}</p>
+                                ) : (
+                                    zoneRows.map((z, idx) => {
+                                        const active = selectedZones.includes(z.name)
+                                        return (
+                                            <div
+                                                key={`${z.orphan ? 'o' : 'z'}:${z.name}`}
+                                                className={`flex items-stretch gap-2 rounded-lg border transition-all ${active
+                                                    ? (z.orphan ? 'bg-warning/10 border-warning/40' : 'bg-accent/10 border-accent/40')
+                                                    : 'bg-bg-primary border-border text-text-secondary hover:border-border hover:bg-bg-hover'
+                                                    }`}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleZone(z.name)}
+                                                    className="flex-1 min-w-0 flex items-center gap-3 p-3 text-left"
+                                                    data-autofocus={idx === 0 ? true : undefined}
+                                                >
+                                                    <div className={`w-5 h-5 rounded shrink-0 flex items-center justify-center border ${active ? 'bg-accent border-accent' : 'border-border'}`}>
+                                                        {active && <Check className="w-3 h-3 text-white" />}
+                                                    </div>
+                                                    <Globe className={`w-4 h-4 shrink-0 ${active ? 'text-accent-light' : 'text-text-muted'}`} />
+                                                    <span className="font-mono text-sm text-text-primary break-all">{z.name.replace(/\.$/, '')}</span>
+                                                    {z.orphan ? (
+                                                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-warning/10 text-warning border border-warning/30 ml-auto shrink-0">{t('users.zoneUnavailable')}</span>
+                                                    ) : (
+                                                        <span className="text-xs text-text-muted ml-auto shrink-0">({z.server})</span>
+                                                    )}
+                                                </button>
+                                                {active && (
+                                                    <label className="flex items-center gap-1.5 pr-2 shrink-0 self-center">
+                                                        <span className="text-[10px] text-text-muted sr-only sm:not-sr-only sm:inline">{t('users.zonePermColumn')}</span>
+                                                        <select
+                                                            value={zonePerm[z.name] || 'manage'}
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            onChange={(e) => setZonePermission(z.name, e.target.value)}
+                                                            className="text-xs bg-bg-primary border border-border rounded-md px-2 py-1.5 max-w-[7.5rem] text-text-primary"
+                                                        >
+                                                            <option value="manage">{t('users.zonePermManage')}</option>
+                                                            <option value="read">{t('users.zonePermRead')}</option>
+                                                        </select>
+                                                    </label>
+                                                )}
+                                            </div>
+                                        )
+                                    })
+                                )}
+                            </div>
+
+                            <div className="flex justify-between items-center mt-4 pt-4 border-t border-border">
+                                <p className="text-xs text-text-muted">{t('users.zonesSelected', { count: selectedZones.length })}</p>
+                                <div className="flex gap-3">
+                                    <button onClick={closeZoneEditor} disabled={saving} className="px-4 py-2 text-sm text-text-secondary hover:text-text-primary disabled:opacity-50">{t('common.cancel')}</button>
+                                    <button
+                                        onClick={saveZones}
+                                        disabled={saving}
+                                        className="px-4 py-2 bg-gradient-to-r from-accent to-purple-600 text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center gap-2"
+                                    >
+                                        {saving && <Loader2 className="w-4 h-4 animate-spin" />} {t('common.save')}
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                </ModalPortal>
             )}
 
             {/* ===== Passwort & Sicherheit ===== */}
