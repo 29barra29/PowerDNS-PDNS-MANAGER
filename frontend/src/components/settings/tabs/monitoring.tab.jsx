@@ -11,9 +11,11 @@ import {
     DEFAULT_RESOLVERS, GRAFANA_QUERIES, SCRAPE_PLACEHOLDER_HOST, backgroundTasks, buildCurlCommand, buildScrapeYaml,
     monitoringStatusRows, parseResolverText, resolverText, scrapeTarget,
 } from '../../../zoneDetail/propagationModel.js'
+import { DNS_DEFAULT_NS_KEY, DNS_HINT_KEY, dnsStatusRow } from '../../../lib/dnsSelfcheck.js'
 
 // Tab "Monitoring" (nur Admins; F12 §2.2, F13 §2.3, Plan [S14]; Workstream WS-F12F13-FE):
-// - Systemstatus aus GET /settings/monitoring/status (Hintergrund-Aufgaben, Migrationen, Server, Verschluesselung)
+// - Systemstatus aus GET /settings/monitoring/status (Hintergrund-Aufgaben, Migrationen, Server, Verschluesselung,
+//   ab 3.0.1 DNS-Selbsttest des Backends: Captcha-, SMTP-, OIDC- und LDAP-Hosts aufloesbar?)
 // - Propagations-Check: externe DNS-Abfragen, Resolver-Liste
 // - Prometheus-Metriken: Schalter, Scrape-Token (Einmal-Anzeige ueber OneTimeSecretModal), Beispiele
 // Jede Karte hat eigenen Zustand und eigene Banner; geladen wird bei jedem Aktivieren des Tabs.
@@ -171,6 +173,7 @@ function StatusCard({ active }) {
     useLoadOnActive(active, load)
 
     const rows = monitoringStatusRows(status)
+    const dnsRow = dnsStatusRow(status)
     const tasks = backgroundTasks(status)
 
     return (
@@ -227,6 +230,7 @@ function StatusCard({ active }) {
                                 </li>
                             )
                         })}
+                        {dnsRow && <DnsStatusLine row={dnsRow} />}
                     </ul>
 
                     {tasks.length > 0 && (
@@ -266,6 +270,30 @@ function StatusCard({ active }) {
                 </div>
             )}
         </div>
+    )
+}
+
+// DNS-Selbsttest (Feld `dns`): Zusammenfassung, nicht aufloesbare Hosts mit Grund und Hinweis zur Abhilfe
+function DnsStatusLine({ row }) {
+    const { t } = useTranslation()
+    const { cls, Icon } = TONE_STYLES[row.tone] || TONE_STYLES.info
+    return (
+        <li className="flex items-start gap-2 text-sm" data-testid="monitoring-dns-status">
+            <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${cls}`} aria-hidden="true" />
+            <div className="min-w-0 space-y-1">
+                <p className="text-text-primary break-words">{t(row.key, row.params)}</p>
+                {row.failed.map((f) => (
+                    <p key={f.host} className="text-xs text-text-muted break-all">
+                        <span className="font-mono text-text-secondary">{f.host}</span>
+                        {f.purposes && <span> ({f.purposes})</span>}
+                        {': '}{t(f.errorKey)}
+                        {f.error && <span className="font-mono"> – {f.error}</span>}
+                    </p>
+                ))}
+                {row.defaultNameservers && <p className="text-xs text-warning break-words">{t(DNS_DEFAULT_NS_KEY)}</p>}
+                {row.showHint && <p className="text-xs text-text-secondary break-words">{t(DNS_HINT_KEY)}</p>}
+            </div>
+        </li>
     )
 }
 

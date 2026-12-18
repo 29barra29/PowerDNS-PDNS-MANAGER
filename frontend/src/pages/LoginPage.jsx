@@ -6,6 +6,7 @@ import { startAuthentication, browserSupportsWebAuthn } from '@simplewebauthn/br
 import api from '../api'
 import LanguageDropdown from '../components/LanguageDropdown'
 import CaptchaWidget from '../components/CaptchaWidget'
+import { captchaErrorKey } from '../lib/captchaError'
 import {
     DEFAULT_PROVIDERS, loginVisibility, normalizeProviders, readLoginUrlFlags, ssoErrorKey,
 } from '../components/sso/ssoModel'
@@ -130,7 +131,9 @@ export default function LoginPage() {
             }
             navigate('/')
         } catch (err) {
-            setError(err.message)
+            // Captcha-Anbieter vom Server aus nicht erreichbar (503 mit Code): uebersetzter Hinweis statt Backend-Text
+            const captchaKey = captchaErrorKey(err)
+            setError(captchaKey ? t(captchaKey) : err.message)
             // Token ist nach jedem Submit verbraucht - Widget zuruecksetzen,
             // damit der User es bei einem zweiten Versuch neu loesen kann.
             if (captchaActive) {
