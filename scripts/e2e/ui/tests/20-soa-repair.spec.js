@@ -51,7 +51,7 @@ test.describe('SOA-Hostmaster (3.0.1)', () => {
     await expect(banner).toHaveCount(0)
     // Die Meldung schliesst sich nach einigen Sekunden selbst: Fokus geht auf die Ueberschrift, nicht auf <body>
     await expect(ok).toHaveCount(0, { timeout: 15_000 })
-    await expect(page.locator('h1')).toBeFocused()
+    await expect(page.getByRole('heading', { level: 1, name: zone.replace(/\.$/, ''), exact: true })).toBeFocused()
     for (const srv of SERVERS) await expect.poll(() => rnameOn(adminApi, srv, zone)).toBe(`hostmaster.${zone}`)
   })
 
