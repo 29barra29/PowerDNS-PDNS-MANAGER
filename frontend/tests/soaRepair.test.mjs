@@ -7,8 +7,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
-    SOA_BULK_CHUNK, SOA_REASON_KEYS, SOA_RESULT_TONES, apexSoaState, chunkList, hostmasterFor, mergeBulkResults,
-    soaBulkItems, soaCheckKey, soaNameKey, soaNeedsRepair, soaReasonKey, soaResultKey,
+    SOA_BULK_CHUNK, SOA_ERROR_INTERNAL_KEY, SOA_ERROR_KEYS, SOA_REASON_KEYS, SOA_RESULT_TONES, apexSoaState, chunkList,
+    hostmasterFor, mergeBulkResults, mergeDone, soaBulkItems, soaBulkOutcomeUnknown, soaCheckKey, soaErrorText,
+    soaNameKey, soaNeedsRepair, soaReasonKey, soaResultKey, splitByResult,
 } from '../src/zoneDetail/soaRepairModel.js'
 import {
     NSEC3_LEGACY_APPLY_KEY, NSEC3_LEGACY_HINT, NSEC3_LEGACY_HINT_KEY, isNsec3LegacyHint, nsec3LegacyHintText,
@@ -92,13 +93,28 @@ test('soaBulkItems: nur schreibbare Treffer, mit gesehenem RNAME', () => {
     assert.equal(JSON.stringify(items[1]), '{"server":"ns2","zone":"c.example."}')
 })
 
-test('chunkList: Bloecke zu hoechstens 200 (Backend MAX_BULK_ZONES)', () => {
-    assert.equal(SOA_BULK_CHUNK, 200)
-    const list = Array.from({ length: 401 }, (_, i) => i)
-    assert.deepEqual(chunkList(list).map((c) => c.length), [200, 200, 1])
+test('chunkList: Bloecke zu hoechstens 25 (Backend MAX_BULK_ZONES)', () => {
+    assert.equal(SOA_BULK_CHUNK, 25)
+    const list = Array.from({ length: 51 }, (_, i) => i)
+    assert.deepEqual(chunkList(list).map((c) => c.length), [25, 25, 1])
     assert.deepEqual(chunkList([1, 2, 3], 2), [[1, 2], [3]])
     assert.deepEqual(chunkList([], 2), [])
     assert.deepEqual(chunkList([1, 2], 0), [[1, 2]])
+})
+
+test('Vertrag: SOA_BULK_CHUNK passt zu MAX_BULK_ZONES im Backend', () => {
+    const svc = fs.readFileSync(path.join(SRC, '..', '..', 'backend', 'app', 'services', 'soa_repair.py'), 'utf8')
+    const max = Number((svc.match(/^MAX_BULK_ZONES = (\d+)/m) || [])[1])
+    assert.ok(max > 0, 'MAX_BULK_ZONES nicht gefunden')
+    assert.ok(SOA_BULK_CHUNK <= max, `SOA_BULK_CHUNK ${SOA_BULK_CHUNK} > MAX_BULK_ZONES ${max}`)
+})
+
+test('mergeBulkResults: fruehere Ergebnisse bleiben in byKey, Zaehler nur fuer die neuen Antworten', () => {
+    const first = mergeBulkResults([{ results: [{ server: 'ns1', zone: 'a.example.', status: 'repaired' }] }])
+    const second = mergeBulkResults([{ results: [{ server: 'ns1', zone: 'b.example.', status: 'error', code: 'pdns_error' }] }], first.byKey)
+    assert.equal(second.byKey.size, 2)
+    assert.deepEqual([second.repaired, second.unchanged, second.failed], [0, 0, 1])
+    assert.equal(first.byKey.size, 1) // Eingabe bleibt unveraendert
 })
 
 test('mergeBulkResults: Zaehler und Zuordnung je Server/Zone', () => {
@@ -113,6 +129,72 @@ test('mergeBulkResults: Zaehler und Zuordnung je Server/Zone', () => {
     assert.equal(merged.byKey.get(soaResultKey('ns2', 'c.example.')).status, 'unchanged')
     assert.equal(merged.byKey.get(soaResultKey('ns1', 'b.example')).message, 'x')
     assert.deepEqual(Object.keys(SOA_RESULT_TONES), ['repaired', 'unchanged', 'error'])
+})
+
+test('soaErrorText: Codes des Backends uebersetzt, Zone ohne Punkt, unbekannte Codes mit Backend-Text', () => {
+    const ctx = { zone: 'example.com.', server: 'ns1' }
+    assert.equal(soaErrorText({ code: 'soa_changed', message: 'Der SOA ... (deutsch)', status: 409 }, t, ctx),
+        'soaRepair.errSoaChanged|{"zone":"example.com","server":"ns1"}')
+    assert.equal(soaErrorText({ code: 'nothing_to_do', message: 'x' }, t, ctx), 'soaRepair.errNothingToDo|{"zone":"example.com","server":"ns1"}')
+    // Sammel-Ergebnis: Zone/Server aus dem Eintrag
+    assert.equal(soaErrorText({ zone: 'b.example.', server: 'ns2', status: 'error', code: 'secondary_zone', message: 'x', status_code: 400 }, t),
+        'soaRepair.errSecondary|{"zone":"b.example","server":"ns2"}')
+    assert.equal(soaErrorText({ code: 'soa_missing' }, t, ctx), soaErrorText({ code: 'soa_unreadable' }, t, ctx))
+    // pdns_error: uebersetzter Satz plus Text von PowerDNS als Detail
+    assert.equal(soaErrorText({ code: 'pdns_error', message: 'Zone not found' }, t, ctx),
+        'soaRepair.errPdns|{"zone":"example.com","server":"ns1"} (Zone not found)')
+    assert.equal(soaErrorText({ code: 'pdns_error', message: '' }, t, ctx), 'soaRepair.errPdns|{"zone":"example.com","server":"ns1"}')
+    // ohne bekannten Code: Backend-Text; interner Fehler (500 ohne Code) uebersetzt
+    assert.equal(soaErrorText({ code: 'neu_im_backend', message: 'Neue Meldung' }, t, ctx), 'Neue Meldung')
+    assert.equal(soaErrorText({ message: 'Keine Berechtigung', status: 403 }, t, ctx), 'Keine Berechtigung')
+    assert.equal(soaErrorText({ message: 'Interner Fehler …', status_code: 500 }, t), SOA_ERROR_INTERNAL_KEY)
+    assert.equal(soaErrorText({ code: 'constructor', message: 'm' }, t, ctx), 'm')
+    assert.equal(soaErrorText(null, t), '')
+})
+
+test('Vertrag: jeder Fehlercode aus services/soa_repair.py hat einen Text', () => {
+    const svc = fs.readFileSync(path.join(SRC, '..', '..', 'backend', 'app', 'services', 'soa_repair.py'), 'utf8')
+    const codes = [...svc.matchAll(/^CODE_[A-Z_]+ = "([a-z_]+)"/gm)].map((m) => m[1])
+    assert.ok(codes.length >= 8, `CODE_* nicht gefunden: ${codes}`)
+    // SOA fehlt/unlesbar: repair_zone nutzt den reason-Code als Fehlercode
+    for (const name of ['REASON_SOA_MISSING', 'REASON_SOA_UNREADABLE']) {
+        const m = svc.match(new RegExp(`^${name} = "([a-z_]+)"`, 'm'))
+        assert.ok(m, name)
+        codes.push(m[1])
+    }
+    for (const code of codes) assert.ok(Object.hasOwn(SOA_ERROR_KEYS, code), `kein Text fuer ${code}`)
+})
+
+test('soaBulkOutcomeUnknown: Verbindung, Gateway, Timeout und 5xx = Ausgang unbekannt; 4xx = abgelehnt', () => {
+    for (const err of [{ status: 0, network: true }, { status: 502 }, { status: 504 }, { status: 524 }, { status: 500 },
+        { name: 'TimeoutError' }, new Error('x'), null]) {
+        assert.equal(soaBulkOutcomeUnknown(err), true, JSON.stringify(err))
+    }
+    for (const status of [400, 401, 403, 408, 422, 429]) assert.equal(soaBulkOutcomeUnknown({ status }), false, String(status))
+})
+
+test('splitByResult/mergeDone: erledigte Zonen zaehlen nicht mehr, bleiben aber sichtbar', () => {
+    const zones = [
+        { server: 'ns1', zone: 'a.example.' }, { server: 'ns1', zone: 'b.example.' },
+        { server: 'ns1', zone: 'c.example.' }, { server: 'ns2', zone: 'd.example.' },
+    ]
+    const { byKey } = mergeBulkResults([{ results: [
+        { server: 'ns1', zone: 'a.example.', status: 'repaired' },
+        { server: 'ns1', zone: 'b.example', status: 'unchanged' },
+        { server: 'ns1', zone: 'c.example.', status: 'error', code: 'pdns_error' },
+    ] }])
+    const split = splitByResult(zones, byKey)
+    assert.deepEqual(split.done.map((z) => z.zone), ['a.example.', 'b.example.'])
+    assert.deepEqual(split.open.map((z) => z.zone), ['c.example.', 'd.example.']) // Fehler und ohne Ergebnis bleiben offen
+    assert.deepEqual(splitByResult(zones, null).open.length, 4)
+    // zweiter Lauf: keine Doppelten; eine frische Pruefung, die eine Zone weiter als falsch meldet, gewinnt
+    const prev = [{ server: 'ns1', zone: 'a.example.' }]
+    assert.deepEqual(mergeDone(prev, split.done).map((z) => z.zone), ['a.example.', 'b.example.'])
+    assert.deepEqual(mergeDone(prev, split.done, [{ server: 'ns1', zone: 'B.example' }]).map((z) => z.zone), ['a.example.'])
+    assert.deepEqual(mergeDone(null, null), [])
+    // Sammel-Eintraege fuer den zweiten Klick: nur offene, schreibbare Zonen
+    assert.deepEqual(soaBulkItems(split.open.map((z) => ({ ...z, current_rname: 'ns2.example.' }))).map((i) => i.zone),
+        ['c.example.', 'd.example.'])
 })
 
 // ---------------------------------------------------------------------------------------------
@@ -165,14 +247,26 @@ test('Banner im Records-Tab, Karte im DNS-Tab, Knopf nur mit canManage', () => {
     const banner = read('zoneDetail/SoaHostmasterBanner.jsx')
     assert.match(banner, /canEdit \?/)
     assert.match(banner, /expectedRname: current\.current_rname/)
+    assert.match(banner, /soaErrorText\(err, t, \{ zone: zoneKey, server \}\)/)
+    assert.match(banner, /focusStatus\?\.\(\)/)
     const card = read('components/settings/dns-cards/30-soa-repair.card.jsx')
     assert.match(card, /export const card = \{ id: 'soa-repair', order: 30 \}/)
+    assert.match(card, /soaErrorText\(res, t\)/)
+    assert.match(card, /splitByResult\(openZones, merged\.byKey\)/)
+    assert.match(card, /soaBulkOutcomeUnknown\(failure\.error\)/)
+    assert.match(card, /t\('soaRepair\.bulkProgress'/)
+    assert.match(card, /t\('soaRepair\.zonesChecked', \{ count:/)
+    // Erfolgsmeldung der Zonenansicht: role="status" und Fokusziel
+    const page = read('pages/ZoneDetailPage.jsx')
+    assert.match(page, /ref=\{successRef\}\s+role="status"\s+tabIndex=\{-1\}/)
+    assert.match(page, /focusStatus, statusFocusSeq/)
     const zoneCard = read('components/dnssec/ZoneDnssecCard.jsx')
     assert.match(zoneCard, /<DnssecHints hints=\{status\.hints\} nsec=\{status\.nsec\} canManage=\{canManage\} \/>/)
     const hints = read('components/dnssec/DnssecHints.jsx')
     assert.match(hints, /legacy && canManage/)
     assert.match(hints, /api\.updateNsec3\(server, zoneId, recommendedNsec3Body\(nsec\)\)/)
     assert.match(hints, /reload\(\{ peers: false \}\)/)
+    assert.match(hints, /focusStatus\?\.\(\)/)
 })
 
 test('API-Modul: Pfade wie routers/soa_repair.py', () => {
@@ -210,5 +304,44 @@ test('Locale-Fragmente: alle Sprachen, gleiche Basis-Keys, Platzhalter wie en', 
     // Keys, die der Code nutzt, existieren
     for (const key of [...Object.values(SOA_REASON_KEYS), 'soaRepair.reasonGeneric', NSEC3_LEGACY_HINT_KEY, NSEC3_LEGACY_APPLY_KEY]) {
         assert.ok(enBase.has(key), key)
+    }
+})
+
+test('Locales (ws301-fxf): Fehler-, Fortschritts- und Plural-Texte in allen Sprachen, Version 2.2.0 bis 2.4.1', () => {
+    const LANGS = ['de', 'en', 'bs', 'hr', 'hu', 'sr']
+    const get = (obj, key) => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj)
+    const value = (lang, key) => {
+        for (const id of ['ws301-fxf', 'ws301-d']) {
+            const file = path.join(SRC, 'locales', 'fragments', `${id}.${lang}.json`)
+            const set = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).set || {} : {}
+            if (Object.hasOwn(set, key)) return set[key]
+        }
+        return get(JSON.parse(fs.readFileSync(path.join(SRC, 'locales', `${lang}.json`), 'utf8')), key)
+    }
+    const plural = { de: ['one', 'other'], en: ['one', 'other'], hu: ['one', 'other'], bs: ['one', 'few', 'other'], hr: ['one', 'few', 'other'], sr: ['one', 'few', 'other'] }
+    const single = [...new Set(Object.values(SOA_ERROR_KEYS)), SOA_ERROR_INTERNAL_KEY, 'soaRepair.scanNone', 'soaRepair.scanRemainingNone',
+        'soaRepair.bulkPartial', 'soaRepair.bulkRejected', 'soaRepair.rescanFailed', 'soaRepair.cardIntro', 'soaRepair.bannerExplain']
+    const plurals = ['soaRepair.zonesChecked', 'soaRepair.scanFound', 'soaRepair.scanRemaining', 'soaRepair.bulkProgress', 'soaRepair.bulkUnknown']
+    for (const lang of LANGS) {
+        for (const key of single) assert.equal(typeof value(lang, key), 'string', `${lang}: ${key}`)
+        for (const key of plurals) {
+            for (const cat of plural[lang]) assert.equal(typeof value(lang, `${key}_${cat}`), 'string', `${lang}: ${key}_${cat}`)
+        }
+        // betroffene Versionen 2.2.0 bis 2.4.1 (nicht nur 2.4.1)
+        assert.match(value(lang, 'soaRepair.cardIntro'), /2\.2\.0/, lang)
+        assert.match(value(lang, 'soaRepair.bannerExplain'), /2\.2\.0/, lang)
+        // "(N Zonen geprueft)" kommt als eigener Plural-Text in {{checked}}, nicht als Zahl
+        assert.match(value(lang, 'soaRepair.scanFound_other'), /\(\{\{checked\}\}\)/, lang)
+        assert.match(value(lang, 'soaRepair.zonesChecked_other'), /\{\{count\}\}/, lang)
+        // Fortschritt "x von y"
+        assert.match(value(lang, 'soaRepair.bulkProgress_other'), /\{\{done\}\}.*\{\{count\}\}/, lang)
+    }
+    assert.equal(value('de', 'soaRepair.zonesChecked_one'), '{{count}} Zone geprüft')
+    assert.equal(value('en', 'soaRepair.zonesChecked_one'), '{{count}} zone checked')
+    // bs/sr: Anfuehrungszeichen „…“ wie im Rest der Datei (kein ” als Schluss)
+    for (const lang of ['bs', 'sr']) {
+        for (const key of ['soaRepair.bannerExplain', ...Object.values(SOA_ERROR_KEYS)]) {
+            assert.ok(!value(lang, key).includes('\u201d'), `${lang}: ${key} mit ”`)
+        }
     }
 })
