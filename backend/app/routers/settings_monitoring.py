@@ -5,7 +5,7 @@
   Scrape-Token (verschluesselt gespeichert, nur einmal im Klartext). ``METRICS_TOKEN`` in der Umgebung (>= 24
   Zeichen) sperrt Schalter und Token-Verwaltung (409).
 - ``GET /settings/monitoring/status``: Kurzstatus fuer Admins (Hintergrund-Aufgaben, Migrationsfehler, nicht
-  geladene Server, Geheimnisse) – ``/health`` liefert diese Details nur lokal [S14].
+  geladene Server, Geheimnisse, ab 3.0.1 DNS-Selbsttest) – ``/health`` liefert diese Details nur lokal [S14].
 
 Alle Endpunkte verlangen eine Admin-Browser-Session (``get_admin_session_user``; Panel-Tokens sind gesperrt).
 Schreibende Endpunkte nutzen ``DbWrite``; Audit ueber ``write_audit`` (nie mit Token-Klartext).
@@ -224,11 +224,15 @@ async def delete_metrics_token(db: DbWrite, admin: User = Depends(get_admin_sess
 # Status
 # ---------------------------------------------------------------------------------------------------------------------
 @router.get("/monitoring/status", response_model=MonitoringStatus)
-async def monitoring_status(admin: User = Depends(get_admin_session_user)):
-    """Kurzstatus der Laufzeit (ohne DB-Zugriff): Worker, Migrationsfehler, nicht geladene Server, Geheimnisse."""
+async def monitoring_status(db: DbRead, admin: User = Depends(get_admin_session_user)):
+    """Kurzstatus der Laufzeit: Worker, Migrationsfehler, nicht geladene Server, Geheimnisse, DNS-Selbsttest.
+
+    Datenbank nur fuer den DNS-Selbsttest (eine Abfrage nicht geheimer Einstellungen; nicht lesbar -> ``unknown``).
+    Die Aufloesung ist je Host auf 3 s begrenzt und 60 s gecacht.
+    """
     from app.core import secrets as secret_store
     from app.core.database import MIGRATION_ERRORS
-    from app.services import background
+    from app.services import background, dns_selfcheck
     from app.services.pdns_client import pdns_manager
 
     bg = background.state()
@@ -243,9 +247,11 @@ async def monitoring_status(admin: User = Depends(get_admin_session_user)):
     }
     not_loaded = dict(getattr(pdns_manager, "unloaded", {}) or {})
     workers_ok = (not bg.get("enabled")) or all(t.get("running") for t in (bg.get("tasks") or {}).values())
+    dns = await dns_selfcheck.run_selfcheck(db)
     ok = (not MIGRATION_ERRORS and not not_loaded and sec["mode"] == "encrypted"
-          and not sec["unreadable_values"] and not runtime_unreadable and workers_ok)
+          and not sec["unreadable_values"] and not runtime_unreadable and workers_ok
+          and dns["status"] != dns_selfcheck.STATUS_ERROR)
     return MonitoringStatus(
         checked_at=iso_utc(utcnow()), ok=ok, version=settings.APP_VERSION, background=bg,
-        migration_errors=len(MIGRATION_ERRORS), servers_not_loaded=not_loaded, secrets=sec,
+        migration_errors=len(MIGRATION_ERRORS), servers_not_loaded=not_loaded, secrets=sec, dns=dns,
     )

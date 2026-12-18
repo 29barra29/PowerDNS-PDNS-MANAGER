@@ -113,6 +113,9 @@ services:
       start_period: 30s
     # DNS: der Container nutzt den Resolver des Docker-Hosts (interne Namen von SMTP-, PowerDNS- und
     # Anmeldeservern bleiben aufloesbar). Eigene Resolver nur per compose.override.yaml, siehe INSTALL.md.
+    # Startet Docker vor dem Netzwerk des Hosts, bleibt die Namensaufloesung im Container bis zu dessen Neustart
+    # kaputt (Captcha, E-Mail, Webhooks scheitern) – INSTALL.md, Troubleshooting "Captcha/E-Mail/Webhooks scheitern
+    # nach einem Neustart (DNS im Container)".
     networks:
       - dns-manager-net
 

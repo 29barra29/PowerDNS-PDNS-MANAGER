@@ -1,0 +1,17 @@
+{
+  "set": {
+    "auth.captchaUnreachable": "Captcha service unreachable: the server cannot reach the captcha provider (check the server's network/DNS). Please inform the administrator.",
+    "auth.captchaUnreachableTimeout": "The captcha provider did not respond in time (check the server's network/DNS). Please try again later or inform the administrator.",
+    "auth.captchaUnreachableError": "The captcha provider is having problems (error or invalid response). Please try again later or inform the administrator.",
+    "settings.monitoring.dns.ok": "Name resolution works: {{list}}",
+    "settings.monitoring.dns.error": "Name resolution is failing inside the backend container: {{list}}",
+    "settings.monitoring.dns.skipped": "Name resolution: no external hosts configured (captcha, SMTP, OIDC, LDAP) – nothing to check",
+    "settings.monitoring.dns.unknown": "Name resolution could not be checked (settings not readable)",
+    "settings.monitoring.dns.errTemporary": "DNS server not answering (temporary failure)",
+    "settings.monitoring.dns.errNotFound": "name not found",
+    "settings.monitoring.dns.errTimeout": "timed out (no answer)",
+    "settings.monitoring.dns.errOther": "lookup failed",
+    "settings.monitoring.dns.hint": "While this persists, captcha checks (every sign-in), e-mails, webhooks to host names and SSO fail. Fix: restart the backend container (docker restart dns-manager-api). Common cause: Docker started the container before the host's network was ready. Details: INSTALL.md → Troubleshooting → “Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)”.",
+    "settings.monitoring.dns.defaultNameservers": "/etc/resolv.conf in the container contains “# Used default nameservers.” – Docker found no usable nameserver on the host when the container started."
+  }
+}

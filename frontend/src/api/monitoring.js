@@ -17,7 +17,8 @@ export default {
     deleteMetricsToken() {
         return this.request('DELETE', '/settings/metrics/token')
     },
-    // GET /settings/monitoring/status – Hintergrund-Aufgaben, Migrationsfehler, nicht geladene Server, Geheimnisse
+    // GET /settings/monitoring/status – Hintergrund-Aufgaben, Migrationsfehler, nicht geladene Server, Geheimnisse,
+    // ab 3.0.1 `dns` (DNS-Selbsttest des Backends; Anzeige ueber lib/dnsSelfcheck.js)
     getMonitoringStatus() {
         return this.request('GET', '/settings/monitoring/status')
     },

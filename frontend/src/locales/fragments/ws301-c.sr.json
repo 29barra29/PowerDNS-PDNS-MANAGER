@@ -1,0 +1,17 @@
+{
+  "set": {
+    "auth.captchaUnreachable": "Captcha servis nije dostupan: server ne može da dođe do provajdera captche (proverite mrežu/DNS servera). Obavestite administratora.",
+    "auth.captchaUnreachableTimeout": "Provajder captche nije odgovorio na vreme (proverite mrežu/DNS servera). Pokušajte ponovo kasnije ili obavestite administratora.",
+    "auth.captchaUnreachableError": "Provajder captche ima smetnje (greška ili neispravan odgovor). Pokušajte ponovo kasnije ili obavestite administratora.",
+    "settings.monitoring.dns.ok": "Razrešavanje imena radi: {{list}}",
+    "settings.monitoring.dns.error": "Razrešavanje imena u backend kontejneru ne radi: {{list}}",
+    "settings.monitoring.dns.skipped": "Razrešavanje imena: nisu podešeni spoljni hostovi (captcha, SMTP, OIDC, LDAP) – nema šta da se proveri",
+    "settings.monitoring.dns.unknown": "Razrešavanje imena nije moglo da se proveri (podešavanja nisu čitljiva)",
+    "settings.monitoring.dns.errTemporary": "DNS server ne odgovara (privremena greška)",
+    "settings.monitoring.dns.errNotFound": "ime nije pronađeno",
+    "settings.monitoring.dns.errTimeout": "isteklo vreme (nema odgovora)",
+    "settings.monitoring.dns.errOther": "razrešavanje nije uspelo",
+    "settings.monitoring.dns.hint": "Dok je tako, ne rade provera captche (svaka prijava), e-poruke, webhookovi ka nazivima hostova i SSO. Rešenje: ponovo pokreni backend kontejner (docker restart dns-manager-api). Čest uzrok: Docker je pokrenuo kontejner pre nego što je mreža hosta bila spremna. Detalji: INSTALL.md → Troubleshooting → „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)“.",
+    "settings.monitoring.dns.defaultNameservers": "/etc/resolv.conf u kontejneru sadrži „# Used default nameservers.“ – Docker pri pokretanju kontejnera nije pronašao upotrebljiv nameserver hosta."
+  }
+}

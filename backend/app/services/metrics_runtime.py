@@ -6,8 +6,9 @@
   ``ConfigUnavailable`` (Endpoint antwortet dann 503).
 - ``refresh_runtime_gauges``: beim Scrape (kein Hintergrund-Task) Server-Anzahl (geladen + konfiguriert,
   aber nicht geladen), DB-Erreichbarkeit, offene Webhook-Zustellungen (``queued``/``failed``/``in_progress``),
-  Laufzeitstatus (Migrationsfehler, Hintergrund-Aufgaben, unlesbare Geheimnisse), PowerDNS-Erreichbarkeit
-  (60 s Cache; nicht geladene Server = 0) und Zonenanzahl (300 s Cache).
+  Laufzeitstatus (Migrationsfehler, Hintergrund-Aufgaben, unlesbare Geheimnisse), DNS-Selbsttest je Zweck
+  (``dns_resolution_ok``, 60 s; nur bei erreichbarer DB), PowerDNS-Erreichbarkeit (60 s Cache; nicht geladene
+  Server = 0) und Zonenanzahl (300 s Cache).
 
 ``services.system_settings`` (F5) wird lazy importiert; ``settings.get_metrics_env_token()``
 liefert ``core/config.py`` (Welle 0b).
@@ -35,6 +36,7 @@ PENDING_STATUSES = ("queued", "failed", "in_progress")
 
 _CFG_TTL = 10.0
 UP_TTL = 60.0
+DNS_TTL = 60.0
 ZONES_TTL = 300.0
 PROBE_TIMEOUT = 3.0
 ZONES_TIMEOUT = 10.0
@@ -58,6 +60,7 @@ class ConfigUnavailable(Exception):
 _cfg_cache: Optional[tuple[float, MetricsConfig]] = None
 _locks: dict[int, asyncio.Lock] = {}
 _last_up_refresh = float("-inf")
+_last_dns_refresh = float("-inf")
 _last_zones_refresh = float("-inf")
 _up_state: dict[str, int] = {}
 _auth_fail_log: dict[str, float] = {}
@@ -193,6 +196,22 @@ async def _db_probe() -> tuple[bool, Optional[int]]:
         return False, None
 
 
+async def _dns_probe() -> Optional[dict[str, bool]]:
+    """DNS-Selbsttest (eigene Session): Zweck -> alle Hosts aufloesbar; None, wenn nicht pruefbar."""
+    from app.core.database import async_session
+    from app.services import dns_selfcheck
+
+    try:
+        async with async_session() as s:
+            result = await dns_selfcheck.run_selfcheck(s)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("DNS-Selbsttest fuer Metriken nicht moeglich: %s", type(exc).__name__)
+        return None
+    if result.get("status") == dns_selfcheck.STATUS_UNKNOWN:
+        return None
+    return dns_selfcheck.purpose_states(result)
+
+
 def _unloaded_servers(clients: dict) -> list[str]:
     """Konfigurierte, aber nicht geladene Server (z. B. API-Key nicht entschluesselbar)."""
     unloaded = getattr(pdns_manager, "unloaded", None) or {}
@@ -217,7 +236,7 @@ def _refresh_status_gauges() -> None:
 
 async def refresh_runtime_gauges(cfg: MetricsConfig) -> None:
     """Gauges beim Scrape aktualisieren (Caches siehe Modul-Docstring). Wirft nie."""
-    global _last_up_refresh, _last_zones_refresh
+    global _last_up_refresh, _last_dns_refresh, _last_zones_refresh
     async with _lock():
         try:
             clients = dict(pdns_manager.get_all_clients())
@@ -231,9 +250,16 @@ async def refresh_runtime_gauges(cfg: MetricsConfig) -> None:
             prom.DATABASE_UP.set(1 if db_up else 0)
             if pending is not None:
                 prom.WEBHOOK_PENDING.set(pending)
+            now = _now()
+            if db_up and now - _last_dns_refresh >= DNS_TTL:
+                states = await _dns_probe()
+                if states is not None:  # nicht pruefbar -> letzte Werte bleiben
+                    prom.DNS_RESOLUTION_OK.clear()
+                    for purpose, ok in sorted(states.items()):
+                        prom.DNS_RESOLUTION_OK.labels(purpose).set(1 if ok else 0)
+                _last_dns_refresh = now
             if not cfg.pdns_probe:
                 return
-            now = _now()
             if now - _last_up_refresh >= UP_TTL:
                 names = list(clients)
                 results = await asyncio.gather(
@@ -278,9 +304,11 @@ def log_env_token_state() -> None:
 
 
 def reset_for_tests() -> None:
-    global _cfg_cache, _last_up_refresh, _last_zones_refresh, _unreadable_logged, _env_state_logged
+    global _cfg_cache, _last_up_refresh, _last_dns_refresh, _last_zones_refresh, _unreadable_logged
+    global _env_state_logged
     _cfg_cache = None
     _last_up_refresh = float("-inf")
+    _last_dns_refresh = float("-inf")
     _last_zones_refresh = float("-inf")
     _up_state.clear()
     _auth_fail_log.clear()
