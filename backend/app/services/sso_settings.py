@@ -55,6 +55,7 @@ from app.schemas.sso import (
     SsoSettingsUpdate,
     SsoTestRequest,
 )
+from app.services.password_reset_mail import public_base_url
 from app.services.sso_provisioning import ProvisioningPolicy
 from app.services.system_settings import get_settings, set_settings
 
@@ -317,18 +318,6 @@ def _parse_int(raw: Optional[str], default: str, lo: int = 2, hi: int = 30) -> i
     return max(lo, min(hi, val))
 
 
-def _resolve_base_url(raw: Optional[str]) -> str:
-    """``app_base_url``, sonst erster ``WEBAUTHN_ORIGIN``, sonst "" – nie der Host-Header.
-
-    Gleiche Logik wie ``password_reset_mail.resolve_public_base_url`` (F3, parallel in Welle 1).
-    """
-    base = (raw or "").strip()
-    if not base:
-        first = (getattr(settings, "WEBAUTHN_ORIGIN", "") or "").split(",")[0].strip()
-        base = first
-    return base.rstrip("/")
-
-
 def _section_from_values(cls, prefix: str, spec: dict[str, str], values: dict[str, Optional[str]]):
     kwargs: dict[str, Any] = {}
     for name, kind in spec.items():
@@ -363,7 +352,8 @@ def config_from_values(values: dict[str, Optional[str]]) -> SsoConfig:
         general=_section_from_values(GeneralCfg, "sso", _GENERAL_FIELDS, values),
         oidc=_section_from_values(OidcCfg, "oidc", _OIDC_FIELDS, values),
         ldap=_section_from_values(LdapCfg, "ldap", _LDAP_FIELDS, values),
-        base_url=_resolve_base_url(values.get(BASE_URL_KEY)),
+        # app_base_url, sonst erster WEBAUTHN_ORIGIN, sonst "" – nie der Host-Header (eine Implementierung mit F3)
+        base_url=public_base_url(values.get(BASE_URL_KEY)),
     )
 
 

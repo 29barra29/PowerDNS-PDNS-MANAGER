@@ -110,13 +110,21 @@ def pool_state() -> dict:
     return {"running": LDAP_MAX_THREADS - gate.sem._value, "waiting": gate.waiting}  # noqa: SLF001
 
 
-def shutdown_for_tests() -> None:
-    """Executor und Slots verwerfen (Tests)."""
+def shutdown_executor() -> None:
+    """Thread-Pool beenden (lifespan beim Herunterfahren, 3.0.1). Noch wartende Aufgaben werden abgebrochen, ein
+    laufender LDAP-Aufruf endet spaetestens mit seinem Timeout (kein Warten hier). Ohne Pool (LDAP nie benutzt)
+    passiert nichts; ein spaeterer ``run_limited`` legt einen neuen Pool an."""
     global _executor
     with _executor_lock:
-        if _executor is not None:
-            _executor.shutdown(wait=False, cancel_futures=True)
-            _executor = None
+        executor, _executor = _executor, None
+    if executor is not None:
+        executor.shutdown(wait=False, cancel_futures=True)
+        logger.debug("LDAP-Thread-Pool beendet")
+
+
+def shutdown_for_tests() -> None:
+    """Executor und Slots verwerfen (Tests)."""
+    shutdown_executor()
     _GATES.clear()
 
 

@@ -7,11 +7,13 @@
 - Fehler werden als ``ResetMailError`` mit Maschinencode gemeldet; der Aufrufer entscheidet, ob der Client davon
   erfaehrt (Admin-Endpunkt) oder nicht (Self-Service, immer gleiche Antwort).
 
-Bereitgestellt fuer andere Workstreams: ``resolve_public_base_url(db)`` (F10 redirect_uri, F9 Hilfe-URL).
+Bereitgestellt fuer andere Workstreams: ``resolve_public_base_url(db)`` (F9 Hilfe-URL, DynDNS) und
+``public_base_url(rohwert)`` (F10 redirect_uri in ``sso_settings``).
 """
 from __future__ import annotations
 
 import logging
+from typing import Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -39,12 +41,22 @@ class ResetMailError(Exception):
         self.code = code
 
 
-async def resolve_public_base_url(db: AsyncSession) -> str:
-    """Oeffentliche Basis-URL ohne abschliessenden Slash; "" wenn nichts konfiguriert ist."""
-    base = (await system_settings.get_setting(db, "app_base_url") or "").strip()
+def public_base_url(configured: Optional[str]) -> str:
+    """Basis-URL aus dem Rohwert von ``app_base_url``, sonst erster Eintrag von ``WEBAUTHN_ORIGIN``, sonst "";
+    ohne abschliessenden Slash, nie der Host-Header.
+
+    Einzige Implementierung (3.0.1): auch ``sso_settings.config_from_values`` nutzt sie, weil es alle Werte in
+    einem Select laedt.
+    """
+    base = (configured or "").strip()
     if not base:
         base = (app_settings.WEBAUTHN_ORIGIN or "").split(",")[0].strip()
     return base.rstrip("/")
+
+
+async def resolve_public_base_url(db: AsyncSession) -> str:
+    """Oeffentliche Basis-URL ohne abschliessenden Slash; "" wenn nichts konfiguriert ist."""
+    return public_base_url(await system_settings.get_setting(db, "app_base_url"))
 
 
 async def reset_mail_available(db: AsyncSession) -> bool:

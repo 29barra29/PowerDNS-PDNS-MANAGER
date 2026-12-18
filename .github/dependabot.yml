@@ -1,0 +1,66 @@
+# Dependabot: woechentliche Update-PRs (Montag), Minor/Patch je Oekosystem in EINEM PR gebuendelt, Major-Updates
+# einzeln (brauchen eine bewusste Pruefung). Sicherheits-Updates fuer bekannte Schwachstellen kommen davon
+# unabhaengig, sobald sie in den Repo-Einstellungen (Code security) aktiv sind.
+#
+# Python fehlt hier bewusst: das Docker-Image installiert aus backend/requirements.lock (mit uv erzeugtes Lock mit
+# eigenem Kopf, Dateiname *.lock), das Dependabot nicht als pip-Datei erkennt - ein pip-Eintrag wuerde nur
+# requirements.txt anfassen und das Lock nicht. Stattdessen prueft der Job "security-audit" in
+# .github/workflows/test.yml woechentlich genau diese Pins mit pip-audit und scheitert bei einem Fund.
+# Lock aktualisieren: scripts/dev/README.md ("Lockfile neu erzeugen").
+version: 2
+updates:
+  # Frontend (React/Vite/Tailwind/i18next): frontend/package.json + package-lock.json
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+    groups:
+      frontend-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # GitHub Actions in .github/workflows/*.yml
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Basis-Images im backend/Dockerfile (node:*-alpine fuer den Frontend-Build, python:*-slim fuer das Backend).
+  # Sprung auf eine neue Node- oder Python-Version nur bewusst: CI (Node 22, Python 3.12), Testimage
+  # (scripts/dev/build-test-image.sh) und requirements.lock muessen mitziehen. Python-Tags tragen keine Patch-Stelle
+  # (3.12-slim), "minor" ist dort also der Sprung 3.12 -> 3.13.
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps"
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      docker-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]

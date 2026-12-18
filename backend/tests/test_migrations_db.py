@@ -6,8 +6,9 @@ Teil 1 (ohne DB, laeuft immer): Kernliste vollstaendig und in der verbindlichen 
 
 Teil 2 (``requires_db``, MariaDB): ``init_db`` zweimal gegen eine frische DB und gegen das 2.4.1-Schema
 (Spalten, Indizes, Marker, F14-Datenmigration, Backfill ``zone_name``, Ergebnis identisch zur
-Neuinstallation, Startmigration der Geheimnisse danach), Abbruch bei fehlender Spalte [D15],
-Slot-Statements und -Datenmigrationen, Index-Fallback.
+Neuinstallation, Startmigration der Geheimnisse danach), Upgrade vom 3.0.0-Schema (``fixtures/schema_300.sql``:
+nur neue Indizes/Spalten, Marker bleiben, Ergebnis identisch zur Neuinstallation), Abbruch bei fehlender
+Spalte [D15], Slot-Statements und -Datenmigrationen, Index-Fallback.
 
 CI ruft diese Datei als eigenen pytest-Aufruf auf (sie loescht alle Tabellen der Testdatenbank).
 """
@@ -17,6 +18,7 @@ import logging
 import re
 import sys
 import textwrap
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -53,24 +55,86 @@ def _stmt_text(entry) -> str:
     return entry.sql if isinstance(entry, ModifyIfNeeded) else entry
 
 
+# 3.0.0-Schema (Neuinstallation des Tags v3.0.0, Erzeugung im Kopf der Datei). Gleicher Parser wie
+# ``dbutil.schema_241_statements``: Kommentarzeilen weg, nur CREATE-TABLE-Statements.
+SCHEMA_300_FILE = Path(__file__).resolve().parent / "fixtures" / "schema_300.sql"
+NEW_INDEX_301 = "ix_audit_logs_zone_action_id"
+
+
+def schema_300_statements() -> list[str]:
+    raw = SCHEMA_300_FILE.read_text(encoding="utf-8")
+    body = "\n".join(line for line in raw.splitlines() if not line.lstrip().startswith("--"))
+    stmts = [st.strip() for st in re.split(r";\s*(?:\n|$)", body)]
+    return [st for st in stmts if re.match(r"CREATE\s+TABLE\b", st, re.IGNORECASE)]
+
+
+async def load_schema_300(engine) -> None:
+    """Legt das 3.0.0-Schema an (Datenbank muss leer sein, siehe ``reset_schema``)."""
+    async with engine.connect() as raw:
+        conn = await raw.execution_options(isolation_level="AUTOCOMMIT")
+        for stmt in schema_300_statements():
+            await conn.execute(text(stmt))
+
+
+def _all_schema_statements() -> list[str]:
+    """Kernliste plus Statements der Migrations-Slots (Reihenfolge wie ``init_db``)."""
+    stmts = [_stmt_text(e) for e in SCHEMA_STATEMENTS]
+    for mod in database._iter_migration_slots():
+        stmts.extend(getattr(mod, "SCHEMA_STATEMENTS", []))
+    return stmts
+
+
 # =============================================================================================
 # Teil 1: ohne Datenbank
 # =============================================================================================
 
-def _schema_241_columns() -> dict[str, set[str]]:
+def _fixture_columns(statements: list[str]) -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
-    for stmt in schema_241_statements():
+    for stmt in statements:
         table = re.match(r"CREATE TABLE `(\w+)`", stmt).group(1)
         out[table] = set(re.findall(r"^\s+`(\w+)` ", stmt, re.MULTILINE))
     return out
 
 
-def _schema_241_indexes() -> dict[str, set[str]]:
+def _fixture_indexes(statements: list[str]) -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
-    for stmt in schema_241_statements():
+    for stmt in statements:
         table = re.match(r"CREATE TABLE `(\w+)`", stmt).group(1)
         out[table] = set(re.findall(r"KEY `(\w+)` \(", stmt))
     return out
+
+
+def _schema_241_columns() -> dict[str, set[str]]:
+    return _fixture_columns(schema_241_statements())
+
+
+def _schema_241_indexes() -> dict[str, set[str]]:
+    return _fixture_indexes(schema_241_statements())
+
+
+def _missing_statements(cols_old: dict[str, set[str]], idx_old: dict[str, set[str]], stmts: list[str]) -> list[str]:
+    """Gemappte Spalten/Indizes einer Bestandstabelle, die im alten Schema fehlen und fuer die kein
+    ``ADD COLUMN``/``CREATE INDEX`` existiert – sonst bricht ein Upgrade an verify_mapped_columns ab bzw. das
+    Upgrade-Schema weicht von der Neuinstallation ab."""
+    import app.models  # noqa: F401
+
+    missing: list[str] = []
+    for table, have in cols_old.items():
+        for col in Base.metadata.tables[table].columns:
+            if col.name in have:
+                continue
+            pat = re.compile(rf"^ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col.name} ", re.IGNORECASE)
+            if not any(pat.match(s) for s in stmts):
+                missing.append(f"kein ADD COLUMN fuer {table}.{col.name}")
+        named = {i.name for i in Base.metadata.tables[table].indexes}
+        named |= {c.name for c in Base.metadata.tables[table].constraints if c.name}   # unbenannte: Bestand
+        for name in sorted(n for n in named if n):
+            if name in idx_old[table]:
+                continue
+            pat = re.compile(rf"^CREATE (UNIQUE )?INDEX IF NOT EXISTS {name} ON {table} ", re.IGNORECASE)
+            if not any(pat.match(s) for s in stmts):
+                missing.append(f"kein CREATE INDEX fuer {table}.{name}")
+    return missing
 
 
 def test_schema_241_fixture_is_complete():
@@ -83,23 +147,45 @@ def test_schema_241_fixture_is_complete():
 def test_every_new_column_and_index_of_existing_tables_has_a_statement():
     """Jede gemappte Spalte/jeder Index einer 2.4.1-Tabelle, der dort fehlt, braucht ein Statement –
     sonst bricht ein Upgrade an verify_mapped_columns ab."""
+    stmts = [_stmt_text(e) for e in SCHEMA_STATEMENTS]
+    assert _missing_statements(_schema_241_columns(), _schema_241_indexes(), stmts) == []
+
+
+def test_schema_300_fixture_is_complete():
     import app.models  # noqa: F401
 
-    stmts = [_stmt_text(e) for e in SCHEMA_STATEMENTS]
-    cols_241, idx_241 = _schema_241_columns(), _schema_241_indexes()
-    for table, have in cols_241.items():
-        for col in Base.metadata.tables[table].columns:
-            if col.name in have:
-                continue
-            pat = re.compile(rf"^ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col.name} ", re.IGNORECASE)
-            assert any(pat.match(s) for s in stmts), f"kein ADD COLUMN fuer {table}.{col.name}"
-        named = {i.name for i in Base.metadata.tables[table].indexes}
-        named |= {c.name for c in Base.metadata.tables[table].constraints if c.name}   # unbenannte: 2.4.1-Bestand
-        for name in sorted(n for n in named if n):
-            if name in idx_241[table]:
-                continue
-            pat = re.compile(rf"^CREATE (UNIQUE )?INDEX IF NOT EXISTS {name} ON {table} ", re.IGNORECASE)
-            assert any(pat.match(s) for s in stmts), f"kein CREATE INDEX fuer {table}.{name}"
+    cols, idx = _fixture_columns(schema_300_statements()), _fixture_indexes(schema_300_statements())
+    assert set(cols) == {"acme_tokens", "audit_logs", "dyndns_tokens", "panel_tokens", "server_configs",
+                         "system_settings", "user_zone_access", "users", "webauthn_credentials", "webhook_deliveries",
+                         "webhooks", "zone_templates"}
+    assert set(cols) <= set(Base.metadata.tables)
+    assert {"zone_name", "revert_of_id", "actor_username", "client_ip"} <= cols["audit_logs"]
+    assert "sessions_revoked_at" in cols["users"] and "ix_audit_logs_zone_ts" in idx["audit_logs"]
+    assert NEW_INDEX_301 not in idx["audit_logs"]
+    # collation-neutral wie das 2.4.1-Fixture (GitHub-MariaDB: utf8mb4_uca1400_ai_ci, lokal: unicode_ci)
+    raw = SCHEMA_300_FILE.read_text(encoding="utf-8")
+    body = "\n".join(line for line in raw.splitlines() if not line.lstrip().startswith("--"))
+    assert "DEFAULT CHARSET" not in body and "AUTO_INCREMENT=" not in body
+    assert set(re.findall(r"COLLATE (\w+)", body)) == {"utf8mb4_bin"}
+
+
+def test_every_column_and_index_since_300_has_a_statement():
+    """Upgrade 3.0.0 -> aktuell: was eine 3.0.0-Tabelle nicht hat, braucht ein Statement (Kernliste oder Slot)."""
+    stmts = _all_schema_statements()
+    cols_300, idx_300 = _fixture_columns(schema_300_statements()), _fixture_indexes(schema_300_statements())
+    assert _missing_statements(cols_300, idx_300, stmts) == []
+    assert any(s.startswith(f"CREATE INDEX IF NOT EXISTS {NEW_INDEX_301} ON audit_logs ") for s in stmts)
+
+
+def test_zone_delete_index_matches_model():
+    """3.0.1: Index fuer last_final_zone_delete_id – Modell und Startliste mit identischen Spalten."""
+    import app.models  # noqa: F401
+
+    (idx,) = [i for i in Base.metadata.tables["audit_logs"].indexes if i.name == NEW_INDEX_301]
+    assert [c.name for c in idx.columns] == ["zone_name", "resource_type", "action", "id"] and not idx.unique
+    (stmt,) = [s for s in (_stmt_text(e) for e in SCHEMA_STATEMENTS) if NEW_INDEX_301 in s]
+    assert stmt == ("CREATE INDEX IF NOT EXISTS ix_audit_logs_zone_action_id ON audit_logs "
+                    "(zone_name, resource_type, action, id)")
 
 
 def test_schema_statement_order_matches_plan():
@@ -125,6 +211,7 @@ def test_schema_statement_order_matches_plan():
         pos("audit_logs ADD COLUMN IF NOT EXISTS zone_name"), pos("client_ip"),                          # (7)
         pos("scope_zones"), pos("panel_tokens ADD COLUMN IF NOT EXISTS revoked_at"),                     # (8)
         pos("ix_audit_logs_timestamp"), pos("ix_audit_logs_revert_of_id"),                               # (9)
+        pos("ix_audit_logs_zone_action_id"),                                                             # (9b) 3.0.1
         pos("uq_users_external"),                                                                        # (10)
     ]
     assert order == sorted(order)
@@ -431,6 +518,7 @@ SECRET_COLUMN_TYPES = [
 NEW_INDEXES = [
     ("audit_logs", "ix_audit_logs_timestamp"), ("audit_logs", "ix_audit_logs_zone_ts"),
     ("audit_logs", "ix_audit_logs_user_id"), ("audit_logs", "ix_audit_logs_revert_of_id"),
+    ("audit_logs", NEW_INDEX_301),
     ("users", "uq_users_external"), ("webhook_deliveries", "ix_wd_due"), ("webhook_deliveries", "ix_wd_created"),
     ("dyndns_tokens", "ix_dyndns_tokens_token_hash"),
 ]
@@ -650,13 +738,14 @@ def test_upgrade_from_241_twice_then_secrets(tmp_path, monkeypatch):
 
 
 @requires_db
-def test_upgraded_schema_equals_fresh_install():
+@pytest.mark.parametrize("load_old_schema", [load_schema_241, load_schema_300], ids=["2.4.1", "3.0.0"])
+def test_upgraded_schema_equals_fresh_install(load_old_schema):
     asyncio.run(_reset_and_init())
     fresh = asyncio.run(_schema_snapshot())
 
     async def upgrade():
         await reset_schema(_engine())
-        await load_schema_241(_engine())
+        await load_old_schema(_engine())
         await database.init_db()
 
     asyncio.run(upgrade())
@@ -668,6 +757,83 @@ def test_upgraded_schema_equals_fresh_install():
         "spalten_nur_neu": sorted(fresh_cols - up_cols), "spalten_nur_upgrade": sorted(up_cols - fresh_cols),
         "indizes_nur_neu": sorted(fresh_idx - up_idx), "indizes_nur_upgrade": sorted(up_idx - fresh_idx),
     }
+
+
+async def _seed_300():
+    """Bestand wie unter 3.0.0 (Raw-SQL gegen das 3.0.0-Schema) inkl. der Marker, die 3.0.0 gesetzt hat."""
+    await _exec(
+        "INSERT INTO users (id, username, email, hashed_password, role, is_active, created_at, totp_enabled, "
+        "must_change_password, auth_source) VALUES "
+        "(1, 'admin', 'a@example.test', 'h', 'admin', 1, '2026-01-01 00:00:00', 0, 0, 'local')",
+        "INSERT INTO panel_tokens (id, user_id, name, token_prefix, token_hash, created_at, is_active, permission, "
+        "allow_admin) VALUES (1, 1, 'admin-ohne-admin', 'p1', 'h1', '2026-01-01 00:00:00', 1, 'manage', 0)",
+        "INSERT INTO system_settings (id, `key`, `value`) VALUES "
+        "(1, 'migration_f14_panel_token_scope_v1', '2026-01-01T00:00:00Z'), "
+        "(2, 'audit_zone_backfill_v1', '2026-01-01T00:00:00Z')",
+        "INSERT INTO audit_logs (id, `timestamp`, action, resource_type, resource_name, server_name, details, status, "
+        "user_id, zone_name) VALUES "
+        "(1, '2026-02-01 00:00:00', 'CREATE', 'zone', 'alpha.example.', 'ns1', '{}', 'success', 1, 'alpha.example.'), "
+        "(2, '2026-02-02 00:00:00', 'DELETE', 'zone', 'alpha.example.', 'ns1', "
+        "'{\"zone_still_on_other_server\": false}', 'success', 1, 'alpha.example.'), "
+        "(3, '2026-02-03 00:00:00', 'DELETE', 'zone', 'alpha.example.', 'ns2', "
+        "'{\"zone_still_on_other_server\": true}', 'success', 1, 'alpha.example.'), "
+        "(4, '2026-02-04 00:00:00', 'DELETE', 'zone', 'alpha.example.', 'ns1', NULL, 'error', 1, 'alpha.example.'), "
+        "(5, '2026-02-05 00:00:00', 'UPDATE', 'record', 'www.alpha.example.', 'ns1', '{}', 'success', 1, NULL)",
+    )
+
+
+@requires_db
+def test_upgrade_from_300_only_adds_new_schema_objects(monkeypatch):
+    """3.0.0 -> aktuell: nur fehlende Indizes/Spalten (kein MODIFY), Datenmigrationen laufen nicht erneut,
+    zweiter Start ohne DDL; der neue Index ist fuer die Abfrage von last_final_zone_delete_id nutzbar."""
+    from app.services.record_history import last_final_zone_delete_id
+
+    async def prepare():
+        await reset_schema(_engine())
+        await load_schema_300(_engine())
+        await _seed_300()
+
+    asyncio.run(prepare())
+    assert NEW_INDEX_301 not in {n for (t, n) in asyncio.run(_indexes()) if t == "audit_logs"}
+    markers = asyncio.run(_markers())
+    executed: list[str] = []
+    orig = database._exec_idempotent
+
+    async def spy(conn, stmt):
+        executed.append(stmt)
+        await orig(conn, stmt)
+
+    monkeypatch.setattr(database, "_exec_idempotent", spy)
+    asyncio.run(database.init_db())
+    assert MIGRATION_ERRORS == []
+    assert f"CREATE INDEX {NEW_INDEX_301} ON audit_logs (zone_name, resource_type, action, id)" in executed
+    assert all(s.startswith(("CREATE INDEX ", "CREATE UNIQUE INDEX ", "ALTER TABLE ")) for s in executed), executed
+    assert not [s for s in executed if "MODIFY" in s or "DROP" in s]
+    _assert_schema_30(asyncio.run(_column_types()), asyncio.run(_indexes()))
+    assert asyncio.run(_markers()) == markers
+    # F14-Datenmigration lief nicht erneut (sie haette allow_admin fuer Admin-Tokens auf 1 gesetzt)
+    assert asyncio.run(_q("SELECT allow_admin FROM panel_tokens WHERE id = 1"))[0][0] == 0
+    cols = asyncio.run(_q(
+        "SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.STATISTICS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'audit_logs' AND INDEX_NAME = :n", {"n": NEW_INDEX_301}))
+    assert cols[0][0] == "zone_name,resource_type,action,id"
+
+    plan = asyncio.run(_q(
+        "EXPLAIN SELECT id, details FROM audit_logs WHERE zone_name = 'alpha.example.' AND resource_type = 'zone' "
+        "AND action = 'DELETE' AND status = 'success' ORDER BY id DESC LIMIT 50"))
+    assert any(NEW_INDEX_301 in str(row._mapping["possible_keys"] or "") for row in plan), plan
+
+    async def cutoff():
+        async with database.async_session() as s:
+            return await last_final_zone_delete_id(s, "Alpha.Example")
+
+    assert asyncio.run(cutoff()) == 2       # id 3: Zone noch auf ns1, id 4: Fehler
+
+    executed.clear()
+    snap = asyncio.run(_schema_snapshot())
+    asyncio.run(database.init_db())
+    assert MIGRATION_ERRORS == [] and executed == []
+    assert asyncio.run(_schema_snapshot()) == snap
 
 
 @requires_db

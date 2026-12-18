@@ -361,20 +361,7 @@ class APIClient {
 
     // ========== Audit Log ==========
     getAuditLog(limit = 100) { return this.request('GET', `/audit-log?limit=${limit}`); }
-    /** CSV-Download (Admin) – triggert Browser-Download, kein JSON */
-    async downloadAuditLogCsv() {
-        const res = await this.requestRaw('GET', '/audit-log/export');
-        const blob = await res.blob();
-        const name = 'audit-log.csv';
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
+    // CSV-Export mit Filtern: exportAuditLogCsv (api/f7-fe.js)
 
     // ========== Templates ==========
     getTemplates() { return this.request('GET', '/templates'); }
