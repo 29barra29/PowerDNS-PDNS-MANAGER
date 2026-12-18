@@ -582,7 +582,7 @@ Ablauf:
 ```bash
 ( umask 077; docker exec dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump --single-transaction -u root dns_manager' > backup_$(date +%Y%m%d).sql )   # aeltere Images: mysqldump statt mariadb-dump
 git fetch origin --tags --force --prune
-git checkout v3.0.0                 # gewünschtes Release-Tag, oder: git checkout main && git pull
+git checkout v3.0.1                 # gewünschtes Release-Tag, oder: git checkout main && git pull
 docker compose build --no-cache backend
 docker compose up -d
 ```

@@ -177,7 +177,7 @@ jobs:
           retention-days: 7
 
       - name: E2E upgrade 2.4.1 -> current
-        run: scripts/e2e/upgrade-241-to-30.sh --no-build
+        run: scripts/e2e/upgrade-241-to-30.sh --no-build --with-downgrade
 
   # Bekannte Schwachstellen in den Abhaengigkeiten (Wochenlauf und manueller Start). Jeder Fund laesst den Job
   # scheitern -> Fehler-Mail. Python: das Docker-Image installiert aus backend/requirements.lock (uv-Lock, von

@@ -5,7 +5,7 @@ Ein Web-Panel für **PowerDNS Authoritative Server** zum Self-Hosten. Entstanden
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-ready-brightgreen.svg)
 ![PowerDNS](https://img.shields.io/badge/PowerDNS-4.x-orange.svg)
-![Version](https://img.shields.io/badge/version-v3.0.0-blue.svg)
+![Version](https://img.shields.io/badge/version-v3.0.1-blue.svg)
 
 ---
 
@@ -174,7 +174,7 @@ Manuell auf eine bestimmte Version wechseln (vorher einen Dump anlegen, siehe [I
 ```bash
 cd PowerDNS-PDNS-MANAGER
 git fetch origin --tags --force --prune
-git checkout v3.0.0              # oder: git checkout main && git pull
+git checkout v3.0.1              # oder: git checkout main && git pull
 docker compose build --no-cache backend
 docker compose up -d
 ```
@@ -327,6 +327,57 @@ asyncio.run(reset())
 ## Was ist neu (Changelog)
 
 Hier die letzten Releases. Komplette Historie: [GitHub Releases](https://github.com/29barra29/PowerDNS-PDNS-MANAGER/releases).
+
+### v3.0.1
+
+*Dezember 2026.* Wartungs- und Sicherheits-Release für 3.0. **Kein Schema-Bruch, keine neue Pflicht-Einstellung** – `./update.sh` reicht. Bestehende Anmeldungen, API-Tokens und Passwort-Reset-Links bleiben gültig; niemand muss sich neu anmelden. Beim ersten Start legt das Panel einen zusätzlichen Index im Audit-Log an (wenige Sekunden auch bei großen Tabellen). Zurück auf 3.0.0 geht ohne Vorbereitung.
+
+**Nach dem Update prüfen**
+
+- **Einstellungen → Monitoring → Systemstatus:** Die neue Zeile *Namensauflösung* muss grün sein. Ist sie rot, kann der Backend-Container die Hosts nicht auflösen, die das Panel braucht (Captcha, SMTP, OIDC, LDAP) – Abhilfe in [INSTALL.md → Troubleshooting](INSTALL.md#captchae-mailwebhooks-scheitern-nach-einem-neustart-dns-im-container).
+- **Zonen, die mit 2.2.0 bis 2.4.1 angelegt wurden:** Bei mehreren Nameservern steht im SOA oft der zweite Nameserver als Hostmaster. **Einstellungen → DNS-Optionen → SOA-Hostmaster prüfen** listet die betroffenen Zonen, **Alle reparieren** korrigiert sie.
+- **DNSSEC-Zonen mit NSEC3 und alten Parametern** (z. B. `1 0 1 ab`): Im DNSSEC-Bereich der Zone erscheint ein Hinweis mit dem Knopf **Auf empfohlene Werte umstellen**. Der DS-Eintrag beim Registrar bleibt gültig.
+- Ist `JWT_SECRET_KEY` kürzer als 14 Zeichen, steht einmal eine Warnung im Log. Die Anmeldung funktioniert weiter; ein langer Zufallsschlüssel (`openssl rand -hex 64`) ist trotzdem empfohlen – danach müssen sich alle neu anmelden.
+
+**Sicherheit**
+
+- **Python-Abhängigkeiten:** dnspython 2.9.2 (CVE-2026-114605, CVE-2026-128089 – betrifft Propagations- und DNSSEC-Prüfung, die Antworten fremder Nameserver auswerten, und den Zonen-Import), Authlib 1.9.12 (u. a. Umgehung von JWS-Signaturen, HMAC mit leerem Schlüssel), joserfc 1.8.0 (CVE-2026-119284), certifi 2026.11.20 (kompromittierte emSign-Root entfernt), pyasn1 0.6.5 (vier CVEs mit quadratischer CPU-Last, über ldap3).
+- **python-jose entfernt:** Das Paket wird nicht mehr gepflegt und hat eine offene Key-Confusion-Lücke; mit ihm entfallen `ecdsa` (Minerva, ohne Fix), `rsa` und `six`. Alle Panel-Tokens (Sitzung, 2FA, Passkey, Passwort-Reset, OIDC-Status) signiert jetzt joserfc. Tokens aus 3.0.0 bleiben gültig, Tokens aus 3.0.1 funktionieren auch nach einem Rückweg auf 3.0.0.
+- **Frontend-Abhängigkeiten:** react-router 7.18.8, Vite 8.4.4 (kritische Lücke im Entwicklungsserver), ESLint 10.17 und die Entwickler-Werkzeuge (cross-spawn, minimatch, semver, zod).
+- `pip-audit` und `npm audit` melden für 3.0.1 **keine bekannten Schwachstellen** (3.0.0: 20 bzw. 9).
+- `JWT_ALGORITHM` akzeptiert nur noch `HS256`, `HS384` oder `HS512`; andere Werte haben auch vorher nicht funktioniert.
+
+**Neu**
+
+- **SOA-Hostmaster reparieren:** Betroffene Zonen zeigen in der Zonenansicht den Hinweis „SOA-Hostmaster zeigt auf einen Nameserver“ mit aktuellem Wert und Vorschlag `hostmaster.<Zone>.`. **Reparieren** (nur mit Schreibrecht) ändert ausschließlich den Hostmaster, schreibt auf alle Server der Zone, erhöht die Serial über SOA-EDIT-API, steht im Zonenverlauf und löst `record.updated` aus. Für Admins prüft eine Karte unter **Einstellungen → DNS-Optionen** alle Zonen (jeweils auf ihrem Primary) und repariert sie gesammelt in Blöcken zu 25 Zonen mit Fortschritt und Ergebnis je Zone; bricht die Verbindung ab, prüft die Karte neu, statt Zonen fälschlich als fehlgeschlagen zu markieren. Sekundärzonen werden nie angefasst.
+- **NSEC3 nach RFC 9276:** Ein Klick stellt Zonen mit Iterationen > 0 oder Salt auf `1 0 0 -` um; Opt-out und Narrow bleiben erhalten. Neu aktiviertes NSEC3 nutzt wie bisher bereits `1 0 0 -`.
+- **DNS-Selbsttest:** Der Systemstatus prüft, ob das Backend die konfigurierten externen Hosts auflösen kann (Captcha-Anbieter, SMTP-, OIDC-, LDAP-Server), zeigt betroffene Hosts, Ursache und die passende Abhilfe (Container neu starten nur bei gestörter Namensauflösung, sonst den eingetragenen Hostnamen prüfen). Dazu die Prometheus-Metrik `pdnsmgr_dns_resolution_ok{purpose}`. Hintergrund: Startet Docker beim Booten vor dem Netzwerk des Hosts, bleibt die Namensauflösung im Container kaputt – Captcha-Login, E-Mails, Webhooks und SSO scheitern, während `/health` gesund meldet.
+- **Klare Captcha-Fehler:** Statt „Captcha konnte nicht geprüft werden“ nennt die Anmeldung die Ursache: Anbieter nicht erreichbar (Netzwerk/DNS des Servers), Zeitüberschreitung, Störung beim Anbieter, unerwarteter Fehler oder abgelaufenes Captcha – übersetzt auf Anmeldung, Registrierung und „Passwort vergessen“. Die Prüfung bleibt fail-closed: Ein nicht erreichbarer Anbieter lässt nie eine Anmeldung durch. Der Captcha-Test in den Einstellungen zeigt Admins das technische Detail.
+
+**Behoben und verbessert**
+
+- **Zonenverlauf schneller:** Neuer Index `(zone_name, resource_type, action, id)` auf `audit_logs`; bei großen Audit-Logs lädt der Verlauf ein Vielfaches schneller (Messung: 0,9 s → 0,07 s).
+- **Ungültige Zeichen:** Einzelne UTF-16-Surrogate in Eingaben lehnen alle Schreib-Endpunkte mit 400 und einer verständlichen Meldung ab (vorher teils 500). Nicht kodierbare Zeichen auf Serverseite (z. B. ein unsichtbares Zeichen in einem gespeicherten PowerDNS-API-Key) ergeben 500 mit Ursprung im Server-Log – ohne den Wert selbst.
+- **Barrierefreiheit:** Die Erfolgsmeldung in der Zonenansicht wird vorgelesen; nach SOA-Reparatur und NSEC3-Umstellung bleibt der Tastaturfokus auf der Seite.
+- **Barrierefreiheit:** Die letzten älteren Dialoge (Benutzer anlegen, Zonen zuweisen, ACME-Token, Vorlagen) haben dieselbe Tastaturführung wie alle anderen: Fokus im Dialog, Esc schließt, danach Fokus zurück auf den auslösenden Knopf.
+- LDAP: Der Thread-Pool wird beim Herunterfahren sauber beendet.
+- `.env.example` und `compose.yaml`: Der Hinweis zur Content-Security-Policy zeigt auf `compose.override.yaml` (ein Eintrag nur in der `.env` hatte keine Wirkung).
+
+**API**
+
+- Captcha-Störungen auf Serverseite beantworten Anmeldung, Registrierung und „Passwort vergessen“ jetzt mit **503** und `detail = {message, code}` (`captcha_unreachable`, `captcha_timeout`, `captcha_provider_error`, `captcha_invalid_response`, `captcha_error`). Ein abgelehntes oder abgelaufenes Captcha bleibt 400 mit Text.
+- Neu: `GET /api/v1/zones/{server}/{zone}/soa-check` (Leserecht), `POST /api/v1/zones/{server}/{zone}/soa-repair` (Schreibrecht), für Admins `GET /api/v1/zones/maintenance/soa-check` und `POST /api/v1/zones/maintenance/soa-repair` (höchstens 25 Zonen je Aufruf).
+- `GET /api/v1/settings/monitoring/status` hat das Feld `dns`; ein Fehler setzt `ok` auf `false`.
+- Details: [docs/PANEL-API.md](docs/PANEL-API.md).
+
+**Betrieb und Projekt**
+
+- INSTALL.md: neuer Abschnitt „Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)“ mit Prüfung, Sofortmaßnahme, systemd-Drop-in für `docker.service` und optionalem `dns:` per `compose.override.yaml`. Der Container nutzt weiterhin den Resolver des Hosts.
+- GitHub: wöchentlicher Lauf (montags) mit End-to-End- und Browser-Tests sowie Sicherheitsprüfung der Abhängigkeiten; Dependabot für npm, GitHub Actions und Docker-Basis-Images; Upgrade-Test ab 3.0.0. Der End-to-End-Upgrade-Test ab 2.4.1 führt den Altstand jetzt in einem eigenen 2.4.1-Image aus, prüft den Rückweg und die SOA-Reparatur an echten 2.4.1-Zonen.
+
+**Abhängigkeiten**
+
+Backend: dnspython 2.9.2, Authlib 1.9.12, joserfc 1.8.0, certifi 2026.11.20, pyasn1 0.6.5; python-jose, ecdsa, rsa, six entfernt. Frontend: React 19.3.1, react-router 7.18.8, Vite 8.4.4, Tailwind CSS 4.3.5, i18next 26.7.2, react-i18next 17.1.13, lucide-react 1.94, ESLint 10.17. Das Hilfe- und das Senden-Symbol haben ein leicht überarbeitetes Design (lucide).
 
 ### v3.0.0 – Major
 
