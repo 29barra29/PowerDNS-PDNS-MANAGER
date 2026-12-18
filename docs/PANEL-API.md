@@ -192,7 +192,7 @@ Weitere Formen:
 
 | Code | Bedeutung |
 |---|---|
-| 400 | Ungültige Anfrage, u. a. `secret_reentry_required`, „Nichts zum Widerrufen ausgewählt“, ungültiges Zeichen in einer Zonendatei (Import) |
+| 400 | Ungültige Anfrage, u. a. `secret_reentry_required`, „Nichts zum Widerrufen ausgewählt“, ungültiges Zeichen in einer Zonendatei (Import), ein einzelnes UTF-16-Surrogat (z. B. `\ud800` im JSON) in einem Feld (ab 3.0.1) |
 | 401 | Nicht angemeldet, Token ungültig, pausiert, abgelaufen oder widerrufen, Sitzung abgelaufen |
 | 403 | Keine Berechtigung: Zonenrecht, Lese-Token, Zone außerhalb des Token-Scopes, Admin-Endpunkt ohne `allow_admin`, Session-Pflicht, Server mit „Speichern: Nein“, LUA-Policy, CSRF, Passwortwechsel ausstehend, Step-up |
 | 404 | Server, Zone, Record, Wert, Eintrag oder Token nicht gefunden (fremde Webhooks und Tokens verhalten sich wie nicht vorhandene) |
@@ -200,7 +200,7 @@ Weitere Formen:
 | 422 | Validierung (Body, Typ `TYPEnnn`, TTL, LUA-Inhalt), blockierende Bulk-Probleme, nicht rücksetzbarer Verlaufseintrag |
 | 429 | Drosselung (siehe oben) |
 | 502/504 | PowerDNS nicht erreichbar bzw. Zeitüberschreitung |
-| 503 | Datenbank oder Verschlüsselung nicht verfügbar, LDAP nicht erreichbar oder falsch konfiguriert (Login), Audit-Eintrag für eine Key-Anzeige nicht schreibbar, Captcha-Anbieter nicht erreichbar (Login, Registrierung, Passwort vergessen; ab 3.0.1 mit `code` `captcha_unreachable`, `captcha_timeout`, `captcha_provider_error` oder `captcha_invalid_response`; ein abgelehntes oder abgelaufenes Captcha bleibt 400) |
+| 503 | Datenbank oder Verschlüsselung nicht verfügbar, LDAP nicht erreichbar oder falsch konfiguriert (Login), Audit-Eintrag für eine Key-Anzeige nicht schreibbar, Captcha-Anbieter nicht erreichbar (Login, Registrierung, Passwort vergessen; ab 3.0.1 mit `detail` `{message, code}`, `code` `captcha_unreachable`, `captcha_timeout`, `captcha_provider_error`, `captcha_invalid_response` oder `captcha_error` (unerwarteter Fehler bei der Prüfung); ein abgelehntes oder abgelaufenes Captcha bleibt 400) |
 
 ---
 
@@ -354,10 +354,13 @@ curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
 - `GET /zones/{server}/{zone}/export` (Leserecht) – `{zone, server, format: "bind", content, filename}`; Audit
   `ZONE_EXPORT`.
 - `GET /zones/{server}/{zone}/soa-check` (Leserecht) und `POST /zones/{server}/{zone}/soa-repair` (Schreibrecht), ab
-  3.0.1 – prüft bzw. korrigiert den SOA-Hostmaster von Zonen, die mit 2.4.x angelegt wurden (Hostmaster zeigt auf einen
-  Nameserver statt auf `hostmaster.<zone>`). Die Reparatur ändert nur dieses Feld und schreibt auf alle Server der
-  Zone (Sekundärzonen werden nicht angefasst). Admin: `GET /zones/maintenance/soa-check` listet betroffene Zonen,
-  `POST /zones/maintenance/soa-repair` repariert eine Liste (höchstens 200 je Aufruf, Ergebnis je Zone).
+  3.0.1 – prüft bzw. korrigiert den SOA-Hostmaster von Zonen, die mit den Versionen 2.2.0 bis 2.4.1 und mindestens
+  zwei Nameservern angelegt wurden (Hostmaster zeigt auf den zweiten Nameserver statt auf `hostmaster.<zone>`).
+  Die Reparatur ändert nur dieses Feld und schreibt auf alle schreibbaren Server der Zone (Sekundärzonen werden nicht
+  angefasst). Admin: `GET /zones/maintenance/soa-check` listet betroffene Zonen (geprüft wird jede Zone auf einem
+  Server, der sie nicht als Sekundärzone führt, schreibbare Server zuerst), `POST /zones/maintenance/soa-repair`
+  repariert eine Liste nacheinander (höchstens 25 Zonen je Aufruf, mehr → 422; größere Mengen in mehreren Aufrufen,
+  damit kein Aufruf in den Timeout eines Reverse-Proxys läuft; Ergebnis je Zone).
 - `POST /zones/import/preview` und `POST /zones/import` (Admin) – Body `name`, `content` (BIND-Zonendatei), `kind`,
   `nameservers`. Die Vorschau liefert den Vergleich mit der bestehenden Zone sowie `lua_count`, `lua_issues`,
   `lua_policy`, `lua_blocked` und `lua_blocked_lines` (höchstens 50). Der Import legt die Zone auf jedem
@@ -838,8 +841,21 @@ Dazu die Standard-Prozessmetriken von `prometheus_client` (`process_*`, `python_
 
 - `GET /api/v1/metrics` (Admin; per Token nur mit `allow_admin`): `{app, version, uptime_seconds, api_request_count}`.
 - `GET /api/v1/settings/monitoring/status` (Admin, Session): Hintergrund-Aufgaben, Migrationsfehler, nicht geladene
-  Server, Zustand der Verschlüsselung und ab 3.0.1 `dns` (Namensauflösung der genutzten externen Hosts: `status`
-  `ok`, `error` oder `skipped`, dazu `checked` und `failed`; ein Fehler setzt `ok` auf `false`).
+  Server, Zustand der Verschlüsselung und ab 3.0.1 `dns`, der DNS-Selbsttest des Backends. Geprüft werden nur Hosts
+  aus der gespeicherten Konfiguration, die das Panel tatsächlich nutzt (Captcha-Anbieter mit Site-Key, SMTP-Server
+  bei aktivem SMTP, OIDC-Issuer und LDAP-Server bei aktiver Anmeldung; höchstens 8 Hosts, keine IP-Adressen;
+  Captcha- und OIDC-Hosts nicht, wenn für sie ein HTTPS-Proxy aus der Umgebung greift), höchstens 3 s je Host,
+  Ergebnisse 60 s zwischengespeichert. Felder:
+  - `status`: `ok` (alle Hosts auflösbar), `error` (mindestens einer nicht), `skipped` (kein externer Host
+    konfiguriert) oder `unknown` (Einstellungen nicht lesbar, z. B. Datenbank nicht erreichbar).
+  - `checked`: `[{host, purposes}]`, `purposes` aus `captcha`, `smtp`, `oidc`, `ldap`.
+  - `failed`: `[{host, purposes, code, error}]`, `code` `temporary`, `not_found`, `timeout` oder `error`, `error` =
+    Meldung des Resolvers.
+  - `checked_at`: Zeitpunkt (ISO 8601, UTC) des ältesten verwendeten Ergebnisses; `null` bei `skipped` und `unknown`.
+  - `resolv_conf_default_ns`: `true` nur bei Fehlern, wenn `/etc/resolv.conf` im Container den Docker-Vermerk
+    `# Used default nameservers.` trägt (typisch nach einem Start vor dem Netz des Hosts); allein kein Fehler.
+
+  Nur `status: "error"` setzt `ok` auf `false`; `skipped` und `unknown` nicht.
 - `GET /health` für Uptime-Checks (siehe [Grundlagen](#grundlagen)).
 
 ---
@@ -857,7 +873,7 @@ Zonen. Sie dürfen ausschließlich `_acme-challenge.*`-TXT-Records in diesen Zon
 
 ## Endpunkt-Übersicht
 
-Alle 166 Routen des Backends (ohne `HEAD` und die Auslieferung der Oberfläche). Pfade mit `/api/v1`, Platzhalter
+Alle 170 Routen des Backends (ohne `HEAD` und die Auslieferung der Oberfläche). Pfade mit `/api/v1`, Platzhalter
 `{server}` = Servername, `{zone}` = Zonenname mit Punkt. Spalte „Zugang“ siehe
 [Zugangsklassen](#zugangsklassen-der-endpunkte).
 
