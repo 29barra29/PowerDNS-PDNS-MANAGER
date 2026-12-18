@@ -141,6 +141,15 @@ def _abs_name(name: str) -> str:
     return n if n.endswith(".") else n + "."
 
 
+def hostmaster_rname(zone_name: str) -> str:
+    """Hostmaster-Mailbox (SOA-RNAME) einer Zone: ``hostmaster.<zone>.`` (klein, ein Punkt am Ende).
+
+    Gemeinsame Regel fuer neu angelegte Zonen (``build_created_zone_soa``) und die SOA-Reparatur
+    (``services/soa_repair.py``).
+    """
+    return f"hostmaster.{zone_name.strip().rstrip('.').lower()}."
+
+
 def build_created_zone_soa(current_content: Optional[str], zone_name: str, nameservers, *, today=None) -> Optional[str]:
     """SOA-Inhalt nach dem Anlegen einer Zone (F0, Bauplan [D13]).
 
@@ -155,7 +164,7 @@ def build_created_zone_soa(current_content: Optional[str], zone_name: str, names
     if not ns:
         return None
     mname = _abs_name(str(ns[0]))
-    rname = f"hostmaster.{zone_name.strip().rstrip('.').lower()}."
+    rname = hostmaster_rname(zone_name)
     parts = (current_content or "").split()
     serial = 0
     timers = _SOA_DEFAULT_TIMERS

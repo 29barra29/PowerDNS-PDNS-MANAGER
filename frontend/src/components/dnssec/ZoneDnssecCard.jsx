@@ -149,7 +149,7 @@ export default function ZoneDnssecCard({ status, loading, error, canManage, busy
                         </div>
                     )}
 
-                    {status && <DnssecHints hints={status.hints} />}
+                    {status && <DnssecHints hints={status.hints} nsec={status.nsec} canManage={canManage} />}
 
                     {status && keys.length > 0 && (
                         <div className="rounded-lg border border-border bg-bg-secondary/20">
