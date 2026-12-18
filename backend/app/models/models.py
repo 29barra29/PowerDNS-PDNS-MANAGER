@@ -149,7 +149,7 @@ class ServerConfig(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String(100), unique=True, nullable=False)  # e.g., "server1", "server2"
     display_name = Column(String(255), nullable=True)  # e.g., "Nameserver 1"
-    url = Column(String(500), nullable=False)  # e.g., "http://87.106.117.76:8089"
+    url = Column(String(500), nullable=False)  # e.g., "http://192.0.2.10:8081"
     # PowerDNS API Key – verschluesselt (enc:v1:), siehe core/secrets.py
     api_key = Column(EncryptedText(label="server_configs.api_key"), nullable=False)
     description = Column(Text, nullable=True)  # Optional description
@@ -209,7 +209,7 @@ class AcmeToken(Base):
     (gleiches Pattern wie GitHub PATs / Cloudflare API Tokens).
 
     Scope: ``allowed_zones`` ist eine JSON-Liste mit normalisierten Zone-Namen
-    (lowercase, mit Trailing-Dot, z.B. ``["gtgmail.de.", "example.com."]``).
+    (lowercase, mit Trailing-Dot, z.B. ``["example.org.", "example.com."]``).
     Der Token darf nur ``_acme-challenge.<sub>.<zone>`` TXT-Records anlegen/loeschen,
     wo ``<zone>`` exakt einer dieser Zonen entspricht. Eine leere Liste wird vom
     Code wie "keine Zonen erlaubt" behandelt - es muss immer explizit gescoped sein.

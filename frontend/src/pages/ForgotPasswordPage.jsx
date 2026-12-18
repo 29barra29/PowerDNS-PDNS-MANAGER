@@ -5,6 +5,7 @@ import { Shield, Mail, Loader2 } from 'lucide-react'
 import api from '../api'
 import LanguageDropdown from '../components/LanguageDropdown'
 import CaptchaWidget from '../components/CaptchaWidget'
+import { captchaErrorKey } from '../lib/captchaError'
 
 export default function ForgotPasswordPage() {
     const { t } = useTranslation()
@@ -53,7 +54,8 @@ export default function ForgotPasswordPage() {
             await api.requestPasswordReset({ ...base, captcha_token: captchaToken || undefined })
             setSent(true)
         } catch (err) {
-            setError(err.message)
+            const captchaKey = captchaErrorKey(err)
+            setError(captchaKey ? t(captchaKey) : err.message)
             if (captchaActive) {
                 setCaptchaToken('')
                 captchaRef.current?.reset()

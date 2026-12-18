@@ -87,10 +87,9 @@ services:
       # Nur aktivieren, wenn das Backend ausschliesslich ueber den Proxy erreichbar ist.
       TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
-      # Content-Security-Policy ist im Code mit sicherem Default AKTIV. Zum Ueberschreiben
-      # die naechste Zeile einkommentieren UND CONTENT_SECURITY_POLICY in der .env setzen
-      # (leer = Header aus). NICHT mit leerem Default durchreichen, sonst waere er aus.
-      # CONTENT_SECURITY_POLICY: ${CONTENT_SECURITY_POLICY:-}
+      # Content-Security-Policy ist im Code mit sicherem Default AKTIV und wird hier bewusst
+      # NICHT durchgereicht (ein leerer Wert schaltet den Header ab). Eigene CSP nur ueber eine
+      # compose.override.yaml setzen, siehe INSTALL.md -> "Docker Compose anpassen".
 
       # Passkeys / WebAuthn – leer = Domain automatisch aus dem Browser-Aufruf ableiten.
       # Für Produktion bevorzugt die feste Domain setzen (ohne Schema/Port), z. B. dns.example.com.

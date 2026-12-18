@@ -71,8 +71,8 @@ def normalize_fqdn(fqdn: str) -> str:
 def find_matching_zone(fqdn: str, allowed_zones: Iterable[str]) -> Optional[str]:
     """Sucht die laengste passende Zone aus ``allowed_zones`` zu ``fqdn``.
 
-    Wenn ``fqdn = smtp.gtgmail.de.`` und ``allowed_zones = ["gtgmail.de.",
-    "smtp.gtgmail.de."]`` wird ``smtp.gtgmail.de.`` zurueckgegeben (longest match).
+    Wenn ``fqdn = smtp.example.org.`` und ``allowed_zones = ["example.org.",
+    "smtp.example.org."]`` wird ``smtp.example.org.`` zurueckgegeben (longest match).
 
     Gibt ``None`` zurueck wenn keine Zone matcht.
     """
@@ -252,7 +252,7 @@ async def present_challenge(
     if not zone:
         raise PermissionError(f"Domain {target_fqdn!r} liegt in keiner erlaubten Zone")
 
-    record_name = ACME_CHALLENGE_PREFIX + target_fqdn  # ``_acme-challenge.smtp.gtgmail.de.``
+    record_name = ACME_CHALLENGE_PREFIX + target_fqdn  # ``_acme-challenge.smtp.example.org.``
     new_value = _txt_value(validation)
 
     clients = await _writable_clients_for_zone(db, zone)

@@ -5,6 +5,7 @@ import { Shield, Eye, EyeOff, Loader2 } from 'lucide-react'
 import api from '../api'
 import LanguageDropdown from '../components/LanguageDropdown'
 import CaptchaWidget from '../components/CaptchaWidget'
+import { captchaErrorKey } from '../lib/captchaError'
 
 export default function RegisterPage() {
     const { t } = useTranslation()
@@ -65,7 +66,8 @@ export default function RegisterPage() {
             })
             navigate('/login', { state: { message: t('register.successMessage') } })
         } catch (err) {
-            setError(err.message)
+            const captchaKey = captchaErrorKey(err)
+            setError(captchaKey ? t(captchaKey) : err.message)
             if (captchaActive) {
                 setCaptchaToken('')
                 captchaRef.current?.reset()

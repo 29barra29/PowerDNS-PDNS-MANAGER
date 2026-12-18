@@ -30,5 +30,6 @@ export default function PtrCard() {
 |---|---|---|
 | `10-ptr.card.jsx` | F9F11-FE | Reverse-DNS (PTR-Default) |
 | `20-lua.card.jsx` | F15 | LUA-Records (Policy) |
+| `30-soa-repair.card.jsx` | WS301-D | SOA-Hostmaster prüfen und reparieren (3.0.1) |
 
 Der Tab-Titel ist `settings.dnsTab` („DNS-Optionen“ / „DNS options“), angelegt von W0-INT-FE1b.

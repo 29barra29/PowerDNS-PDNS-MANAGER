@@ -184,7 +184,7 @@ Weitere Formen:
 
 | Form | Wo | Beispiel |
 |---|---|---|
-| `detail` als Objekt mit `message` und `code` | DNSSEC-Schutzregeln, Rollback, Bulk, Step-up | `{"detail": {"message": "…", "code": "last_active_key", "force_possible": true}}` |
+| `detail` als Objekt mit `message` und `code` | DNSSEC-Schutzregeln, Rollback, Bulk, Step-up, Captcha-Störung (ab 3.0.1) | `{"detail": {"message": "…", "code": "last_active_key", "force_possible": true}}` |
 | `detail` als Liste | Validierungsfehler (422) | `{"detail": [{"loc": ["body", "ttl"], "msg": "…", "type": "…"}]}` |
 | `code` und `fields` neben `detail` | geändertes Ziel ohne neues Geheimnis (400) | `{"detail": "…", "code": "secret_reentry_required", "fields": ["url"]}` |
 | PowerDNS-Fehler | Endpunkte, die PowerDNS-Fehler durchreichen | `{"error": "PowerDNS API Error", "server": "master-fra1", "detail": "…"}` (bei 5xx ohne PowerDNS-Interna) |
@@ -200,7 +200,7 @@ Weitere Formen:
 | 422 | Validierung (Body, Typ `TYPEnnn`, TTL, LUA-Inhalt), blockierende Bulk-Probleme, nicht rücksetzbarer Verlaufseintrag |
 | 429 | Drosselung (siehe oben) |
 | 502/504 | PowerDNS nicht erreichbar bzw. Zeitüberschreitung |
-| 503 | Datenbank oder Verschlüsselung nicht verfügbar, LDAP nicht erreichbar oder falsch konfiguriert (Login), Audit-Eintrag für eine Key-Anzeige nicht schreibbar |
+| 503 | Datenbank oder Verschlüsselung nicht verfügbar, LDAP nicht erreichbar oder falsch konfiguriert (Login), Audit-Eintrag für eine Key-Anzeige nicht schreibbar, Captcha-Anbieter nicht erreichbar (Login, Registrierung, Passwort vergessen; ab 3.0.1 mit `code` `captcha_unreachable`, `captcha_timeout`, `captcha_provider_error` oder `captcha_invalid_response`; ein abgelehntes oder abgelaufenes Captcha bleibt 400) |
 
 ---
 
@@ -353,6 +353,11 @@ curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
   Master/Producer (Slave mit `secondary-do-renotify`), sonst 422 mit Erklärung. Audit `ZONE_NOTIFY`.
 - `GET /zones/{server}/{zone}/export` (Leserecht) – `{zone, server, format: "bind", content, filename}`; Audit
   `ZONE_EXPORT`.
+- `GET /zones/{server}/{zone}/soa-check` (Leserecht) und `POST /zones/{server}/{zone}/soa-repair` (Schreibrecht), ab
+  3.0.1 – prüft bzw. korrigiert den SOA-Hostmaster von Zonen, die mit 2.4.x angelegt wurden (Hostmaster zeigt auf einen
+  Nameserver statt auf `hostmaster.<zone>`). Die Reparatur ändert nur dieses Feld und schreibt auf alle Server der
+  Zone (Sekundärzonen werden nicht angefasst). Admin: `GET /zones/maintenance/soa-check` listet betroffene Zonen,
+  `POST /zones/maintenance/soa-repair` repariert eine Liste (höchstens 200 je Aufruf, Ergebnis je Zone).
 - `POST /zones/import/preview` und `POST /zones/import` (Admin) – Body `name`, `content` (BIND-Zonendatei), `kind`,
   `nameservers`. Die Vorschau liefert den Vergleich mit der bestehenden Zone sowie `lua_count`, `lua_issues`,
   `lua_policy`, `lua_blocked` und `lua_blocked_lines` (höchstens 50). Der Import legt die Zone auf jedem
@@ -825,6 +830,7 @@ export function verify(rawBody, signatureHeader) {
 | `pdnsmgr_migration_errors` | Gauge | – |
 | `pdnsmgr_background_task_running` | Gauge | `task` |
 | `pdnsmgr_secrets_unreadable_reads` | Gauge | `field` |
+| `pdnsmgr_dns_resolution_ok` | Gauge | `purpose` (`captcha`, `smtp`, `oidc`, `ldap`); 1 = alle Hosts auflösbar, 0 = Fehler; nur für konfigurierte Dienste, höchstens alle 60 s geprüft (ab 3.0.1) |
 
 Dazu die Standard-Prozessmetriken von `prometheus_client` (`process_*`, `python_*`).
 
@@ -832,7 +838,8 @@ Dazu die Standard-Prozessmetriken von `prometheus_client` (`process_*`, `python_
 
 - `GET /api/v1/metrics` (Admin; per Token nur mit `allow_admin`): `{app, version, uptime_seconds, api_request_count}`.
 - `GET /api/v1/settings/monitoring/status` (Admin, Session): Hintergrund-Aufgaben, Migrationsfehler, nicht geladene
-  Server, Zustand der Verschlüsselung.
+  Server, Zustand der Verschlüsselung und ab 3.0.1 `dns` (Namensauflösung der genutzten externen Hosts: `status`
+  `ok`, `error` oder `skipped`, dazu `checked` und `failed`; ein Fehler setzt `ok` auf `false`).
 - `GET /health` für Uptime-Checks (siehe [Grundlagen](#grundlagen)).
 
 ---
@@ -954,6 +961,10 @@ Alle 166 Routen des Backends (ohne `HEAD` und die Auslieferung der Oberfläche).
 | DELETE | `/api/v1/zones/{server}/{zone}` | Admin | Zone auf diesem Server löschen |
 | POST | `/api/v1/zones/{server}/{zone}/notify` | Zone: Schreiben | NOTIFY senden (nur dieser Server) |
 | GET | `/api/v1/zones/{server}/{zone}/export` | Zone: Lesen | Export als BIND-Zonendatei (`content`, `filename`) |
+| GET | `/api/v1/zones/{server}/{zone}/soa-check` | Zone: Lesen | SOA-Hostmaster prüfen (ab 3.0.1) |
+| POST | `/api/v1/zones/{server}/{zone}/soa-repair` | Zone: Schreiben | SOA-Hostmaster auf `hostmaster.<zone>` setzen (ab 3.0.1) |
+| GET | `/api/v1/zones/maintenance/soa-check` | Admin | Zonen mit falschem SOA-Hostmaster auflisten (ab 3.0.1) |
+| POST | `/api/v1/zones/maintenance/soa-repair` | Admin | SOA-Hostmaster mehrerer Zonen reparieren (ab 3.0.1) |
 | POST | `/api/v1/zones/import/preview` | Admin | Import-Vorschau (Diff, LUA-Felder) |
 | POST | `/api/v1/zones/import` | Admin | Zonendatei importieren |
 
@@ -1091,7 +1102,7 @@ Alle 166 Routen des Backends (ohne `HEAD` und die Auslieferung der Oberfläche).
 | PUT | `/api/v1/settings/metrics` | Session, Admin | `/metrics` ein/aus (409 mit `METRICS_TOKEN`) |
 | POST | `/api/v1/settings/metrics/token` | Session, Admin | Scrape-Token erzeugen (einmal angezeigt) |
 | DELETE | `/api/v1/settings/metrics/token` | Session, Admin | Scrape-Token löschen |
-| GET | `/api/v1/settings/monitoring/status` | Session, Admin | Systemstatus (Hintergrund-Aufgaben, Migrationen, Server, Verschlüsselung) |
+| GET | `/api/v1/settings/monitoring/status` | Session, Admin | Systemstatus (Hintergrund-Aufgaben, Migrationen, Server, Verschlüsselung, Namensauflösung) |
 | GET | `/api/v1/settings/lua` | Session, Admin | LUA-Policy |
 | PUT | `/api/v1/settings/lua` | Session, Admin | LUA-Policy setzen (`admin`, `manage`, `disabled`) |
 

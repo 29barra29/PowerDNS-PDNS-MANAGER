@@ -314,5 +314,5 @@ test('api/f7-fe.js: nur getAuditLog als Ueberschreibung, Pfade und Query wie F7 
     assert.deepEqual(c.calls[8].data, { force: true })
     assert.deepEqual(c.calls[9].data, { force: false })
     assert.equal(typeof f7api.exportAuditLogCsv, 'function')
-    assert.equal('downloadAuditLogCsv' in f7api, false, 'Kernmethode downloadAuditLogCsv darf nicht ueberschrieben werden')
+    assert.equal('downloadAuditLogCsv' in f7api, false, 'kein Alias downloadAuditLogCsv (in 3.0.1 entfernt)')
 })

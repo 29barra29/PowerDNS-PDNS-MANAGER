@@ -31,7 +31,7 @@ Die CI (`.github/workflows/test.yml`) führt bei jedem Pull Request aus:
 # Backend (Python 3.12) – mit einer Test-MariaDB, sonst werden die DB-Tests übersprungen
 cd backend
 pip install -r requirements.lock pytest pytest-asyncio pytest-cov
-pytest tests/test_migrations_db.py          # Migration 2.4.1 -> aktuell, braucht eine frische DB (RUN_DB_TESTS=1, DATABASE_URL)
+pytest tests/test_migrations_db.py          # Migration 2.4.1 bzw. 3.0.0 -> aktuell, braucht eine frische DB (RUN_DB_TESTS=1, DATABASE_URL)
 pytest --ignore=tests/test_migrations_db.py -m ""
 
 # Frontend (Node 22)
@@ -44,7 +44,7 @@ npm run build
 ```
 
 Ohne Datenbank laufen die Backend-Tests mit `pytest -m ""` ebenfalls; die DB-Tests werden dann übersprungen.
-Zusätzlich (manuell in der CI über „Run workflow“, lokal mit Docker):
+Zusätzlich (in der CI wöchentlich automatisch und manuell über „Run workflow“, lokal mit Docker):
 
 ```bash
 scripts/e2e/run-e2e.sh                       # Neuinstallation gegen MariaDB, zwei PowerDNS-Server, Webhook-Empfänger

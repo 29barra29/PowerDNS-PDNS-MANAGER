@@ -538,7 +538,8 @@ Danach `docker compose up -d`.
   ```
   Die Metriken sind in [docs/PANEL-API.md](docs/PANEL-API.md#metriken) beschrieben.
 - **Systemstatus:** **Einstellungen → Monitoring** zeigt Hintergrund-Aufgaben, fehlgeschlagene Migrationen, nicht
-  geladene PowerDNS-Server und den Zustand der Verschlüsselung (Admins mit Browser-Anmeldung).
+  geladene PowerDNS-Server, den Zustand der Verschlüsselung und ob der Container die Hosts auflösen kann, die das Panel
+  braucht (Captcha, SMTP, OIDC, LDAP; Admins mit Browser-Anmeldung).
 
 ---
 

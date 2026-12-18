@@ -3,8 +3,8 @@
 //
 // Dateiname = Schluessel in ALLOWED_OVERRIDES (frontend/tests/api-modules.test.mjs): nur `getAuditLog` darf
 // die gleichnamige Kernmethode aus api.js ersetzen (abwaertskompatibel: Zahl = { limit }).
-// Der CSV-Download mit Filtern heisst `exportAuditLogCsv`, weil `downloadAuditLogCsv` eine Kernmethode ohne
-// Freigabe ist; die Kernmethode (ohne Filter) bleibt unveraendert bestehen.
+// Der CSV-Download mit Filtern heisst `exportAuditLogCsv`. Die fruehere ungefilterte Kernmethode
+// `downloadAuditLogCsv` wurde in 3.0.1 entfernt (ungenutzt).
 import { buildQuery } from '../lib/buildQuery.js'
 
 export const overrides = ['getAuditLog']
