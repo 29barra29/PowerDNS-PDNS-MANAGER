@@ -804,6 +804,67 @@ Einzelne Werte passen nicht zum Schlüssel. **Einstellungen → Sicherheit** lis
 Ein PowerDNS-Server mit nicht lesbarem API-Key wird nicht geladen; Änderungen melden ihn als
 `skipped (not loaded: api key unreadable)`. Nach dem Neu-Eintragen die Zonen dieses Servers abgleichen.
 
+### Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)
+
+**Anzeichen:** Nach einem Neustart des Servers scheitert jede Anmeldung mit „Captcha-Dienst nicht erreichbar …“ (bis
+3.0.0: „Captcha konnte nicht geprüft werden“), obwohl das Captcha gelöst wurde. E-Mails, Webhooks an Hostnamen und die
+OIDC-Anmeldung scheitern ebenfalls, `/health` und der Docker-Healthcheck bleiben `healthy`. Das Backend-Log enthält
+`Temporary failure in name resolution`, **Einstellungen → Monitoring → Systemstatus** meldet „Namensauflösung im
+Backend-Container gestört“.
+
+**Ursache:** Docker hat die Container beim Booten gestartet, bevor der DHCP-Client des Hosts `/etc/resolv.conf`
+geschrieben hatte. Der Container bekommt dann Ersatz-Nameserver, unter denen nichts antwortet, und behält sie bis zum
+nächsten Neustart des Containers.
+
+**Prüfen** (im Projektordner; ohne Compose `docker exec dns-manager-api …`):
+
+```bash
+docker compose exec backend cat /etc/resolv.conf
+docker compose exec backend python -c "import socket; print(socket.getaddrinfo('example.com', 443)[0][4])"
+```
+
+Steht in der ersten Ausgabe `# Used default nameservers.` oder nennt die Zeile `# ExtServers:` nur Adressen, unter denen
+auf dem Host kein DNS-Dienst läuft (z. B. `127.0.0.1`), und meldet die zweite `Temporary failure in name resolution`,
+ist das die Ursache.
+
+**Sofort beheben:** Backend-Container neu starten – dabei übernimmt er die aktuelle `/etc/resolv.conf` des Hosts.
+
+```bash
+docker compose restart backend      # bzw. docker restart dns-manager-api
+```
+
+**Dauerhaft beheben (Hosts mit systemd):** Docker erst starten, wenn `/etc/resolv.conf` einen Nameserver enthält.
+Drop-in anlegen, z. B. mit `sudo systemctl edit docker.service`:
+
+```ini
+# /etc/systemd/system/docker.service.d/wait-for-resolv-conf.conf
+[Service]
+# Bis zu 60 s auf einen Nameserver warten; das "-" sorgt dafür, dass Docker danach trotzdem startet.
+ExecStartPre=-/usr/bin/timeout 60 /bin/sh -c 'until grep -qs "^nameserver" /etc/resolv.conf; do sleep 1; done'
+```
+
+Danach `sudo systemctl daemon-reload`; die Wartezeit greift ab dem nächsten Start von Docker (z. B. Neustart des
+Hosts). Mit `systemd-resolved` steht der Nameserver `127.0.0.53` sofort in der Datei – dort tritt das Problem
+normalerweise nicht auf.
+
+**Alternative:** feste Resolver per `compose.override.yaml` (siehe [Eigene DNS-Resolver](#eigene-dns-resolver)). Dann
+hängt der Container nicht mehr vom Zustand der `/etc/resolv.conf` beim Start ab; interne Namen (PowerDNS-, SMTP-,
+LDAP-Server) müssen über diese Resolver auflösbar sein, der Datenbank-Container bleibt über Dockers internes DNS
+erreichbar. Danach `docker compose up -d`.
+
+```yaml
+# compose.override.yaml
+services:
+  backend:
+    dns:
+      - 192.0.2.53
+```
+
+**Überwachen:** Der Systemstatus prüft die Namensauflösung der Hosts, die das Panel braucht (Captcha-Anbieter,
+SMTP-, OIDC- und LDAP-Server, 60 s Cache; Captcha- und OIDC-Hosts nicht, wenn `HTTPS_PROXY` für sie greift). Mit
+Prometheus: `pdnsmgr_dns_resolution_ok` je Zweck (`captcha`, `smtp`, `oidc`, `ldap`; 0 = gestört), z. B. Alarm auf
+`min(pdnsmgr_dns_resolution_ok) == 0`.
+
 ### Webhook kommt nicht an
 
 Zuerst **Einstellungen → API & Sicherheit → Webhooks → Zustellprotokoll** öffnen: Status, HTTP-Code und Fehlercode
