@@ -1,4 +1,4 @@
-"""SOA-Hostmaster-Reparatur (3.0.1): Pruefen und Korrigieren eines falschen SOA-RNAME aus 2.4.1.
+"""SOA-Hostmaster-Reparatur (3.0.1): Pruefen und Korrigieren eines falschen SOA-RNAME aus 2.2.0 bis 2.4.1.
 
 Eigener Router (Bauplan B.13: ``ROUTER_ORDER = 57``, Prefix ``/zones``), eingebunden vor ``routers/zones.py``
 (Ordnung 60), damit keine generische Zonenroute die Pfade verdeckt. Logik in ``services/soa_repair.py``.
@@ -14,8 +14,9 @@ Zone (``get_current_user`` + ``assert_zone_access``, Panel-Tokens mit Zonen-Scop
 Admin (``get_admin_user``; Panel-Tokens nur mit ``allow_admin`` und nur fuer Zonen im Scope):
 
 - ``GET  /zones/maintenance/soa-check``  – alle Zonen mit falschem Hostmaster (begrenzt, siehe Service).
-- ``POST /zones/maintenance/soa-repair`` – gegebene Liste nacheinander reparieren, Ergebnis je Zone, ein Fehler
-  bricht den Lauf nicht ab.
+- ``POST /zones/maintenance/soa-repair`` – gegebene Liste (hoechstens ``MAX_BULK_ZONES`` = 25 Zonen je Anfrage)
+  nacheinander reparieren, Ergebnis je Zone, ein Fehler bricht den Lauf nicht ab. Groessere Mengen teilt die
+  Oberflaeche in Bloecke, damit keine Anfrage in den Timeout eines Reverse-Proxys laeuft.
 """
 from __future__ import annotations
 

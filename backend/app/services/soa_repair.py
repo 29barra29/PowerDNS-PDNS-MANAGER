@@ -1,9 +1,10 @@
-"""SOA-Hostmaster-Reparatur (3.0.1): falsches RNAME aus 2.4.1 erkennen und gezielt korrigieren.
+"""SOA-Hostmaster-Reparatur (3.0.1): falsches RNAME aus 2.2.0 bis 2.4.1 erkennen und gezielt korrigieren.
 
-2.4.1 setzte beim Anlegen einer Zone mit mindestens zwei Nameservern den **zweiten Nameserver** als
-Hostmaster-Mailbox (SOA-RNAME), z. B. ``ns2.example.com.`` statt ``hostmaster.example.com.``. 3.0.0 korrigiert das
-nur fuer neue Zonen (``routers/zones.build_created_zone_soa``). Dieses Modul findet betroffene Bestandszonen und
-setzt dort ausschliesslich das RNAME.
+Die Versionen 2.2.0 bis 2.4.1 setzten beim Anlegen einer Zone mit mindestens zwei Nameservern den **zweiten
+Nameserver** als Hostmaster-Mailbox (SOA-RNAME), z. B. ``ns2.example.com.`` statt ``hostmaster.example.com.``
+(2.1.0 und 3.0.0 sind nicht betroffen). 3.0.0 korrigiert das nur fuer neue Zonen
+(``routers/zones.build_created_zone_soa``). Dieses Modul findet betroffene Bestandszonen und setzt dort
+ausschliesslich das RNAME.
 
 Erkennung (``assess_rname``, rein): Das RNAME gilt als falsch, wenn es – als DNS-Name verglichen (Gross-/Klein-
 schreibung egal, Punkt am Ende egal) – dem SOA-MNAME, einem NS-Ziel am Zonen-Apex oder einem konfigurierten
@@ -72,7 +73,11 @@ SECONDARY_KINDS = frozenset({"slave", "secondary", "consumer"})
 READ_TIMEOUT = 10.0
 MAX_SCAN_ZONES = 1000
 SCAN_CONCURRENCY = 4
-MAX_BULK_ZONES = 200
+# Sammel-Reparatur: hoechstens so viele Zonen je Anfrage. Jede Zone kostet mehrere PowerDNS-Aufrufe je Server und
+# wird nacheinander bearbeitet; die Oberflaeche teilt groessere Mengen in Bloecke dieser Groesse, damit eine Anfrage
+# deutlich unter den Timeouts eines Reverse-Proxys (nginx 60 s, Cloudflare-Tunnel 100 s) bleibt.
+MAX_BULK_ZONES = 25
+DEFAULT_TTL = 3600
 SOURCE = "soa_repair"
 
 MSG_NOTHING_TO_DO = "Nichts zu tun: Der SOA-Hostmaster der Zone {zone} ist bereits korrekt ({rname})."
@@ -220,6 +225,12 @@ def is_secondary_kind(kind: Any) -> bool:
     return str(kind or "").strip().lower() in SECONDARY_KINDS
 
 
+def stored_ttl(rrset: Optional[dict]) -> int:
+    """TTL eines RRsets wie gelesen (auch ``0``); nur wenn sie fehlt, ``DEFAULT_TTL``."""
+    ttl = (rrset or {}).get("ttl")
+    return int(ttl) if ttl is not None else DEFAULT_TTL
+
+
 def rname_builder(apex: str, expected_rname: str, new_rname: str) -> fanout.RRsetBuilder:
     """Fan-out-Builder (Betriebsart B): je Server nur das RNAME des SOA ersetzen.
 
@@ -256,7 +267,7 @@ def rname_builder(apex: str, expected_rname: str, new_rname: str) -> fanout.RRse
             changed = True
         if not changed:
             return []
-        return [{"name": soa.get("name") or apex, "type": "SOA", "ttl": int(soa.get("ttl") or 3600),
+        return [{"name": soa.get("name") or apex, "type": "SOA", "ttl": stored_ttl(soa),
                  "changetype": "REPLACE", "records": updated}]
 
     return build
@@ -448,7 +459,7 @@ async def repair_zone(db: AsyncSession, user, server_name: str, zone_id: str, *,
 
     audit = await write_audit(db, "UPDATE", "record", zone_norm, user_id=user_id, details=change.details,
                               server_name=server_name, zone_name=zone_norm)
-    ttl = int(payload[0].get("ttl") or 3600)
+    ttl = stored_ttl(payload[0])
     await webhook_outbox.enqueue_event(
         db, "record.updated", actor=user, zone=zone_norm, server=server_name,
         data={"server": server_name, "zone": zone_id, "name": zone_norm, "type": "SOA", "ttl": ttl,
@@ -465,11 +476,32 @@ async def repair_zone(db: AsyncSession, user, server_name: str, zone_id: str, *,
 # =============================================================================
 # Uebersicht aller Zonen (Admin)
 # =============================================================================
+def _zone_rank(server: str, kind: Any, writable: set[str]) -> int:
+    """Vorrang eines Zoneneintrags in der Uebersicht (kleiner = besser).
+
+    0 = keine Sekundaerzone auf einem schreibbaren Server, 1 = keine Sekundaerzone auf einem nur lesenden Server,
+    2 = Sekundaerzone (wird nicht geprueft, die Korrektur gehoert auf den Primary).
+    """
+    if is_secondary_kind(kind):
+        return 2
+    return 0 if server in writable else 1
+
+
 async def _zone_servers(db: AsyncSession, allowed_zones: Optional[set[str]]) -> tuple[dict, list[dict], set[str]]:
-    """``{zone: (server, kind)}`` – je Zone der erste Server, der sie listet (schreibbare Server zuerst)."""
+    """``{zone: (server, kind)}`` – je Zone der Server, auf dem sie geprueft wird.
+
+    Bevorzugt wird je Zone der erste Eintrag, der keine Sekundaerzone ist, auf einem schreibbaren Server, danach
+    einer auf einem nur lesenden Server; nur wenn alle Server die Zone als Sekundaerzone (Slave/Secondary/Consumer)
+    fuehren, bleibt die Sekundaerzone stehen (``scan_zones`` laesst sie dann aus). Bei gleichem Rang gewinnt der
+    erste Server in der Reihenfolge schreibbare Server, dann die uebrigen (je ``pdns_manager.list_servers()``).
+    So wird eine Zone, die ein frueher gelisteter Server nur als Sekundaerzone haelt, trotzdem auf ihrem Primary
+    geprueft.
+    """
     writable = await fanout.writable_server_names(db)
-    servers = list(writable) + [n for n in pdns_manager.list_servers() if n not in writable]
+    writable_set = set(writable)
+    servers = list(writable) + [n for n in pdns_manager.list_servers() if n not in writable_set]
     found: dict[str, tuple[str, str]] = {}
+    ranks: dict[str, int] = {}
     errors: list[dict] = []
     for server in servers:
         try:
@@ -482,12 +514,17 @@ async def _zone_servers(db: AsyncSession, allowed_zones: Optional[set[str]]) -> 
             if not isinstance(z, dict):
                 continue
             name = normalize_zone_name(str(z.get("name") or z.get("id") or ""))
-            if not name or name in found:
+            if not name:
                 continue
             if allowed_zones is not None and name not in allowed_zones:
                 continue
-            found[name] = (server, str(z.get("kind") or ""))
-    return found, errors, set(writable)
+            kind = str(z.get("kind") or "")
+            rank = _zone_rank(server, kind, writable_set)
+            if name in found and ranks[name] <= rank:
+                continue
+            found[name] = (server, kind)
+            ranks[name] = rank
+    return found, errors, writable_set
 
 
 async def scan_zones(db: AsyncSession, *, allowed_zones: Optional[set[str]] = None,
