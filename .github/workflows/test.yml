@@ -5,7 +5,12 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main ]
-  # Manueller Start (Actions -> "Test and Lint" -> Run workflow); nur dann laeuft auch der E2E-Job.
+  # Woechentlich (Montag 03:00 UTC, nur auf main): alle Jobs inkl. E2E mit UI-Smoke-Tests und dem Sicherheits-Audit
+  # der Abhaengigkeiten. Schlaegt ein Job fehl, schickt GitHub die Fehler-Mail an die Person, die den Zeitplan zuletzt
+  # geaendert hat. GitHub pausiert Zeitplaene in oeffentlichen Repos nach 60 Tagen ohne Aktivitaet (Actions-Seite).
+  schedule:
+    - cron: '0 3 * * 1'
+  # Manueller Start (Actions -> "Test and Lint" -> Run workflow); E2E und Audit laufen nur hier und im Zeitplan.
   workflow_dispatch:
     inputs:
       e2e:
@@ -14,6 +19,10 @@ on:
         default: true
       e2e_ui:
         description: 'Im E2E-Job zusaetzlich die UI-Smoke-Tests (Playwright/Chromium, scripts/e2e/ui) ausfuehren'
+        type: boolean
+        default: true
+      audit:
+        description: 'Sicherheits-Audit der Abhaengigkeiten (pip-audit, npm audit) ausfuehren'
         type: boolean
         default: true
 
@@ -132,11 +141,14 @@ jobs:
           cache-to: type=gha,mode=max
 
   # E2E gegen echte MariaDB + 2x PowerDNS + Webhook-Empfaenger (scripts/e2e/README.md).
-  # Nur bei manuellem Start; laeuft isoliert im Projekt pdnsmgr-e2e (keine festen Host-Ports).
+  # Nur bei manuellem Start und im Wochenlauf (dort immer mit UI-Smoke; im Zeitplan sind die inputs leer);
+  # laeuft isoliert im Projekt pdnsmgr-e2e (keine festen Host-Ports).
   e2e:
-    if: github.event_name == 'workflow_dispatch' && inputs.e2e
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.e2e)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      E2E_UI: ${{ github.event_name == 'schedule' || inputs.e2e_ui }}
 
     steps:
       - uses: actions/checkout@v5
@@ -150,11 +162,11 @@ jobs:
       - name: E2E fresh install (+ UI smoke)
         env:
           E2E_WORKDIR: ${{ runner.temp }}/e2e-fresh
-        run: scripts/e2e/run-e2e.sh ${{ inputs.e2e_ui && '--ui' || '' }}
+        run: scripts/e2e/run-e2e.sh ${{ env.E2E_UI == 'true' && '--ui' || '' }}
 
       # Nur bei Fehlern: HTML-Bericht der UI-Smoke-Tests (Traces/Screenshots; Zugangsdaten sind Wegwerf-Testwerte)
       - name: Upload UI smoke report
-        if: failure() && inputs.e2e_ui
+        if: failure() && env.E2E_UI == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ui-smoke-report
@@ -166,3 +178,44 @@ jobs:
 
       - name: E2E upgrade 2.4.1 -> current
         run: scripts/e2e/upgrade-241-to-30.sh --no-build
+
+  # Bekannte Schwachstellen in den Abhaengigkeiten (Wochenlauf und manueller Start). Jeder Fund laesst den Job
+  # scheitern -> Fehler-Mail. Python: das Docker-Image installiert aus backend/requirements.lock (uv-Lock, von
+  # Dependabot nicht erkannt) - deshalb hier pip-audit auf genau diese Pins statt eines pip-Eintrags in
+  # .github/dependabot.yml; Update-Weg: scripts/dev/README.md ("Lockfile neu erzeugen").
+  security-audit:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      # --no-deps/--disable-pip: das Lock ist voll gepinnt, nichts wird installiert oder aufgeloest.
+      - name: pip-audit (backend/requirements.lock)
+        run: |
+          python -m pip install --disable-pip-version-check pip-audit
+          pip-audit --requirement backend/requirements.lock --no-deps --disable-pip --strict --progress-spinner off
+
+      - name: Set up Node.js
+        if: success() || failure()
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      # npm audit liest nur frontend/package-lock.json (kein npm ci noetig). Beide Schritte laufen auch nach
+      # einem Fund im vorherigen Schritt, damit der Bericht vollstaendig ist.
+      - name: npm audit (Produktiv-Abhaengigkeiten)
+        if: success() || failure()
+        working-directory: frontend
+        run: npm audit --omit=dev
+
+      - name: npm audit (alle Abhaengigkeiten inkl. Build/Test)
+        if: success() || failure()
+        working-directory: frontend
+        run: npm audit
