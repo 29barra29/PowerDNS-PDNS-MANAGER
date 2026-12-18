@@ -167,7 +167,7 @@ jobs:
       # Nur bei Fehlern: HTML-Bericht der UI-Smoke-Tests (Traces/Screenshots; Zugangsdaten sind Wegwerf-Testwerte)
       - name: Upload UI smoke report
         if: failure() && env.E2E_UI == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ui-smoke-report
           path: |
