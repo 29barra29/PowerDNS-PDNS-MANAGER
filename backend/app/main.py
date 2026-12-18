@@ -7,7 +7,7 @@ Aufbau (Bauplan A.6, B.13):
 - Logging; sensible Query-Parameter werden im uvicorn-Access-Log maskiert (F9 5.2).
 - ``lifespan`` (Reihenfolge verbindlich): Schema/Migration -> Geheimnisse -> Initial-Admin -> Hinweis
   Basis-URL -> PowerDNS-Server laden -> Hinweise (Metrik-Token, DynDNS hinter Proxy) -> Hintergrund-Aufgaben;
-  beim Herunterfahren werden die Hintergrund-Aufgaben beendet.
+  beim Herunterfahren werden die Hintergrund-Aufgaben und der LDAP-Thread-Pool beendet.
 - Middleware von aussen nach innen: ``_prometheus_http``, ``_security_headers``, ``_csrf_guard``, CORS.
 - API-Router per Discovery aus ``app.routers`` (``LEGACY_ROUTER_ORDER`` fuer die 2.4.1-Module, Attribut
   ``ROUTER_ORDER`` fuer neue Module, optional ``root_routers`` ohne Prefix – siehe ``app/routers/__init__.py``).
@@ -32,16 +32,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+from sqlalchemy.exc import DataError
 
 from app.core import metrics as prom
 from app.core import secrets as secret_store
 from app.core.auth import create_initial_admin, get_admin_user
 from app.core.config import settings
-from app.core.database import MIGRATION_ERRORS, SchemaStartupError, async_session, engine, init_db
+from app.core.database import MIGRATION_ERRORS, SchemaStartupError, _mysql_errno, async_session, engine, init_db
 from app.core.log_redaction import install_access_log_redaction
 from app.core.secret_mask import SecretReentryRequired
 from app.models.models import User
-from app.services import background, metrics_runtime
+from app.services import background, metrics_runtime, sso_ldap
 from app.services.pdns_client import PowerDNSAPIError, pdns_manager
 
 # Configure logging (optional JSON-Zeilen für Log-Aggregatoren, LOG_FORMAT=json)
@@ -86,6 +87,12 @@ SECRETS_UNAVAILABLE_DETAIL = (
 )
 DYNDNS_PROXY_HINT = (
     "DynDNS-Rate-Limits arbeiten auf der direkten Peer-IP – hinter einem Reverse-Proxy TRUST_PROXY_HEADERS setzen"
+)
+INVALID_SURROGATE_DETAIL = "Die Anfrage enthält ein ungültiges Zeichen (einzelnes UTF-16-Surrogat)."
+UNENCODABLE_CHAR_DETAIL = "Die Anfrage enthält ein Zeichen, das hier nicht verarbeitet werden kann."
+UNSTORABLE_CHAR_DETAIL = (
+    "Die Anfrage enthält ein ungültiges Zeichen (z. B. ein einzelnes UTF-16-Surrogat), "
+    "das nicht gespeichert werden kann."
 )
 
 # ========================
@@ -266,8 +273,11 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        # 8. Herunterfahren
-        await background.stop_all()
+        # 8. Herunterfahren: Hintergrund-Aufgaben, danach der LDAP-Thread-Pool (3.0.1; ohne LDAP-Nutzung ein No-op)
+        try:
+            await background.stop_all()
+        finally:
+            sso_ldap.shutdown_executor()
         logger.info("Shutting down PDNS Manager")
 
 
@@ -418,6 +428,40 @@ async def value_error_handler(request: Request, exc: ValueError):
         status_code=400,
         content={"error": str(exc)},
     )
+
+
+def _is_surrogate_error(exc: UnicodeEncodeError) -> bool:
+    obj = exc.object if isinstance(exc.object, str) else ""
+    return any(0xD800 <= ord(ch) <= 0xDFFF for ch in obj[exc.start:exc.end])
+
+
+@app.exception_handler(UnicodeEncodeError)
+async def unicode_encode_error_handler(request: Request, exc: UnicodeEncodeError):
+    """Nicht kodierbares Zeichen aus der Anfrage -> 400 statt Rohtext des Codecs (3.0.1).
+
+    Typisch sind einzelne UTF-16-Surrogate aus JSON-Escapes (``"\\ud800"``): Python nimmt sie an, UTF-8 (Datenbank,
+    PowerDNS-API) nicht. Spezifischer als der ValueError-Handler (Auswahl entlang der MRO). Der Zonenimport meldet
+    zusaetzlich die Zeile (``routers/zones.py``). Nie den Wert loggen.
+    """
+    logger.info("Anfrage mit nicht kodierbarem Zeichen abgelehnt: %s %s", request.method, request.url.path)
+    detail = INVALID_SURROGATE_DETAIL if _is_surrogate_error(exc) else UNENCODABLE_CHAR_DETAIL
+    return JSONResponse(status_code=400, content={"detail": detail})
+
+
+@app.exception_handler(DataError)
+async def db_data_error_handler(request: Request, exc: DataError):
+    """MariaDB 1366 "Incorrect string value" -> 400 (3.0.1), alle anderen Datenfehler bleiben 500.
+
+    aiomysql kodiert SQL mit ``surrogateescape``: Surrogate ``\\udc80``-``\\udcff`` werden so zu einzelnen Bytes, die
+    kein gueltiges UTF-8 sind, und MariaDB lehnt sie ab (statt eines ``UnicodeEncodeError`` wie bei den uebrigen
+    Surrogaten). Gleiche Meldung bei Zeichen, die eine Spalte mit aelterem Zeichensatz nicht speichern kann. Die
+    Session ist zu diesem Zeitpunkt bereits zurueckgerollt (``get_db``). Andere Fehler: unveraendert weiter (500).
+    """
+    if _mysql_errno(exc) == 1366 and "Incorrect string value" in str(getattr(exc, "orig", exc)):
+        logger.info("Anfrage mit ungueltigem Zeichen von der Datenbank abgelehnt: %s %s",
+                    request.method, request.url.path)
+        return JSONResponse(status_code=400, content={"detail": UNSTORABLE_CHAR_DETAIL})
+    raise exc
 
 
 @app.exception_handler(secret_store.SecretsUnavailableError)
