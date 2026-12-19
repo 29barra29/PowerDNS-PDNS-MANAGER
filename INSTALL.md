@@ -744,7 +744,7 @@ aufbewahren.
    ```bash
    docker compose up -d mariadb
    docker compose stop backend        # falls es schon läuft
-   docker exec -i dns-manager-db sh -c 'mysql -u root -p"$MARIADB_ROOT_PASSWORD" dns_manager' < backup.sql
+   docker exec -i dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -u root dns_manager' < backup.sql
    docker compose up -d
    ```
 4. Einstellungen → Sicherheit prüfen: Fingerprint wie vorher, keine nicht lesbaren Einträge.
