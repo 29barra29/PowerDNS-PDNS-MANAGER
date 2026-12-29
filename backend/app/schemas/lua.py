@@ -22,8 +22,13 @@ class LuaServerStatus(BaseModel):
     """LUA-relevante PowerDNS-Konfiguration eines Servers (nur Whitelist-Werte aus ``GET /config``)."""
 
     name: str
+    version: Optional[str] = None  # PowerDNS-Version, None = nicht ermittelbar
     reachable: bool
     lua_records: Optional[Literal["yes", "shared", "no"]] = None  # None = unbekannt
+    # enable-lua-record-updates (ab PowerDNS 5.1): False = Aenderungen an LUA-Records werden abgelehnt, None = der
+    # Server kennt die Einstellung nicht (keine Sperre) oder ist nicht erreichbar
+    record_updates: Optional[bool] = None
+    insert_whitespace: Optional[bool] = None  # lua-records-insert-whitespace: Leerzeichen zwischen "…"-Abschnitten
     geoip_backend: Optional[bool] = None  # "geoip" in launch=
     edns_subnet_processing: Optional[bool] = None
     exec_limit: Optional[int] = None  # lua-records-exec-limit

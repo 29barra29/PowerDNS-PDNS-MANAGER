@@ -5,7 +5,8 @@ kein SOA/NS am Apex, laesst LUA/ALIAS durch (dnspython kennt beide nicht) und ve
 ``;@disabled <zeile>`` fuer deaktivierte Werte. Die logischen Zeilen (Kommentare, Klammern ueber mehrere Zeilen,
 Quotes) liefert ``zone_import_diff.split_logical_lines`` – derselbe Scanner wie in der Zonen-Import-Vorschau.
 Die Rdata-Pruefung laeuft ueber ``services/rrsets.canonical_content`` (dnspython, ``relativize=False`` ->
-absolute Namen; LUA ueber ``lua_records.validate_lua_content``).
+absolute Namen; LUA ueber ``lua_records.validate_lua_content``); ``to_pdns_content`` macht daraus die Schreibweise,
+die PowerDNS verlangt (HTTPS/SVCB, LOC, lange Hex-/Base64-Werte).
 
 Rein funktional (keine I/O), damit ``services/bulk.py`` den Parser per ``asyncio.to_thread`` aufrufen kann.
 
@@ -24,6 +25,7 @@ import dns.name
 import dns.ttl
 
 from app.schemas.dns import ALLOWED_RECORD_TYPES
+from app.services.pdns_content import to_pdns_content
 from app.services.rrsets import DNSSEC_AUTO_TYPES, canonical_content, content_key, norm_name
 from app.services.zone_import_diff import split_logical_lines
 
@@ -61,6 +63,10 @@ ISSUE_MESSAGES: dict[str, str] = {
     "too_many_changes": "Zu viele Änderungen in einer Anfrage (maximal {max} RRsets). Bitte aufteilen.",
     "dnskey_managed": ("{type} wird bei aktivem DNSSEC von PowerDNS verwaltet – manuelle Änderungen können die "
                        "Signatur brechen."),
+    "lua_updates_disabled": ("PowerDNS auf Server '{server}' lehnt Änderungen an LUA-Records ab "
+                             "(enable-lua-record-updates=no in der pdns.conf, ab PowerDNS 5.1)."),
+    "name_escape_unsupported": ("{name} {type}: PowerDNS auf Server '{server}' (ab Version 5.1) würde die Maskierung in "
+                                "'{value}' beim Speichern entfernen und den Namen damit verändern."),
     "scope_invalid": "{name} {type} aus dem geladenen Bereich ist ungültig und wurde ignoriert.",
 }
 
@@ -99,7 +105,7 @@ def has_errors(issues: list[dict]) -> bool:
 # ---------------------------------------------------------------------------------------------- Ergebnis
 @dataclass
 class ParsedValue:
-    content: str     # kanonischer Inhalt (dnspython-Darstellung, absolute Namen; LUA normalisiert)
+    content: str     # kanonischer Inhalt (absolute Namen, PowerDNS-Schreibweise; LUA normalisiert)
     disabled: bool
     key: str         # rrsets.content_key – Vergleichsschluessel
     line: int
@@ -314,6 +320,7 @@ def parse_bind_fragment(zone_name: str, content: str, *, max_lines: int = DEFAUL
             perr(line, f"Inhalt für {rtype} ungültig: {exc}")
             continue
         key = content_key(rtype, canonical, origin_text)
+        canonical = to_pdns_content(rtype, canonical)
         record_lines += 1
 
         rr = out.rrsets.get((owner_name, rtype))

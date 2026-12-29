@@ -57,7 +57,14 @@ from app.schemas.dns import (
 from app.services import fanout
 from app.services.audit import write_audit
 from app.services.bind_fragment import ParsedFragment, has_errors, issue, parse_bind_fragment
-from app.services.pdns_client import PowerDNSAPIError
+from app.services.pdns_client import (
+    STRICT_CONTENT_MIN,
+    PowerDNSAPIError,
+    http_detail_text,
+    pdns_http_error,
+    zone_read_error,
+)
+from app.services.pdns_content import lossy_name_escape
 from app.services.record_history import AFTER_COMPUTED, AFTER_REREAD, history_details, webhook_changes
 from app.services.rrsets import (
     DNSSEC_AUTO_TYPES,
@@ -574,6 +581,43 @@ def _lua_static_issues(ops: BulkRecordUpdate, lua: LuaContext, existing: list[di
     return out
 
 
+async def _hosts_zone(client, zone_id: str) -> bool:
+    """Fuehrt der Server die Zone? Nur ein eindeutiges "fehlt" zaehlt als Nein (der Fan-out ueberspringt ihn dann)."""
+    try:
+        await client.get_zone_meta(zone_id)
+    except PowerDNSAPIError as exc:
+        return not fanout.zone_not_found_for(exc)
+    return True
+
+
+async def _server_issues(plan: BulkPlan, targets: fanout.Targets, zone_id: str) -> list[dict]:
+    """Aenderungen, die ein Zielserver ablehnen bzw. verfaelschen wuerde (PowerDNS ab 5.1, P4/P6).
+
+    ``lua_updates_disabled`` je Server mit ``enable-lua-record-updates=no``; ``name_escape_unsupported`` fuer Namen
+    mit maskiertem Punkt. Nicht ermittelbarer Status blockiert nie; Server ohne die Zone zaehlen nicht.
+    """
+    out: list[dict] = []
+    clients = dict(targets)
+    if any(c.type == "LUA" for c in plan.changes):
+        from app.services.lua_records import servers_refusing_lua
+
+        for name in await servers_refusing_lua(clients):
+            if await _hosts_zone(clients[name], zone_id):
+                out.append(issue("lua_updates_disabled", server=name))
+    lossy = [(c, value) for c in plan.changes for r in (c.after or {}).get("records") or []
+             if (value := lossy_name_escape(c.type, r["content"])) is not None]
+    if lossy:
+        for name, client in clients.items():
+            try:
+                version = await client.get_version()
+            except PowerDNSAPIError:
+                continue  # nicht erreichbar: das Schreiben meldet es
+            if version is not None and version >= STRICT_CONTENT_MIN and await _hosts_zone(client, zone_id):
+                out += [issue("name_escape_unsupported", name=c.name, type=c.type, server=name, value=value)
+                        for c, value in lossy]
+    return out
+
+
 def no_target_error(server_name: str, info: dict) -> HTTPException:
     """Primary nicht schreibbar: read-only -> 403, nicht geladen -> 503, unbekannt -> 404."""
     hint = str(info.get(server_name) or "")
@@ -610,7 +654,7 @@ async def preview_bulk(db, user, server_name: str, zone_id: str, req: BulkPrevie
         if fanout.zone_not_found_for(e):
             raise HTTPException(status_code=404,
                                 detail=f"Zone '{zone_norm}' ist auf Server '{server_name}' nicht vorhanden")
-        raise HTTPException(status_code=e.status_code, detail=e.detail)
+        raise await zone_read_error(primary_client, zone_id, e)
     dnssec = bool((zone_json or {}).get("dnssec"))
 
     source = req.ops.source if req.ops is not None else "text"
@@ -646,6 +690,7 @@ async def preview_bulk(db, user, server_name: str, zone_id: str, req: BulkPrevie
     if req.text is not None:
         ops = prune_unchanged(ops, plan)
     issues += _lua_static_issues(ops, lua, issues)
+    issues += await _server_issues(plan, targets, zone_id)
     ops = ops.model_copy(update={"expected": expectations(ops, zone_json, zone_norm)})
     blocking = has_errors(issues)
     return {
@@ -835,14 +880,17 @@ async def apply_bulk(db, user, server_name: str, zone_id: str, ops: BulkRecordUp
             code = 404
         else:
             err = fan.primary_error
-            code = (err.status_code if err is not None and err.status_code else None) or 502
-            detail = err.detail if err is not None else f"Server '{server_name}' hat die Änderung nicht angenommen."
+            if err is not None:
+                failure = pdns_http_error(err)
+                code, detail = failure.status_code, failure.detail
+            else:
+                code, detail = 502, f"Server '{server_name}' hat die Änderung nicht angenommen."
         # applied=false nur, wenn der Primary die Aenderung sicher nicht uebernommen hat; bei unklarem Ausgang
         # (Zeitueberschreitung ohne bestaetigten Stand) "unknown" statt einer falschen Behauptung (Review-Fund L-7)
         unclear = fan.primary_outcome == "unknown"
         await audit_error(st.details(fanout_summary=summary, applied=None if unclear else False, after_source=None,
                                      primary_outcome=fan.primary_outcome,
-                                     extra={"applied": "unknown"} if unclear else None), str(detail))
+                                     extra={"applied": "unknown"} if unclear else None), http_detail_text(detail))
         raise HTTPException(status_code=code, detail=detail)
 
     plan = st.plan or BulkPlan()
