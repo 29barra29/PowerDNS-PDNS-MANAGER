@@ -25,13 +25,12 @@ const ADMIN_TABS = [
 ]
 
 function tabButton(page, labelKey) {
-  return page.getByRole('main').getByRole('button', { name: t(labelKey), exact: true })
+  return page.getByRole('main').getByRole('tab', { name: t(labelKey), exact: true })
 }
 
 /** Beschriftungen der Reiterleiste in DOM-Reihenfolge. */
 async function tabLabels(page) {
-  const bar = tabButton(page, 'settings.profile').locator('xpath=..')
-  return (await bar.locator(':scope > button').allInnerTexts()).map((s) => s.trim())
+  return (await page.getByRole('tablist', { name: t('settings.title') }).getByRole('tab').allInnerTexts()).map((s) => s.trim())
 }
 
 test.describe('Einstellungen', () => {
