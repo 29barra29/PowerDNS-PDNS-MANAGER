@@ -128,8 +128,9 @@ Details: [scripts/e2e/README.md](scripts/e2e/README.md) und [scripts/e2e/ui/READ
 ### Dokumentation
 
 * `README.md`/`README.en.md`, `INSTALL.md`/`INSTALL.en.md` und `docs/PANEL-API.md`/`docs/PANEL-API.en.md` gehören
-  zusammen: Änderungen immer in beiden Dateien, mit gleicher Gliederung und gleichen Befehlen. Nur der Changelog steht
-  allein in `README.md`. `scripts/e2e/static-checks.sh` prüft das (Regel `docs-i18n`).
+  zusammen: Änderungen immer in beiden Dateien, mit gleicher Gliederung und gleichen Befehlen. Nur der Changelog
+  steht allein in `README.md`, und zwar nur für die aktuelle Version; alle Versionen stehen auf der Doku-Seite.
+  `scripts/e2e/static-checks.sh` prüft das (Regel `docs-i18n`).
 * Nutzersichtbare Änderungen bekommen ein **Release-Notes-Fragment** `docs/release-notes/<nächste Version>/<name>.md`
   mit den Abschnitten *Neu*, *Geändert / Breaking*, *API*, *Nach dem Update prüfen* und *Website-Seiten (DE/EN)*.
   Daraus entstehen Changelog, PANEL-API und Website.

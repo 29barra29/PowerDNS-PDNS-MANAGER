@@ -916,7 +916,8 @@ PowerDNS 4.9 können Werte verloren gehen. Wieder vorwärts: `./update.sh`. War 
 
 3.0 ist ein Major-Release. Die Datenbank wird beim ersten Start automatisch migriert; einige Änderungen betreffen
 Skripte, Reverse-Proxy und Backups. Die vollständige Liste steht im
-[Changelog im README](README.md#v300--major), die API-Änderungen in [docs/PANEL-API.md](docs/PANEL-API.md).
+[Changelog zu 3.0.0](https://pdns-manager.gemtecgames.com/docs/changelog/v3.0.0/), die API-Änderungen in
+[docs/PANEL-API.md](docs/PANEL-API.md).
 
 ### Vor dem Update
 
@@ -1327,7 +1328,8 @@ Bestehende Sitzungen des Kontos enden damit. Für Konten mit SSO-/LDAP-Anmeldung
 
 ## Weitere Ressourcen
 
-- [README](README.md) – Überblick, Changelog
+- [README](README.md) – Überblick, Neuerungen der aktuellen Version
+- [Changelog](https://pdns-manager.gemtecgames.com/docs/changelog/) – alle Versionen
 - [docs/PANEL-API.md](docs/PANEL-API.md) – API für Skripte, Webhooks, DynDNS, Metriken
 - [SECURITY.md](SECURITY.md) – Sicherheitslücken melden
 - [Dokumentation](https://pdns-manager.gemtecgames.com) – ausführliche Anleitungen

@@ -180,8 +180,9 @@ Then run `sudo systemctl restart pdns`. Three things that often cost time (detai
 
 ## Updates
 
-> **From 2.x to 3.0:** read [INSTALL.en.md → Upgrading from 2.x to 3.0](INSTALL.en.md#upgrading-from-2x-to-30) before the
-> update. 3.0 encrypts the stored secrets; back up the key separately from the database. Create the database dump
+> **From 2.x to 3.0:** before the update, read [INSTALL.en.md → Upgrading from 2.x to 3.0](INSTALL.en.md#upgrading-from-2x-to-30)
+> and "Read before updating" in the [changelog for 3.0.0](https://pdns-manager.gemtecgames.com/en/docs/changelog/v3.0.0/).
+> 3.0 encrypts the stored secrets; back up the key separately from the database. Create the database dump
 > [by hand](INSTALL.en.md#before-the-update) beforehand: the old update script cannot do it.
 
 If the project was installed with `git clone` (so with `install.sh` or option B), this is enough:
@@ -366,7 +367,7 @@ asyncio.run(reset())
 
 ## What's new (changelog)
 
-All releases: [GitHub Releases](https://github.com/29barra29/PowerDNS-PDNS-MANAGER/releases). The [changelog on the documentation site](https://pdns-manager.gemtecgames.com/en/docs/changelog/) describes the changes in English.
+This section only covers the current version. All versions, in English: [changelog on the documentation site](https://pdns-manager.gemtecgames.com/en/docs/changelog/) and [GitHub Releases](https://github.com/29barra29/PowerDNS-PDNS-MANAGER/releases).
 
 <!-- i18n-skip-start -->
 
@@ -414,7 +415,7 @@ echo "X.Y.Z" > VERSION                     # new version, e.g. 3.0.1
 ./scripts/update-readme-from-version.sh   # badge and git checkout example in README and INSTALL (both languages)
 ```
 
-The changelog is only kept in the German [README.md](README.md), an overview per release with an English summary is in `docs/release-notes/<version>/INDEX.md` (latest: [3.0.2](docs/release-notes/3.0.2/INDEX.md)). Changes to README and INSTALL belong in both language versions; `scripts/e2e/static-checks.sh` checks that structure, commands and links match.
+The changelog in the German [README.md](README.md) contains **only the current version**: with the next release, the new entry replaces the old one. All versions are in the [changelog on the documentation site](https://pdns-manager.gemtecgames.com/en/docs/changelog/) – add the entry there first, then replace it here, and point links to the old entry (`docs/release-notes/<version>/INDEX.md`) to that site. An overview per release with an English summary is in `docs/release-notes/<version>/INDEX.md` (latest: [3.0.2](docs/release-notes/3.0.2/INDEX.md)). Changes to README and INSTALL belong in both language versions; `scripts/e2e/static-checks.sh` checks that structure, commands and links match.
 
 ### Local development without Docker
 

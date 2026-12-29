@@ -9,7 +9,7 @@ certbot has ACME tokens, and Prometheus has a scrape token.
 This document describes version **3.0.2**: types of access and permissions, error formats, behavior with several
 PowerDNS servers, the most important endpoints with examples, webhooks, DynDNS and metrics. The
 [complete endpoint overview](#endpoint-overview) is at the end. For what changed compared with 2.x, see the
-[releases on GitHub](https://github.com/29barra29/PowerDNS-PDNS-MANAGER/releases).
+[changelog for 3.0.0](https://pdns-manager.gemtecgames.com/en/docs/changelog/v3.0.0/).
 
 **New in 3.0.2** – existing scripts keep working, you only need to check the first point:
 

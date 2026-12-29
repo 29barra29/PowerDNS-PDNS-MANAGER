@@ -9,7 +9,7 @@ DynDNS-Tokens, für certbot ACME-Tokens und für Prometheus einen Scrape-Token.
 Dieses Dokument beschreibt den Stand **3.0.2**: Zugangsarten und Rechte, Fehlerformate, das Verhalten bei mehreren
 PowerDNS-Servern, die wichtigsten Endpunkte mit Beispielen, Webhooks, DynDNS und Metriken. Am Ende steht die
 [vollständige Endpunkt-Übersicht](#endpunkt-übersicht). Was sich gegenüber 2.x geändert hat, fasst der
-[Changelog im README](../README.md#v300--major) zusammen.
+[Changelog zu 3.0.0](https://pdns-manager.gemtecgames.com/docs/changelog/v3.0.0/) zusammen.
 
 **Neu in 3.0.2** – bestehende Skripte laufen weiter, prüfe nur den ersten Punkt:
 

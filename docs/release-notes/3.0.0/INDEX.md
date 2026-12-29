@@ -5,8 +5,9 @@ ein Arbeitspaket mit den Abschnitten *Neu*, *Geändert / Breaking*, *API*, *Nach
 *Website-Seiten (DE/EN)* (bei den Grundlagen-Fragmenten `W0-*` als Fließtext). Die Fragmente bleiben unverändert; die
 konsolidierte, für Betreiber geschriebene Fassung steht hier:
 
-- **Changelog:** [README → v3.0.0](../../../README.md#v300--major) (Breaking, Nach dem Update prüfen, Feature-Blöcke,
-  Behoben, API, Betrieb, Abhängigkeiten)
+- **Changelog:** [v3.0.0 auf der Doku-Seite](https://pdns-manager.gemtecgames.com/docs/changelog/v3.0.0/), ausführlich im
+  [README von 3.0.1](https://github.com/29barra29/PowerDNS-PDNS-MANAGER/blob/v3.0.1/README.md#v300--major)
+  (Breaking, Nach dem Update prüfen, Feature-Blöcke, Behoben, API, Betrieb, Abhängigkeiten)
 - **Upgrade-Schritte:** [INSTALL.md → Upgrade von 2.x auf 3.0](../../../INSTALL.md#upgrade-von-2x-auf-30)
 - **API-Referenz:** [docs/PANEL-API.md](../../PANEL-API.md)
 

@@ -1,7 +1,9 @@
 # Release-Notes 3.0.1 – Übersicht
 
 Wartungs- und Sicherheits-Release für 3.0. Die konsolidierte, für Betreiber geschriebene Fassung steht im
-[README → v3.0.1](../../../README.md#v301); die API-Änderungen in [docs/PANEL-API.md](../../PANEL-API.md).
+[Changelog auf der Doku-Seite](https://pdns-manager.gemtecgames.com/docs/changelog/v3.0.1/), ausführlich im
+[README von 3.0.1](https://github.com/29barra29/PowerDNS-PDNS-MANAGER/blob/v3.0.1/README.md#v301); die API-Änderungen in
+[docs/PANEL-API.md](../../PANEL-API.md).
 
 Kein Schema-Bruch (nur ein zusätzlicher Index auf `audit_logs`, beim ersten Start automatisch angelegt), keine neue
 Pflicht-Einstellung, Rückweg auf 3.0.0 ohne Vorbereitung möglich. Anmeldungen, API-Tokens und Reset-Links bleiben

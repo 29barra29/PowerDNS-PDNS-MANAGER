@@ -1313,7 +1313,8 @@ This ends all existing sessions of the account. The panel password does not appl
 
 ## More resources
 
-- [README](README.en.md) – overview
+- [README](README.en.md) – overview, what is new in the current version
+- [Changelog](https://pdns-manager.gemtecgames.com/en/docs/changelog/) – all versions
 - [docs/PANEL-API.en.md](docs/PANEL-API.en.md) – API for scripts, webhooks, DynDNS, metrics
 - [SECURITY.md](SECURITY.md) – reporting security issues
 - [Documentation](https://pdns-manager.gemtecgames.com/en/) – detailed guides
