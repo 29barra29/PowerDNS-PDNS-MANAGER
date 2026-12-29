@@ -5,7 +5,9 @@ import { Search as SearchIcon, Loader2, Globe, AlertCircle, AlertTriangle, Exter
 import api from '../api'
 import { apiErrorText, serverErrorText } from '../lib/apiErrorText.js'
 import { decodeRecordContent } from '../lib/dnsText.js'
-import { SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone } from '../lib/searchResults.js'
+import {
+    SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone, searchTerms,
+} from '../lib/searchResults.js'
 
 const MIN_QUERY_LENGTH = 3  // Ab 3 Zeichen: Teil-Suche (z. B. "exam" findet "example.de")
 const DEBOUNCE_MS = 400     // Kurz warten nach Tippen, dann automatisch suchen
@@ -52,8 +54,10 @@ export default function SearchPage() {
 
         const reachable = servers.filter((s) => s.is_reachable)
         const skipped = servers.filter((s) => !s.is_reachable).map((s) => s.name)
+        // je Server einmal, mit Umlauten im Begriff zweimal (searchTerms)
+        const requests = reachable.flatMap((s) => searchTerms(q).map((term) => ({ server: s.name, term })))
         const settled = await Promise.allSettled(
-            reachable.map((s) => api.search(s.name, q, { signal: controller.signal })),
+            requests.map((r) => api.search(r.server, r.term, { signal: controller.signal })),
         )
         // Ein neuerer Lauf hat uebernommen: Ergebnis verwerfen (dessen Spinner bleibt)
         if (runId !== runIdRef.current) return
@@ -63,7 +67,7 @@ export default function SearchPage() {
             setLoading(false)
             return
         }
-        const merged = mergeSearchOutcomes(settled.map((r, i) => ({ server: reachable[i].name, ...r })))
+        const merged = mergeSearchOutcomes(settled.map((r, i) => ({ server: requests[i].server, ...r })))
         setOutcome({ term: q, skipped, ...merged })
         setLoading(false)
     }, [servers])

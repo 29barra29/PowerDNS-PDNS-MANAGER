@@ -8,7 +8,9 @@ import {
     rrsetValueCount, selectOptions, truncateValue, withTrailingDot,
 } from '../src/lib/recordContent.js'
 import { normalizeRecordName } from '../src/lib/dnsName.js'
-import { SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone } from '../src/lib/searchResults.js'
+import {
+    SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone, searchTerms,
+} from '../src/lib/searchResults.js'
 import {
     PROFILE_OPTIONAL_FIELDS, VERSION_CACHE_MAX_AGE_MS, buildAppInfoPayload, buildProfilePayload, commitErrorKind,
     makeVersionCacheEntry, readVersionCache, smtpPasswordValue,
@@ -181,6 +183,27 @@ test('mergeSearchOutcomes: zusammenfuehren, Fehler, Kappung, Abbruch', () => {
     assert.equal(mergeSearchOutcomes([{ server: 'ns1', status: 'rejected', reason: coded }]).serverErrors[0].error, coded)
     assert.equal(res.aborted, true)
     assert.equal(SEARCH_MAX_RESULTS, 100)
+})
+
+test('searchTerms: Umlaute auch in der Schreibweise von PowerDNS suchen', () => {
+    assert.deepEqual(searchTerms(' example '), ['example'])
+    assert.deepEqual(searchTerms('Büro'), ['Büro', 'B\\195\\188ro'])
+    assert.deepEqual(searchTerms('ü'.repeat(30)), ['ü'.repeat(30)], 'mehr als 200 Zeichen lehnt das Backend ab')
+    assert.deepEqual(searchTerms(''), [''])
+})
+
+test('mergeSearchOutcomes: derselbe Wert in zwei Schreibweisen ist ein Treffer, Meldungen je Server einmal', () => {
+    const hit = (content, type = 'TXT') => ({ name: 'a.ex.', type, content })
+    const fail = (server) => ({ server, status: 'rejected', reason: new Error('kaputt') })
+    const res = mergeSearchOutcomes([
+        { server: 'ns1', status: 'fulfilled', value: { truncated: true, results: [hit('"Büro"')] } },
+        { server: 'ns1', status: 'fulfilled', value: { truncated: true, results: [hit('"B\\195\\188ro"')] } },
+        { server: 'ns2', status: 'fulfilled', value: { results: [hit('"B\\195\\188ro"')] } },
+        fail('ns3'), fail('ns3'),
+    ])
+    assert.deepEqual(res.results.map((r) => r._servers), [['ns1', 'ns2']])
+    assert.deepEqual(res.truncatedServers, ['ns1'])
+    assert.deepEqual(res.serverErrors, [{ server: 'ns3', message: 'kaputt' }])
 })
 
 test('mergeSearchOutcomes: leere Eingabe', () => {
