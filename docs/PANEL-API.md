@@ -1,13 +1,25 @@
 # PDNS Manager – API für Skripte
 
+**Deutsch** · [English](PANEL-API.en.md)
+
 Die Weboberfläche nutzt dieselbe **REST-API** unter dem Pfad-Präfix `/api/v1`. Skripte, Terraform, CI oder Monitoring
 sprechen sie mit einem **Panel-API-Token** an (`Authorization: Bearer dnsmgr_usr_…`). Für Router gibt es eigene
 DynDNS-Tokens, für certbot ACME-Tokens und für Prometheus einen Scrape-Token.
 
-Dieses Dokument beschreibt den Stand **3.0.0**: Zugangsarten und Rechte, Fehlerformate, das Verhalten bei mehreren
+Dieses Dokument beschreibt den Stand **3.0.2**: Zugangsarten und Rechte, Fehlerformate, das Verhalten bei mehreren
 PowerDNS-Servern, die wichtigsten Endpunkte mit Beispielen, Webhooks, DynDNS und Metriken. Am Ende steht die
 [vollständige Endpunkt-Übersicht](#endpunkt-übersicht). Was sich gegenüber 2.x geändert hat, fasst der
 [Changelog im README](../README.md#v300--major) zusammen.
+
+**Neu in 3.0.2** – bestehende Skripte laufen weiter, prüfe nur den ersten Punkt:
+
+- Scheitert ein **Zonen-Import** auf allen Servern, kommt jetzt ein Fehlerstatus statt 200
+  ([Zonendatei importieren](#zonendatei-importieren)).
+- Fehler von PowerDNS kommen als lesbarer Text statt als rohes JSON, bekannte Ursachen mit
+  [maschinenlesbarem Code](#maschinenlesbare-codes).
+- Meldungen gibt es auf Wunsch in der [Sprache des Aufrufers](#sprache-der-meldungen) (`X-UI-Language`).
+- [Umlaute in Record-Werten](#umlaute-und-andere-sonderzeichen) und [PowerDNS 5.x](#powerdns-versionen) werden
+  unterstützt; für LUA-Records braucht PowerDNS 5.1 eine [eigene Einstellung](#powerdns-51-lua-änderungen-freischalten).
 
 ## Inhalt
 
@@ -38,13 +50,17 @@ PowerDNS-Servern, die wichtigsten Endpunkte mit Beispielen, Webhooks, DynDNS und
 - **Basis-URL:** `https://<dein-host>` (ohne Reverse-Proxy oft `http://localhost:5380`).
 - **API-Präfix:** `/api/v1`. Ohne Präfix gibt es für Skripte nur `GET /health`, `GET /metrics`, `GET /nic/update` und
   `GET /api` (Name, Version, Präfix).
-- **Format:** JSON (Ausnahmen: `/nic/update` antwortet mit Text, `/metrics` im Prometheus-Textformat, der Audit-Export als
-  CSV). Zeitstempel sind ISO 8601 mit `+00:00`.
+- **Format:** JSON (Ausnahmen: `/nic/update` antwortet mit Text, `/metrics` im Prometheus-Textformat, der Audit-Export
+  als CSV). Zeitstempel sind ISO 8601 mit `+00:00`.
+- **Sprache:** Fehlertexte und Meldungen sind ohne weitere Angabe deutsch. Mit dem Header `X-UI-Language` kommen sie in
+  einer anderen Sprache, siehe [Sprache der Meldungen](#sprache-der-meldungen).
 - **Zonennamen** in Pfaden mit Punkt am Ende (`example.com.`); das Backend normalisiert auf Kleinschreibung mit Punkt.
-  Record-Namen als FQDN (`www.example.com.`).
+  Record-Namen als FQDN (`www.example.com.`). Namen mit Umlauten in Punycode angeben (`büro.example.com.` →
+  `xn--bro-hoa.example.com.`), sonst 422.
 - **Interaktive Doku:** `/docs` (Swagger) und `/redoc`, nur mit `DOCS_ENABLED=true` (Standard aus). Nicht darin
-  enthalten sind `/nic/update`, `/metrics`, die OIDC-Endpunkte, `GET /api/v1/settings/app-info` und
-  `GET /api/v1/acme/whoami`; diese stehen in der [Endpunkt-Übersicht](#endpunkt-übersicht).
+  enthalten sind `/nic/update`, `/metrics`, die OIDC-Endpunkte, `GET /api/v1/auth/sso/providers`,
+  `GET /api/v1/settings/app-info` und `GET /api/v1/acme/whoami`; diese stehen in der
+  [Endpunkt-Übersicht](#endpunkt-übersicht).
 - **Health:** `GET /health` → `{"status": "healthy"|"degraded"|"unhealthy", "database": "connected"|"disconnected",
   "servers": {"<name>": "healthy"|"unreachable"}}`. HTTP 503 nur, wenn die Datenbank nicht erreichbar ist. Weitere
   Felder nur bei Abfrage aus dem Container selbst (`127.0.0.1`, ohne Proxy-Header).
@@ -55,6 +71,20 @@ export TOKEN='dnsmgr_usr_…'                  # vollständiger Token aus dem Pa
 H_AUTH="Authorization: Bearer $TOKEN"
 curl -sS -H "$H_AUTH" "$DNSMGR/api/v1/auth/me"
 ```
+
+### PowerDNS-Versionen
+
+Getestet mit PowerDNS **4.9**, **5.0** und **5.1**, auch gemischt. Bei 5.1 bitte 5.1.8 oder neuer verwenden: 5.1.0 bis
+5.1.7 haben Fehler bei der Behandlung von Backslashes. Die Version je Server steht in `GET /servers` (`version`). Für
+Skripte unterscheiden sich die Versionen in diesen Punkten:
+
+| Thema | 4.9 | 5.0 | 5.1 |
+|---|---|---|---|
+| [LUA-Records ändern](#powerdns-51-lua-änderungen-freischalten) | erlaubt | erlaubt | nur mit `enable-lua-record-updates=yes`, sonst 409 `lua_updates_disabled` |
+| [Umlaute in Werten](#umlaute-und-andere-sonderzeichen) | `\DDD` | `\DDD` | `\DDD`; Rohbytes lehnt PowerDNS ab, das Panel wandelt sie um |
+| Schreibweise gespeicherter Werte | meist wie gesendet | meist wie gesendet | PowerDNS schreibt manches um (`\;` wird `;`, doppelte Leerzeichen werden eins); das Panel erkennt beide Schreibweisen als denselben Wert |
+| Record, den PowerDNS nicht auswerten kann | `zone_record_unreadable` ohne Namen | `zone_record_unreadable` ohne Namen | `zone_record_unreadable` mit Namen des Records |
+| Serial nach DNSSEC-Schlüsseländerung | erhöht nur das Panel (`bump_serial`) | erhöht PowerDNS selbst, wenn `soa_edit_api` gesetzt ist (`serial_auto`) | wie 5.0 |
 
 ---
 
@@ -107,7 +137,8 @@ Benutzers und den Einschränkungen des Tokens:
 - Ohne die neuen Felder entsteht ein Token wie in 2.x: alle Zonen, Lesen & Schreiben, kein Ablauf, keine
   Admin-Freigabe. Nach dem Update auf 3.0 haben Bestandstokens von Admins `allow_admin = true`.
 - Zonenlisten, Suche und die Zonenzahl der Server zeigen nur sichtbare Zonen. Server-Statistiken sind mit einem auf
-  Zonen beschränkten Token nicht abrufbar (403); die interne PowerDNS-URL sehen nur Admins.
+  Zonen beschränkten Token nicht abrufbar (403); das Feld `url` eines Servers (interne PowerDNS-Adresse) bekommen nur
+  Admins.
 - Zonen anlegen, löschen und importieren prüft zusätzlich den Zonen-Scope. Wird eine Zone endgültig gelöscht,
   verschwindet sie aus den Scopes der Tokens.
 - `DELETE /auth/me/panel-tokens/{id}` widerruft endgültig; widerrufene Tokens erscheinen nie mehr in Listen und lassen
@@ -120,7 +151,7 @@ Benutzers und den Einschränkungen des Tokens:
   ```
   Bei einer Browser-Session ist `via` = `"session"` und `token` = `null`.
 
-Token anlegen (nur mit Browser-Session; die Antwort enthält `plaintext_token` genau einmal):
+Token anlegen (nur mit Browser-Session; Antwort 201 mit `token`, `plaintext_token` – genau einmal – und `warning`):
 
 ```http
 POST /api/v1/auth/me/panel-tokens
@@ -143,12 +174,15 @@ Antworten der Token-Prüfung (`detail`): `Ungültiger API-Token` (401), `API-Tok
 - **Sitzungs-Widerruf:** Nach „Alle Zugänge widerrufen“, einem Admin-Passwort-Reset oder einer Passwortänderung
   bekommen ältere Sitzungen 401 `Sitzung abgelaufen – bitte erneut anmelden`.
 - **Bestätigung kritischer Änderungen (Step-up):** Kritische SSO-Einstellungen (`PUT /settings/sso`, u. a.
-  `general.local_login_enabled`, `general.require_totp`, Aktivierung, Issuer/Server, Gruppen und Rollen) und das Umwandeln
-  eines Kontos (`POST /auth/users/{id}/convert-to-local`) verlangen eine erneute Bestätigung. Fehlt sie, kommt 403 mit
-  `{"detail": {"message": "…", "code": "stepup_required"}}` und Header `X-Step-Up-Required`; dieselbe Anfrage mit
-  `"step_up": {"current_password": "…", "totp_code": "…"}` im Body wiederholen. Falsche Angaben → `stepup_failed`,
-  zu viele Fehlversuche → 429. Konten mit SSO-/LDAP-Anmeldung bekommen `reauth_required` (Anmeldung älter als
-  10 Minuten; abmelden und neu anmelden).
+  `general.local_login_enabled`, `general.require_totp`, Aktivierung, Issuer/Server, Gruppen und Rollen) und das
+  Umwandeln eines Kontos (`POST /auth/users/{id}/convert-to-local`) verlangen eine erneute Bestätigung. Fehlt sie, kommt
+  403 mit `{"detail": {"message": "…", "code": "stepup_required"}}` und Header `X-Step-Up-Required`; dieselbe Anfrage
+  mit `"step_up": {"current_password": "…", "totp_code": "…"}` im Body wiederholen. Falsche Angaben → `stepup_failed`,
+  zu viele Fehlversuche → 429. Konten mit SSO-/LDAP-Anmeldung bekommen `reauth_required` (Anmeldung älter als 10
+  Minuten; abmelden und neu anmelden).
+- **Anmeldung mit 2FA:** Fehlt bei `POST /auth/login` der `totp_code`, kommt 200 mit
+  `{"need_two_factor": true, "two_factor_token": "…"}` und noch keine Sitzung. Den Code danach mit dem 5 Minuten
+  gültigen `two_factor_token` an `POST /auth/login/2fa` schicken.
 - **Anmeldung bei aktivem LDAP:** `POST /auth/login` prüft zuerst ein lokales Passwort, sonst das Verzeichnis. Ist LDAP
   nicht erreichbar oder falsch konfiguriert, antwortet jeder Versuch ohne gültiges lokales Passwort mit 503
   (`Der Anmeldedienst (LDAP) ist nicht erreichbar. …` bzw. `Die LDAP-Anmeldung ist fehlerhaft konfiguriert – …`) –
@@ -165,7 +199,8 @@ Antworten der Token-Prüfung (`detail`): `Ungültiger API-Token` (401), `API-Tok
 | Login, 2FA, Passkey, LDAP-Verknüpfung, Step-up, LDAP-Verbindungstest mit Testpasswort (`POST /settings/sso/test`) | 25 Fehlversuche je IP (IPv6 je /64) **oder** 5 je Benutzername in 15 Minuten | 429 |
 | OIDC-Start/-Rücksprung | 20 Fehlschläge je IP in 5 Minuten | Weiterleitung mit `sso_error=rate_limited` |
 | Propagations-Check, DNSKEY- und Elternzonen-Prüfung | 10 nicht zwischengespeicherte Prüfungen je Benutzer und Minute (gemeinsam) | 429 mit `Retry-After` |
-| Webhook „Test senden“ | ein Test je Webhook in 10 Sekunden | 429 |
+| Webhook „Test senden“ | ein Test je Webhook in 10 Sekunden; gleichzeitig höchstens einer je Benutzer und vier insgesamt | 429 |
+| Reset-Link durch einen Admin (`POST /auth/users/{id}/send-reset-link`) | einer je Benutzer in 60 Sekunden | 429 |
 | DynDNS | siehe [DynDNS](#dyndns) | `911`/`abuse` |
 
 Anfragen mit Panel-Token sind sonst nicht gedrosselt.
@@ -174,33 +209,109 @@ Anfragen mit Panel-Token sind sonst nicht gedrosselt.
 
 ## Fehlerformate und Statuscodes
 
-Die meisten Fehler kommen als FastAPI-Standard mit `detail` (deutscher Text):
+Die meisten Fehler kommen mit `detail`, entweder als Text oder – wenn ein Skript die Ursache unterscheiden können soll –
+als Objekt mit `message` und `code`:
 
 ```json
 {"detail": "Keine Berechtigung für diese Zone"}
 ```
 
-Weitere Formen:
+```json
+{"detail": {"message": "…", "code": "lua_updates_disabled", "server": "master-fra1"}}
+```
+
+Alle Formen:
 
 | Form | Wo | Beispiel |
 |---|---|---|
-| `detail` als Objekt mit `message` und `code` | DNSSEC-Schutzregeln, Rollback, Bulk, Step-up, Captcha-Störung (ab 3.0.1) | `{"detail": {"message": "…", "code": "last_active_key", "force_possible": true}}` |
+| `detail` als Text | die meisten Endpunkte | `{"detail": "…"}` |
+| `detail` als Objekt mit `message` und `code`, je nach Ursache mit weiteren Feldern | bekannte PowerDNS-Ursachen (`server`, `record`, `type`), Zonen-Import (`results`), DNSSEC-Schutzregeln (`force_possible`), Rollback (`conflicts`), SOA-Reparatur, Step-up, Captcha-Störung | `{"detail": {"message": "…", "code": "last_active_key", "force_possible": true}}` |
+| `detail` als Objekt mit `message` und `issues` bzw. `conflicts` | Bulk; der Code steht je Eintrag in `issues[].code` | `{"detail": {"message": "…", "issues": [{"code": "cname_conflict", …}]}}` |
 | `detail` als Liste | Validierungsfehler (422) | `{"detail": [{"loc": ["body", "ttl"], "msg": "…", "type": "…"}]}` |
-| `code` und `fields` neben `detail` | geändertes Ziel ohne neues Geheimnis (400) | `{"detail": "…", "code": "secret_reentry_required", "fields": ["url"]}` |
-| PowerDNS-Fehler | Endpunkte, die PowerDNS-Fehler durchreichen | `{"error": "PowerDNS API Error", "server": "master-fra1", "detail": "…"}` (bei 5xx ohne PowerDNS-Interna) |
-| `error` | `GET` auf unbekannte Pfade unter `/api/`, unerwartete Eingabefehler | `{"error": "Not found"}` (404), `{"error": "…"}` (400) |
+| `code` neben `detail` | geändertes Ziel ohne neues Geheimnis (400, mit `fields`), eigenes Passwort ändern (400) | `{"detail": "…", "code": "secret_reentry_required", "fields": ["url"]}` |
+| `error`, `server` und `detail` | PowerDNS-Fehler, den ein Endpunkt nicht selbst behandelt | `{"error": "PowerDNS API Error", "server": "master-fra1", "detail": "…"}` (bei 5xx ohne PowerDNS-Interna) |
+| nur `error` | `GET` auf unbekannte Pfade unter `/api/`, ausgeschaltetes `/metrics`, unerwartete Eingabefehler | `{"error": "Not found"}` (404), `{"error": "…"}` (400) |
+| `result` und `detail` | DynDNS (JSON) | `{"result": "badip", "detail": "…"}` |
 
-| Code | Bedeutung |
+So liest ein Skript Code und Text aus jeder dieser Antworten:
+
+```python
+def read_error(body: dict) -> tuple[str | None, str]:
+    detail = body.get("detail") or body.get("error") or ""
+    if isinstance(detail, dict):  # {"message": …, "code": …}
+        return detail.get("code"), detail.get("message", "")
+    if isinstance(detail, list):  # Validierung (422)
+        return None, "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in detail)
+    return body.get("code"), detail
+```
+
+### Sprache der Meldungen
+
+Ohne weitere Angabe antwortet das Backend wie bisher: deutsche Meldungen, Validierungstexte (422) meist englisch. Mit
+dem optionalen Header `X-UI-Language` kommen Fehlertexte und Meldungen in der gewünschten Sprache (ab 3.0.2):
+
+```bash
+# Endpunkt nur für Browser-Sitzungen: antwortet mit 403 und englischem Text
+curl -sS -H "$H_AUTH" -H "X-UI-Language: en" "$DNSMGR/api/v1/auth/me/totp/status"
+```
+
+- **Werte:** `de`, `en`, `sr`, `hr`, `bs`, `hu`. Eine Region wird ignoriert (`en-US` gilt als `en`), ein unbekannter
+  Wert gilt als nicht gesetzt. `Accept-Language` wird nicht ausgewertet. Fehlt eine Übersetzung, kommt der englische,
+  sonst der deutsche Text.
+- JSON-Antworten tragen dann zusätzlich `Content-Language` und `Vary: X-UI-Language`. Dateien, CSV, `/health` und die
+  Prometheus-Ausgabe ändern sich nicht.
+- Bei 422 wird nur `msg` übersetzt; `loc`, `type`, `input` und `ctx` bleiben gleich.
+- Ein unerwarteter Serverfehler (500) ist mit Header JSON mit `detail`, ohne Header der Text `Internal Server Error`.
+- Audit-Log, Server-Log, gespeicherte Webhook-Fehler und Webhook-Inhalte bleiben deutsch.
+- Eigene Origins (`ALLOWED_ORIGINS`) dürfen den Header ohne weitere Einstellung senden.
+
+**Werte Statuscode und `code` aus, nicht den Text:** Texte können sich mit jeder Version und Sprache ändern.
+
+### Maschinenlesbare Codes
+
+| `code` | Status | Bedeutung |
+|---|---|---|
+| `lua_updates_disabled` | 409 | PowerDNS ab 5.1 nimmt keine Änderungen an LUA-Records an (`server`), siehe [LUA-Records](#powerdns-51-lua-änderungen-freischalten) |
+| `zone_record_unreadable` | 422 | PowerDNS kann einen gespeicherten Record nicht auswerten, die Zone ist deshalb nicht lesbar (`server`; ab PowerDNS 5.1 auch `record`, soweit feststellbar `type`), siehe [Records](#nicht-auswertbare-records) |
+| `name_escape_unsupported` | 422 | Ein Name im Wert enthält einen maskierten Punkt oder ein maskiertes Leerzeichen (`\.`, `\032`); PowerDNS ab 5.1 würde ihn verändern, deshalb wird nichts geschrieben (`server`) |
+| `zone_import_failed` | 4xx oder 502 | Import auf keinem Server gelungen, Grund je Server in `results`, siehe [Zonendatei importieren](#zonendatei-importieren) |
+| `last_active_key`, `last_active_sep`, `last_published_sep`, `parent_ds_present` | 409 | [DNSSEC](#dnssec)-Schutzregel, mit `force` übersteuerbar |
+| `rollback_conflict` | 409 | Zone seit dem Verlaufseintrag geändert, mit `force` übersteuerbar |
+| `legacy_format`, `failed_action`, `not_record_change`, `incomplete`, `no_changes`, `only_excluded_records`, `zone_recreated`, `dyndns_repair` | 422 | Verlaufseintrag nicht [rücksetzbar](#zonenverlauf-und-rollback) |
+| `nothing_to_do`, `soa_changed` | 409 | SOA-Reparatur: Hostmaster schon richtig bzw. inzwischen geändert |
+| `server_unknown`, `zone_missing`, `server_not_loaded`, `read_only`, `secondary_zone`, `pdns_error` | 404, 404, 503, 403, 400, 4xx/502 | SOA-Reparatur: Server oder Zone fehlt, Server nicht geladen oder „Speichern: Nein“, Sekundärzone, Fehler von PowerDNS |
+| `stepup_required`, `stepup_failed`, `reauth_required` | 403 | Bestätigung fehlt oder ist falsch, Anmeldung zu alt (nur Browser-Session) |
+| `secret_reentry_required` | 400 | Zieladresse geändert, Geheimnis erneut angeben (Felder in `fields`) |
+| `current_password_wrong`, `password_unchanged` | 400 | eigenes Passwort ändern (`PUT /auth/me/password`) |
+| `captcha_unreachable`, `captcha_timeout`, `captcha_provider_error`, `captcha_invalid_response`, `captcha_error` | 503 | Captcha-Prüfung gestört (Login, Registrierung, Passwort vergessen); ein abgelehntes oder abgelaufenes Captcha ist 400 mit Text |
+
+Die Codes aus `issues` stehen unter [Bulk-Änderungen](#bulk-änderungen), die der Zustellungen unter
+[Webhooks](#zustellung).
+
+### Statuscodes
+
+| Status | Bedeutung |
 |---|---|
-| 400 | Ungültige Anfrage, u. a. `secret_reentry_required`, „Nichts zum Widerrufen ausgewählt“, ungültiges Zeichen in einer Zonendatei (Import), ein einzelnes UTF-16-Surrogat (z. B. `\ud800` im JSON) in einem Feld (ab 3.0.1) |
+| 200 / 201 | Erfolg; 201 beim Anlegen von Tokens, Webhooks, Servern und Benutzern. Bei mehreren PowerDNS-Servern zusätzlich `details` prüfen |
+| 400 | Ungültige Anfrage, u. a. `secret_reentry_required`, „Nichts zum Widerrufen ausgewählt“, kein Server mit „Speichern: Ja“, ungültiges Zeichen in einer Zonendatei (Import), ein einzelnes UTF-16-Surrogat (z. B. `\ud800` im JSON) in einem Feld |
 | 401 | Nicht angemeldet, Token ungültig, pausiert, abgelaufen oder widerrufen, Sitzung abgelaufen |
 | 403 | Keine Berechtigung: Zonenrecht, Lese-Token, Zone außerhalb des Token-Scopes, Admin-Endpunkt ohne `allow_admin`, Session-Pflicht, Server mit „Speichern: Nein“, LUA-Policy, CSRF, Passwortwechsel ausstehend, Step-up |
-| 404 | Server, Zone, Record, Wert, Eintrag oder Token nicht gefunden (fremde Webhooks und Tokens verhalten sich wie nicht vorhandene) |
-| 409 | Konflikt: Zone geändert seit Vorschau/Eintrag (`expected`, Rollback), DNSSEC-Schutzregel, `parent_ds_present`, vorsignierte Zone, gesperrtes DynDNS-Secret, nicht lesbarer API-Key, Einstellung durch Umgebungsvariable gesperrt |
-| 422 | Validierung (Body, Typ `TYPEnnn`, TTL, LUA-Inhalt), blockierende Bulk-Probleme, nicht rücksetzbarer Verlaufseintrag |
+| 404 | Server, Zone, Record, Wert, Eintrag oder Token nicht gefunden (fremde Webhooks und Tokens verhalten sich wie nicht vorhandene); unbekannter Pfad bei `GET` |
+| 405 | Methode für diesen Pfad nicht erlaubt; auch jeder unbekannte Pfad, wenn die Methode nicht `GET` ist |
+| 409 | Konflikt: Zone geändert seit Vorschau/Eintrag (`expected`, Rollback), DNSSEC-Schutzregel, `parent_ds_present`, vorsignierte Zone, LUA-Änderungen auf dem Server gesperrt, gesperrtes DynDNS-Secret, nicht lesbarer API-Key, Einstellung durch Umgebungsvariable gesperrt |
+| 422 | Validierung (Body, Typ `TYPEnnn`, TTL, LUA-Inhalt), von PowerDNS abgelehnter Wert (`detail` nennt Record und Grund), blockierende Bulk-Probleme, nicht auswertbarer Record, nicht rücksetzbarer Verlaufseintrag |
 | 429 | Drosselung (siehe oben) |
-| 502/504 | PowerDNS nicht erreichbar bzw. Zeitüberschreitung |
-| 503 | Datenbank oder Verschlüsselung nicht verfügbar, LDAP nicht erreichbar oder falsch konfiguriert (Login), Audit-Eintrag für eine Key-Anzeige nicht schreibbar, Captcha-Anbieter nicht erreichbar (Login, Registrierung, Passwort vergessen; ab 3.0.1 mit `detail` `{message, code}`, `code` `captcha_unreachable`, `captcha_timeout`, `captcha_provider_error`, `captcha_invalid_response` oder `captcha_error` (unerwarteter Fehler bei der Prüfung); ein abgelehntes oder abgelaufenes Captcha bleibt 400) |
+| 500 | Unerwarteter Fehler im Backend, Einzelheiten nur im Server-Log |
+| 502 | Fehler bei der Verbindung zu PowerDNS, unerwarteter Fehler von PowerDNS oder keiner der Server hat die Änderung angenommen |
+| 503 | PowerDNS nicht erreichbar (Verbindung abgelehnt) oder Server nicht geladen, Datenbank oder Verschlüsselung nicht verfügbar, LDAP nicht erreichbar oder falsch konfiguriert (Login), Audit-Eintrag für eine Key-Anzeige nicht schreibbar, Captcha-Anbieter gestört |
+| 504 | PowerDNS antwortet nicht rechtzeitig (30 Sekunden) |
+
+**Fehler von PowerDNS** kommen immer als lesbarer Text, nie als rohes JSON; meldet PowerDNS mehrere Gründe, stehen bis
+zu fünf davon im Text. Der Status ist der von PowerDNS (meist 422), z. B. mit diesem Text in `detail`:
+
+```json
+{"detail": "RRset x.example.org. IN A: Name is out of zone"}
+```
 
 ---
 
@@ -225,8 +336,11 @@ DNSSEC-Operationen und NOTIFY laufen nur gegen den Server aus der URL. Das Ergeb
 | `skipped (no matching content)` | der zu ändernde bzw. zu löschende Wert existiert dort nicht |
 | `skipped (no changes needed)` | Server hat bereits den Zielstand |
 | `skipped (not loaded: api key unreadable)`, `skipped (not loaded: api key empty)` | Server ist konfiguriert, aber nicht geladen (API-Key nicht entschlüsselbar bzw. leer) – dort wurde nichts geändert |
-| `error: <Text>` | Fehler auf diesem Server |
+| `error: <Text>` | Fehler auf diesem Server mit lesbarem Grund |
 | `error: unklar – bitte Zone neu laden` | Verbindungsabbruch am Primary, Ausgang nicht feststellbar |
+
+Prüfe im Skript nur den Anfang des Werts (`saved`, `deleted`, `skipped (`, `error: `). Er ist in jeder Sprache gleich;
+der Text dahinter kann sich ändern und kommt mit `X-UI-Language` in der gewünschten Sprache.
 
 ```json
 {
@@ -239,27 +353,37 @@ DNSSEC-Operationen und NOTIFY laufen nur gegen den Server aus der URL. Das Ergeb
 Rollbacks: `ok`, `verified_after_timeout` (Verbindungsabbruch, Änderung per Nachlesen bestätigt), `unknown` (Ausgang
 unklar) oder `failed`.
 
+Eine Antwort mit 200 heißt also nur, dass der Server aus der URL die Änderung hat. Ob sie überall angekommen ist, zeigt
+nur `details`.
+
 ---
 
 ## Records
 
 | Aktion | Aufruf | Semantik |
 |---|---|---|
-| Lesen | `GET /records/{server}/{zone}` | `records` (je Wert eine Zeile) und `rrsets` (PowerDNS-Format) |
+| Lesen | `GET /records/{server}/{zone}` | `record_count`, `records` (je Wert eine Zeile: `name`, `type`, `ttl`, `content`, `disabled`) und `rrsets` (PowerDNS-Format) |
 | Anlegen | `POST /records/{server}/{zone}` | Werte werden zum bestehenden RRset hinzugefügt (je Server auf dessen Stand); die TTL gilt für das ganze RRset |
 | Ändern | `PUT /records/{server}/{zone}` | ersetzt genau einen Wert `old_content` durch `new_content` (+ `ttl`, `disabled`) |
-| Löschen | `DELETE /records/{server}/{zone}/delete` | mit `content`: nur dieser Wert; ohne: ganzes RRset |
+| Löschen | `DELETE /records/{server}/{zone}/delete` | mit `content`: nur dieser Wert; ohne: ganzes RRset (200 auch, wenn es nicht existiert) |
 
 - **Typen:** A, AAAA, CNAME, MX, TXT, NS, SOA, SRV, CAA, PTR, ALIAS, DNAME, LOC, NAPTR, SSHFP, TLSA, DS, DNSKEY, NSEC,
   NSEC3, NSEC3PARAM, RRSIG, SPF, OPENPGPKEY, HTTPS, SVCB, LUA. Andere Typen → 422 `Unknown record type: …`, generische
   Angaben wie `TYPE65402` → 422.
 - **TTL:** 60–604800 Sekunden (Standard 3600).
+- **Ändern immer mit `ttl` und `disabled`:** Fehlen die Felder bei `PUT`, gelten die Standardwerte 3600 und `false`,
+  nicht der bisherige Stand. Die `ttl` gilt für das ganze RRset.
+- **Werte** in Zonendatei-Schreibweise: TXT, SPF und die Werte von CAA in Anführungszeichen (`"v=spf1 -all"`, im JSON
+  `"\"v=spf1 -all\""`), Ziele als FQDN mit Punkt am Ende (`10 mail.example.com.`). Was PowerDNS ablehnt, kommt als 422
+  mit Record und Grund.
 - **`manage_ptr`** (optional, nur A/AAAA): PTR in einer vom Panel verwalteten Reverse-Zone mitpflegen; fehlt das Feld,
   gilt der Admin-Standard (ab Werk aus). Lief die PTR-Pflege, enthält `details` zusätzlich `ptr` (Liste der Ergebnisse
   je IP). Siehe [PTR-Pflege](#ptr-pflege).
 - **Löschen:** `content` höchstens 65535 Zeichen (darüber 422).
-- **Fehler:** Zone fehlt auf dem Server aus der URL → 404; Wert nicht vorhanden → 404 (`Wert '…' nicht im RRset … vorhanden`
-  bzw. `Original record content not found in …`); Server „Speichern: Nein“ → 403.
+- **Fehler:** Zone fehlt auf dem Server aus der URL → 404; Wert nicht vorhanden → 404
+  (`Wert '…' nicht im RRset … vorhanden` bzw. `Original record content not found in …`); Server „Speichern: Nein“ → 403;
+  von PowerDNS abgelehnter Wert, z. B. ein CNAME neben anderen Typen → 422; nicht erreichbar → 503, Zeitüberschreitung →
+  504.
 - Jede erfolgreiche Änderung schreibt einen Audit-Eintrag (`CREATE`, `UPDATE`, `DELETE`, Format v2) und das
   Webhook-Ereignis `record.created|updated|deleted`.
 
@@ -282,6 +406,74 @@ curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
   -d '{"name": "www.example.com.", "type": "A", "content": "203.0.113.11"}'
 ```
 
+### Umlaute und andere Sonderzeichen
+
+Ab 3.0.2 schreibt das Panel Zeichen außerhalb von ASCII als `\DDD` je UTF-8-Byte, weil PowerDNS 5.1 sie sonst ablehnt
+(ü = `\195\188`). Die DNS-Antwort ist dieselbe. Das gilt für alle Typen außer LUA, innerhalb der Anführungszeichen:
+
+```bash
+curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
+  -X POST "$DNSMGR/api/v1/records/master-fra1/example.com." \
+  -d '{"name": "info.example.com.", "type": "TXT", "ttl": 300,
+       "records": [{"content": "\"Café Zürich\""}]}'
+```
+
+- **Lesen:** Die API gibt den Inhalt so zurück, wie PowerDNS ihn speichert, hier `"Caf\195\169 Z\195\188rich"` (im JSON
+  mit doppelten Backslashes). Werte aus der Zeit vor 3.0.2 und importierte Werte können noch normale Umlaute enthalten;
+  sie werden bei der nächsten Änderung des RRsets umgeschrieben.
+- **Beide Schreibweisen sind derselbe Wert:** `old_content` bei `PUT`, `content` bei `DELETE` und alle Bulk-Felder
+  verstehen beide, und beim Hinzufügen entsteht kein doppelter Wert. Stehen in einem RRset schon beide Schreibweisen
+  desselben Werts, lehnt PowerDNS jede Änderung daran als Duplikat ab (422), bis du eine davon gelöscht hast.
+- **Lange Texte:** Eine Zeichenkette darf im DNS höchstens 255 Bytes lang sein. Enthält ein langer Text Umlaute, teilt
+  das Panel ihn selbst in mehrere Zeichenketten; reine ASCII-Texte gehen unverändert an PowerDNS.
+- **Namen und Ziele** mit Umlauten gehören in Punycode (`xn--…`), sonst 422.
+
+Beim Vergleichen im Skript hilft es, `\DDD` in lesbaren Text zurückzuwandeln:
+
+```python
+import re
+
+def readable(content: str) -> str:
+    def byte(m: re.Match) -> bytes:
+        return bytes([int(m[1])]) if len(m[1]) == 3 else m[0]
+    raw = re.sub(rb"\\(\d{3}|.)", byte, content.encode())
+    return raw.decode("utf-8", "replace")
+```
+
+### Suche
+
+`GET /search/{server}` durchsucht einen Server, `GET /search` alle. Beide zeigen nur, was der Aufrufer lesen darf.
+
+| Parameter | Bedeutung |
+|---|---|
+| `q` | Suchtext, 1–200 Zeichen |
+| `max_results` | 1–1000 (Standard 100) |
+| `object_type` | `all` (Standard), `zone`, `record` oder `comment` |
+
+- **Ohne Platzhalter** wird nach Teilen von Namen und Werten gesucht: `Zürich` findet `"Café Zürich"`, egal ob der Wert
+  mit Umlaut oder als `\DDD` gespeichert ist. Suchen kannst du in beiden Schreibweisen.
+- **Mit `*` oder `?`** muss das Muster den ganzen Namen oder Wert treffen. Werte von TXT-Records beginnen mit einem
+  Anführungszeichen, deshalb findet `*Zürich*` den Wert, `Zürich*` aber nicht.
+- **Antwort** je Server: `count`, `truncated` (mehr Treffer als `max_results`) und `results` (`object_type`, `zone`,
+  `name`, `type`, `ttl`, `content`, `disabled`). Bei der Suche über alle Server steht das je Server in `servers`; ein
+  Server, der nicht antwortet, bekommt dort `error`, die Anfrage bleibt 200.
+
+```bash
+curl -sS -G -H "$H_AUTH" "$DNSMGR/api/v1/search" --data-urlencode "q=Zürich" -d object_type=record
+```
+
+### Nicht auswertbare Records
+
+Kann PowerDNS einen gespeicherten Record nicht auswerten (z. B. einen NAPTR mit `\1` statt `\\1`, wie ihn ältere
+Versionen noch angenommen haben), liest es die ganze Zone nicht mehr. Records lesen, Zonendetails, Export, Bulk und
+Import-Vorschau antworten dann mit 422 und `zone_record_unreadable`. Ab PowerDNS 5.1 steht der Name in `record`. Bei 4.9
+und 5.0 nennt PowerDNS nur den Grund; den Record zeigt dann `pdnsutil check-zone example.com` auf dem PowerDNS-Server.
+
+Abhilfe: das betroffene RRset **ohne** `content` löschen (`DELETE …/delete` mit `name` und `type`) und danach mit einem
+gültigen Wert neu anlegen. Ändern oder ergänzen lässt sich ein solches RRset nicht. Typischer Auslöser ist ein Upgrade
+auf PowerDNS 5.1: Prüfe deine Zonen danach mit `pdnsutil check-zone` oder rufe jede einmal mit
+`GET /records/{server}/{zone}` ab.
+
 ---
 
 ## Bulk-Änderungen
@@ -303,14 +495,31 @@ die Zone.
 | `manage_ptr` | PTR-Pflege für A/AAAA (gilt für die ganze Anfrage) |
 | `source`, `mode` | nur für Audit und Webhook (`api`/`selection`/`text`; `merge`/`replace`/`sync_scope`) |
 
-Regeln und Grenzen: höchstens 5000 Einträge je Anfrage; `content` in `delete` und `set_disabled` höchstens 65535 Zeichen. Ein RRset darf entweder einmal „absolut“ (`create` bzw.
-`delete` ohne `content`) oder beliebig oft „relativ“ (`delete` mit `content`, `merge`, `set_ttl`, `set_disabled`)
-vorkommen, nicht beides. Leere Anfrage → 422.
+Regeln und Grenzen: höchstens 5000 Einträge und 1000 geänderte RRsets je Anfrage; `content` in `delete` und
+`set_disabled` höchstens 65535 Zeichen. Ein RRset darf entweder einmal „absolut“ (`create` bzw. `delete` ohne `content`)
+oder beliebig oft „relativ“ (`delete` mit `content`, `merge`, `set_ttl`, `set_disabled`) vorkommen, nicht beides. Leere
+Anfrage → 422.
 
-**Vorschau:** Body `{"ops": {…wie /bulk…}}` oder `{"text": {"content": "<BIND-Zeilen>", "mode": "merge"|"replace"|"sync_scope",
-"scope": [{name, type}], "default_ttl": 3600}}` (höchstens 1 000 000 Zeichen bzw. 20 000 Zeilen). Antwort: `changes`
-(vorher/nachher je RRset), `issues` (mit `severity`, `code`, `line`), `summary`, `blocking`, `peers`,
-`skipped_servers` und `ops` – der fertige Body für `/bulk` inklusive `expected` (Fingerprint je berührtem RRset).
+**Vorschau:** Body `{"ops": {…wie /bulk…}}` oder
+`{"text": {"content": "<BIND-Zeilen>", "mode": "merge"|"replace"|"sync_scope", "scope": [{name, type}], "default_ttl": 3600}}`
+(höchstens 1 000 000 Zeichen bzw. 20 000 Zeilen; `sync_scope` verlangt `scope`). Antwort: `changes` (vorher/nachher je
+RRset), `issues`, `summary`, `blocking`, `peers` (weitere Server, auf die geschrieben würde), `skipped_servers` (Server
+und Grund) und `ops` – der fertige Body für `/bulk` inklusive `expected` (Fingerprint je berührtem RRset). Die Vorschau
+antwortet auch bei Problemen mit 200: Dann ist `blocking` `true` und `ops` `null`.
+
+**`issues`** enthält je Problem `code`, `severity` (`error` blockiert, `warning` nicht), `message`, `line` (bei Text),
+`name`, `type` und `params`:
+
+| `code` | Bedeutung |
+|---|---|
+| `empty_input`, `parse_error`, `scope_invalid` | nichts zu tun, Zeile nicht lesbar, Bereich ungültig |
+| `value_missing`, `rrset_missing` | zu ändernder Wert bzw. RRset fehlt |
+| `cname_conflict`, `cname_multi`, `apex_cname`, `apex_ns_delete`, `soa_forbidden` | Regeln der Zone verletzt |
+| `lua_forbidden` | LUA-Policy des Panels verbietet die Änderung |
+| `lua_updates_disabled` | ein Zielserver nimmt keine LUA-Änderungen an (`params.server`), auch wenn es nur ein weiterer Server ist |
+| `name_escape_unsupported` | maskierter Punkt oder maskiertes Leerzeichen in einem Namen (`params.server`, `params.value`) |
+| `too_many_changes` | mehr als 1000 geänderte RRsets (`params.max`) |
+| `ttl_range`, `dnskey_managed` | Hinweise (`warning`) |
 
 **Antwort von `/bulk`:** `details` mit `created`, `deleted`, `changed_rrsets`, `unchanged_rrsets`, `fanout` (Status je
 Server), `peer_drift` (je weiterem Server die Zahl der Operationen, die dort schon dem Ziel entsprachen), `audit_id`
@@ -320,7 +529,9 @@ und bei PTR-Pflege `ptr`. Hat sich nichts geändert, ist `audit_id` `null`.
 |---|---|
 | 404 `{"message", "issues"}` | zu löschender Wert bzw. RRset fehlt auf dem Primary |
 | 409 `{"message", "conflicts"}` | Stand weicht von `expected` ab, oder ein geändertes RRset hat keinen Fingerprint |
+| 409 `{"message", "code"}` | `lua_updates_disabled`: Der Server aus der URL nimmt keine LUA-Änderungen an |
 | 422 `{"message", "issues"}` | leere Anfrage, ungültige Werte (statische Prüfung), blockierende Probleme (CNAME-Konflikt, Apex-NS, SOA, …) |
+| 422 `{"message", "code"}` | `zone_record_unreadable` oder `name_escape_unsupported` |
 | 422 (Validierungsliste) | Body-Fehler wie `create` mit leerer `records`-Liste, doppelte oder widersprüchliche Operationen für ein RRset, mehr als 5000 Einträge |
 | 403 | LUA-Policy verbietet die LUA-Änderung |
 
@@ -328,7 +539,7 @@ Scheitert `/bulk` am ersten Server, enthält das Fehler-Audit `BULK_UPDATE` `det
 nichts geschrieben wurde, und `details.applied = "unknown"`, wenn der Ausgang unklar ist (`primary_outcome: "unknown"`).
 
 ```bash
-# Alle www-A-Werte ersetzen und einen TXT-Wert löschen
+# Alle www-A-Werte ersetzen und einen TXT-Wert löschen (fehlt der TXT-Wert: 404, nichts wird geändert)
 curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
   -X POST "$DNSMGR/api/v1/records/master-fra1/example.com./bulk" \
   -d '{"create": [{"name": "www.example.com.", "type": "A", "ttl": 300,
@@ -340,17 +551,22 @@ curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
 
 ## Zonen
 
-- `GET /zones/{server}` – Zonen des Servers (nur sichtbare); `GET /zones/{server}/{zone}/detail` – Zone mit RRsets.
+- `GET /zones/{server}` – Zonen des Servers (nur sichtbare), je Zone u. a. `name`, `kind`, `serial`, `edited_serial`,
+  `notified_serial`, `dnssec`, `account`, `masters`; `GET /zones/{server}/{zone}/detail` – Zone mit RRsets.
 - `POST /zones` (Admin; per Token `allow_admin` und Zonen-Scope) – Body `name`, `kind` (`Native`|`Master`|`Slave`),
-  `nameservers`, `masters`, `soa_edit_api`, `servers` (leer = alle schreibbaren), `enable_dnssec`, `dnssec_options`
-  (wie der Body von DNSSEC `enable`, ungültig → 422). `details` je Server: `created`, `synced` (Zone existiert bereits,
-  z. B. gemeinsame Datenbank), `skipped (read-only)`, `error: …`, `created; dnssec-skipped` (DNSSEC nur auf dem
-  ersten angelegten Server), `created; dnssec-error: <Grund>`. Der SOA bekommt `hostmaster.<zone>` als Hostmaster.
+  `nameservers`, `masters`, `soa_edit_api`, `servers` (leer = alle schreibbaren), `enable_dnssec`, `dnssec_options` (wie
+  der Body von DNSSEC `enable`, ungültig → 422). `nameservers` darf leer sein, der Punkt am Ende ist egal; sind welche
+  angegeben, bekommt der SOA `hostmaster.<zone>` als Hostmaster. `details` je Server: `created`, `synced` (Zone
+  existiert bereits, z. B. gemeinsame Datenbank), `skipped (read-only)`, `error: …`, `created; dnssec-skipped` (DNSSEC
+  nur auf dem ersten angelegten Server), `created; dnssec-error: <Grund>`. **Achtung:** Die Antwort ist auch dann 200,
+  wenn das Anlegen auf allen Servern gescheitert ist – immer `details` prüfen.
 - `PUT /zones/{server}/{zone}` – `kind`, `masters`, `account` nur Admins; Ereignis `zone.updated`.
 - `DELETE /zones/{server}/{zone}` (Admin) – löscht auf diesem Server; Zonenrechte und Token-Scopes werden entfernt,
   wenn kein anderer Server die Zone noch führt.
-- `POST /zones/{server}/{zone}/notify` (Schreibrecht) – NOTIFY vom angegebenen Server; nur für Zonen vom Typ
-  Master/Producer (Slave mit `secondary-do-renotify`), sonst 422 mit Erklärung. Audit `ZONE_NOTIFY`.
+- `POST /zones/{server}/{zone}/notify` (Schreibrecht) – NOTIFY vom angegebenen Server an die Nameserver der Zone und die
+  in PowerDNS eingetragenen Empfänger (`also-notify`). 200 heißt, dass PowerDNS den Auftrag angenommen hat, nicht dass
+  ein Secondary reagiert hat. PowerDNS 4.9 bis 5.1 nehmen ihn für jeden Zonentyp an, auch für Native. Lehnt PowerDNS ab
+  → 422 mit Erklärung. Audit `ZONE_NOTIFY`.
 - `GET /zones/{server}/{zone}/export` (Leserecht) – `{zone, server, format: "bind", content, filename}`; Audit
   `ZONE_EXPORT`.
 - `GET /zones/{server}/{zone}/soa-check` (Leserecht) und `POST /zones/{server}/{zone}/soa-repair` (Schreibrecht), ab
@@ -361,15 +577,51 @@ curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
   Server, der sie nicht als Sekundärzone führt, schreibbare Server zuerst), `POST /zones/maintenance/soa-repair`
   repariert eine Liste nacheinander (höchstens 25 Zonen je Aufruf, mehr → 422; größere Mengen in mehreren Aufrufen,
   damit kein Aufruf in den Timeout eines Reverse-Proxys läuft; Ergebnis je Zone).
-- `POST /zones/import/preview` und `POST /zones/import` (Admin) – Body `name`, `content` (BIND-Zonendatei), `kind`,
-  `nameservers`. Die Vorschau liefert den Vergleich mit der bestehenden Zone sowie `lua_count`, `lua_issues`,
-  `lua_policy`, `lua_blocked` und `lua_blocked_lines` (höchstens 50). Der Import legt die Zone auf jedem
-  schreibbaren Server an (`imported`, `synced`, `error: …`). Bei LUA-Policy `disabled` und LUA-Zeilen in der Datei →
-  403 `Die Zonendatei enthält LUA-Records, LUA-Records sind in diesem Panel deaktiviert. Betroffene Zeilen: 4, 9.`
-  (höchstens 10 Zeilen, dann „…“). Geprüft wird so, wie PowerDNS die Datei liest (auch `IN IN LUA`, `TYPE065402`,
-  `$GENERATE`, `$INCLUDE`); im Zweifel wird gesperrt. Enthält `content` ein einzelnes UTF-16-Surrogat (z. B. `\ud800`
-  im JSON), antworten Vorschau und Import mit 400 `Die Zonendatei enthält ein ungültiges Zeichen (einzelnes
-  UTF-16-Surrogat) in Zeile N.`
+- `POST /zones/import/preview` und `POST /zones/import` (Admin) – siehe
+  [Zonendatei importieren](#zonendatei-importieren).
+
+### Zonendatei importieren
+
+`POST /zones/import` legt eine **neue** Zone aus einer BIND-Zonendatei an, auf jedem schreibbaren Server. Eine Zone, die
+es schon gibt, wird nie geändert. `POST /zones/import/preview` rechnet dasselbe nur durch.
+
+```bash
+curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
+  -X POST "$DNSMGR/api/v1/zones/import" --data-binary @- <<'EOF'
+{"name": "example.net", "kind": "Native",
+ "content": "$TTL 3600\n@ IN NS ns1.example.com.\n@ IN NS ns2.example.com.\nwww 300 IN A 192.0.2.10\n"}
+EOF
+```
+
+- **`nameservers`** (Liste, optional) braucht es nur, wenn die Datei selbst keine NS-Records für die Zone enthält. Der
+  Punkt am Ende ist egal. Hat die Datei eigene NS-Records, gelten diese.
+- **Vorschau:** Vergleich mit der bestehenden Zone (`zone_exists`, `import_rrset_count`, `existing_rrset_count`,
+  `unchanged_count`, `would_add`, `would_add_total`, `would_remove`, `would_remove_total`), `parse_error` (Datei nicht
+  lesbar; die Antwort bleibt 200) und die LUA-Felder `lua_count`, `lua_issues`, `lua_policy`, `lua_blocked`,
+  `lua_blocked_lines` (höchstens 50) und `lua_updates_blocked` – Namen der Zielserver, die die Datei wegen ihrer
+  LUA-Records ablehnen werden, sonst `[]`.
+- **Ergebnis** je Server in `details`: `imported`, `synced` (Zone gab es dort schon, sie bleibt unverändert) oder
+  `error: <Grund>`. Der Zusatz ` (rectify fehlgeschlagen)` heißt, dass die Zone da ist, PowerDNS sie aber nicht für
+  DNSSEC aufbereiten konnte. Ein Server, auf dem der Import scheitert, behält keine halbe Zone.
+
+| Status | Bedeutung |
+|---|---|
+| 200 | auf mindestens einem Server importiert oder schon vorhanden; einzelne Server können `error: …` melden |
+| 400 | kein Server mit „Speichern: Ja“, oder die Datei enthält ein einzelnes UTF-16-Surrogat (z. B. `\ud800` im JSON) |
+| 403 | Token ohne `allow_admin`, oder LUA-Records in der Datei bei LUA-Policy `disabled` |
+| 4xx `zone_import_failed` | alle Server haben aus demselben Grund abgelehnt, meist 422 für einen ungültigen Wert |
+| 502 `zone_import_failed` | auf allen Servern gescheitert, aus unterschiedlichen Gründen oder wegen der Verbindung |
+
+```json
+{"detail": {"message": "…", "code": "zone_import_failed",
+            "results": {"master-fra1": "error: …", "master-ams1": "error: …"}}}
+```
+
+Bis 3.0.1 kam in diesem Fall 200 mit `error: …` in `details`. Wer nur auf den Statuscode achtet, erkennt einen
+gescheiterten Import jetzt; Teilerfolge zeigen sich weiter nur in `details`.
+
+Bei LUA-Policy `disabled` nennt der Fehlertext die betroffenen Zeilen (höchstens 10, dann „…“). Geprüft wird so, wie
+PowerDNS die Datei liest (auch `IN IN LUA`, `TYPE065402`, `$GENERATE`, `$INCLUDE`); im Zweifel wird gesperrt.
 
 ---
 
@@ -381,13 +633,13 @@ Private Schlüssel werden nie ausgegeben.
 
 | Endpunkt | Zweck |
 |---|---|
-| `GET /dnssec/{server}/{zone}/status` | Zustand, Schlüssel mit Key-Tag und DS-Status, NSEC/NSEC3, Rollover-Phase, Vergleich mit anderen Servern, Hinweise, `capabilities` (u. a. `parent_ds_check`, `dnskey_check`) |
+| `GET /dnssec/{server}/{zone}/status` | Zustand, `server_version`, Schlüssel mit Key-Tag und DS-Status, NSEC/NSEC3, Rollover-Phase, Vergleich mit anderen Servern, Hinweise, `capabilities` (u. a. `algorithms`, `max_keys`, `parent_ds_check`, `dnskey_check`), `can_write` |
 | `POST …/enable` | aktivieren; idempotent (`already_enabled`), nur inaktive Schlüssel → 409 |
-| `POST …/disable` | deaktivieren (`force`, `bump_serial`) |
+| `POST …/disable` | deaktivieren (`force`, `bump_serial` im Body) |
 | `GET …/keys`, `GET …/keys/{id}` | Schlüssel |
-| `POST …/keys` | Schlüssel anlegen: `keytype` (`csk`/`ksk`/`zsk`), `algorithm`, `bits`, `active` (Standard `false`), `published` (Standard `true`) |
-| `PUT …/keys/{id}` | `active` und/oder `published` ändern (`force`) |
-| `POST …/keys/{id}/activate`, `…/deactivate`, `DELETE …/keys/{id}` | wie bisher, mit Schutzregeln |
+| `POST …/keys` | Schlüssel anlegen: `keytype` (`csk`/`ksk`/`zsk`), `algorithm`, `bits`, `active` (Standard `false`), `published` (Standard `true`); höchstens 6 je Zone, sonst 409 |
+| `PUT …/keys/{id}` | `active` und/oder `published` ändern (`force`, `bump_serial` im Body) |
+| `POST …/keys/{id}/activate`, `…/deactivate`, `DELETE …/keys/{id}` | wie bisher, mit Schutzregeln; `force` und `bump_serial` als Query-Parameter (`?force=true`) |
 | `PUT …/nsec3` | NSEC/NSEC3 ändern |
 | `GET …/ds` | DS-Records für den Registrar |
 | `GET …/parent-ds` | DS der Elternzone bei den Resolvern, Abgleich je KSK/CSK |
@@ -405,9 +657,12 @@ Private Schlüssel werden nie ausgegeben.
   `ED448`, `RSASHA256`, `RSASHA512` (RSA mit `bits` 2048, 3072 oder 4096). NSEC3-Iterationen 0–50.
 - Das 2.x-Feld `nsec3param` (z. B. `"1 0 1 ab"`, `""` = NSEC) wird weiter verstanden und überschreibt die NSEC-Felder.
 - `bump_serial`: `null` = bei Zonen vom Typ Master/Producer nach der Änderung SOA-Serial erhöhen und NOTIFY senden,
-  `false` = nicht. Antworten enthalten `serial_bumped`, `serial`, `serial_error`, `notified`, `notify_error`.
+  `false` = nicht. Antworten enthalten in `details` `serial_bumped`, `serial_auto`, `serial`, `serial_error`,
+  `notified`, `notify_error`.
+- `serial_auto: true` heißt, dass PowerDNS (ab 5.0, wenn `soa_edit_api` gesetzt ist) die Serial nach der Änderung selbst
+  erhöht, auch mit `bump_serial: false`. `serial_bumped` meldet nur die Erhöhung durch das Panel.
 
-**Schutzregeln** (409, mit `{"force": true}` übersteuerbar, steht dann im Audit):
+**Schutzregeln** (409, mit `force` übersteuerbar, steht dann im Audit):
 
 | `detail.code` | Bedeutung |
 |---|---|
@@ -420,11 +675,11 @@ Format: `{"detail": {"message": "…", "code": "…", "force_possible": true}}`.
 `parent_ds` = `not_checked`, `none` oder `present_forced`.
 
 **Prüfungen per DNS** (`parent-ds`, `dnskey-check`, Schutzregel `parent_ds_present`): nur nach Freischaltung unter
-Einstellungen → Monitoring (externe DNS-Abfragen; für `dnskey-check` zusätzlich „autoritative Nameserver prüfen“).
-Ohne Freischaltung antworten die Endpunkte mit `"enabled": false`. `dnskey-check` fragt höchstens 12 Nameserver-Namen;
-weitere erscheinen mit `error: "Nicht geprüft (zu viele Nameserver)"`, dann sind `truncated: true` und
-`all_ok: false`. Panel-Tokens mit Zonen-Scope dürfen prüfen.
-PowerDNS-Fehler erscheinen als `PowerDNS (<server>): <meldung>`.
+Einstellungen → Monitoring (externe DNS-Abfragen; für `dnskey-check` zusätzlich „Autoritative Nameserver der Zone
+abfragen“). Ohne Freischaltung antworten die Endpunkte mit `"enabled": false`. `dnskey-check` fragt höchstens 12
+Nameserver-Namen; weitere erscheinen mit `error: "Nicht geprüft (zu viele Nameserver)"`, dann sind `truncated: true` und
+`all_ok: false`. Panel-Tokens mit Zonen-Scope dürfen prüfen. PowerDNS-Fehler erscheinen als
+`PowerDNS (<server>): <meldung>`.
 
 ```bash
 # DNSSEC mit Standardwerten aktivieren
@@ -449,20 +704,22 @@ curl -sS -H "$H_AUTH" -H "Content-Type: application/json" -X POST \
 
 Filter der Liste: `limit` (1–200, Standard 50), `offset`, `action` (Komma-Liste), `resource_type`, `type`, `name`,
 `user_id`, `status` (`success`/`error`), `date_from`, `date_to`, `q` (ab 2 Zeichen). Die Antwort enthält `total`,
-`entries` (je Eintrag `version`, `changes` – in Listen höchstens 20 –, `can_rollback`, `rollback_blocked_reason`,
-`revert_of_id`, `reverted_by_id`) und `actors`.
+`entries` (je Eintrag `version`, `changes` – in Listen höchstens 20, siehe `change_count` und `changes_truncated` –,
+`can_rollback`, `rollback_blocked_reason`, `revert_of_id`, `reverted_by_id`) und `actors`.
 
 - **Konflikt:** Wurde ein betroffenes RRset seitdem geändert → 409
-  `{"detail": {"message", "code": "rollback_conflict", "conflicts", "already_reverted_by"}}`; mit `force: true`
-  trotzdem. RRsets, die schon dem Vorher-Stand entsprechen, zählen nicht als Konflikt.
+  `{"detail": {"message", "code": "rollback_conflict", "conflicts", "already_reverted_by"}}` (`conflicts` je RRset mit
+  `expected` und `current`); mit `force: true` trotzdem. RRsets, die schon dem Vorher-Stand entsprechen, zählen nicht
+  als Konflikt.
 - **Nichts zu tun:** Entspricht alles schon dem Vorher-Stand → 200 mit `details.noop = true`.
 - **Erfolg:** `details` mit `revert_audit_id`, `rolled_back`, `skipped`, `forced`, `fanout`, `primary_outcome` und bei
-  PTR-Pflege `ptr`; Audit `RECORD_ROLLBACK` (`revert_of_id`, ggf. `ptr`), Ereignis `record.rollback`. Geschrieben wird auf den Server aus der URL und
-  alle schreibbaren Server (Vorher-Stand des Servers aus der URL).
+  PTR-Pflege `ptr`; Audit `RECORD_ROLLBACK` (`revert_of_id`, ggf. `ptr`), Ereignis `record.rollback`. Geschrieben wird
+  auf den Server aus der URL und alle schreibbaren Server (Vorher-Stand des Servers aus der URL).
 - **Nicht rücksetzbar** → 422 `{"detail": {"message", "code"}}` mit `code`: `legacy_format` (Eintrag vor 3.0),
   `failed_action`, `not_record_change`, `incomplete`, `no_changes`, `only_excluded_records`, `zone_recreated`,
   `dyndns_repair`. In Vorschau und Liste zusätzlich `no_write_permission`, `server_read_only`.
-- **Nie zurückgesetzt:** SOA, DNSSEC-Records (inkl. DS) und `_acme-challenge`. LUA-Ziele unterliegen der LUA-Policy.
+- **Nie zurückgesetzt:** SOA, DNSSEC-Records (inkl. DS) und `_acme-challenge`. LUA-Ziele unterliegen der LUA-Policy und
+  der [Freigabe auf dem PowerDNS-Server](#powerdns-51-lua-änderungen-freischalten).
 - **PTRs:** Ein Rollback pflegt PTRs wie jede andere Änderung an A/AAAA-Records, wenn der Admin-Standard
   `auto_default` (`/settings/ptr`) eingeschaltet ist (ab Werk aus); ein eigenes `manage_ptr` gibt es dafür nicht. Die
   PTR-Änderungen stehen als eigene Einträge `PTR_SYNC` (`source.action = "ROLLBACK"`) im Verlauf der Reverse-Zone
@@ -483,7 +740,8 @@ dann höchstens 100 Einträge). Antwort `{count, total, offset, limit, entries}`
 
 - `GET /audit-log/{id}` (Admin) – ein Eintrag ungekürzt.
 - `GET /audit-log/export` (Admin) – CSV (Semikolon, UTF-8 mit BOM) mit denselben Filtern und `max_rows` (bis 50 000).
-  Spalten: `id;timestamp_utc;action;resource_type;resource_name;server_name;user_id;status;error_message;details_json;zone_name;username;revert_of_id`.
+  Spalten:
+  `id;timestamp_utc;action;resource_type;resource_name;server_name;user_id;status;error_message;details_json;zone_name;username;revert_of_id`.
   Zellen, die mit `=`, `+`, `-`, `@`, Tab oder CR beginnen, bekommen ein `'` vorangestellt.
 - `GET|PUT /audit-log/settings` (Admin, nur Session) – `retention_days`: 0 = unbegrenzt, sonst 7–3650. Die Bereinigung
   läuft stündlich und wird als `AUDIT_PURGE` protokolliert.
@@ -512,16 +770,18 @@ dann höchstens 100 Einträge). Antwort `{count, total, offset, limit, entries}`
 Einträge aus Versionen vor 3.0 haben kein `details.version`; der Zonenverlauf führt sie als `version: 1` ohne `changes`
 (nicht rücksetzbar).
 
-**Aktionen** (Auswahl der neuen in 3.0):
+**Aktionen:**
 
 | Bereich | Aktionen |
 |---|---|
 | Records | `CREATE`, `UPDATE`, `DELETE`, `BULK_UPDATE`, `RECORD_ROLLBACK`, `DYNDNS_UPDATE`, `PTR_SYNC` |
-| Zone | `IMPORT`, `ZONE_EXPORT`, `ZONE_NOTIFY` |
+| Zone | `CREATE`, `UPDATE`, `DELETE`, `IMPORT`, `ZONE_EXPORT`, `ZONE_NOTIFY` |
 | DNSSEC | `DNSSEC_ENABLE`, `DNSSEC_DISABLE`, `DNSSEC_NSEC3_UPDATE`, `KEY_CREATE`, `KEY_ACTIVATE`, `KEY_DEACTIVATE`, `KEY_PUBLISH`, `KEY_UNPUBLISH`, `KEY_UPDATE`, `KEY_DELETE` |
-| Anmeldung, Tokens | `LOGIN`, `LOGIN_FAILED` (mit `method`: `password`, `passkey`, `ldap`, `oidc`, ggf. `+totp`, `setup`), `PANEL_TOKEN_CREATE`, `PANEL_TOKEN_UPDATE`, `PANEL_TOKEN_DELETE`, `DYNDNS_TOKEN_*`, `DYNDNS_AUTH_FAILED`, `USER_SSO_LINK` |
-| Benutzer | `USER_PASSWORD_RESET`, `USER_PASSWORD_RESET_LINK`, `USER_2FA_RESET`, `USER_PASSKEYS_RESET`, `USER_ACCESS_REVOKE`, `USER_CONVERT_LOCAL`, `USER_ROLE_SYNC`, `PANEL_TOKEN_ADMIN_REVOKE`, `PASSWORD_RESET` |
-| Einstellungen | `SMTP_TEST`, `CAPTCHA_UPDATE`, `APP_INFO_UPDATE`, `APP_LOGO_UPLOAD`, `SSO_SETTINGS_UPDATE`, `SSO_SETTINGS_TEST`, `DYNDNS_SETTINGS_UPDATE`, `PTR_SETTINGS_UPDATE`, `PROPAGATION_SETTINGS_UPDATE`, `METRICS_SETTINGS_UPDATE`, `METRICS_TOKEN_CREATE`, `METRICS_TOKEN_DELETE`, `LUA_SETTINGS_UPDATE`, `WEBHOOK_CREATE`, `WEBHOOK_UPDATE`, `WEBHOOK_SECRET_ROTATE`, `WEBHOOK_DELETE`, `WEBHOOK_DELIVERY_RETRY` |
+| Anmeldung, Tokens | `LOGIN`, `LOGIN_FAILED` (mit `method`: `password`, `passkey`, `ldap`, `oidc`, ggf. `+totp`, `setup`), `PANEL_TOKEN_CREATE`, `PANEL_TOKEN_UPDATE`, `PANEL_TOKEN_DELETE`, `DYNDNS_TOKEN_*`, `DYNDNS_AUTH_FAILED`, `ACME_TOKEN_CREATE`, `ACME_TOKEN_DELETE`, `ACME_PRESENT`, `ACME_CLEANUP` |
+| Eigenes Konto | `PASSWORD_CHANGE`, `PASSWORD_RESET`, `TOTP_ENABLE`, `TOTP_DISABLE`, `PASSKEY_ADD`, `PASSKEY_DELETE`, `USER_SSO_LINK` |
+| Benutzer | `USER_CREATE`, `USER_UPDATE`, `USER_DELETE`, `ZONE_ACCESS_UPDATE`, `USER_PASSWORD_RESET`, `USER_PASSWORD_RESET_LINK`, `USER_2FA_RESET`, `USER_PASSKEYS_RESET`, `USER_ACCESS_REVOKE`, `USER_CONVERT_LOCAL`, `USER_ROLE_SYNC`, `PANEL_TOKEN_ADMIN_REVOKE` |
+| Server | `SERVER_CREATE`, `SERVER_UPDATE`, `SERVER_DELETE`, `REVEAL_API_KEY` |
+| Einstellungen | `SMTP_UPDATE`, `SMTP_TEST`, `CAPTCHA_UPDATE`, `APP_INFO_UPDATE`, `APP_LOGO_UPLOAD`, `SSO_SETTINGS_UPDATE`, `SSO_SETTINGS_TEST`, `DYNDNS_SETTINGS_UPDATE`, `PTR_SETTINGS_UPDATE`, `PROPAGATION_SETTINGS_UPDATE`, `METRICS_SETTINGS_UPDATE`, `METRICS_TOKEN_CREATE`, `METRICS_TOKEN_DELETE`, `LUA_SETTINGS_UPDATE`, `WEBHOOK_CREATE`, `WEBHOOK_UPDATE`, `WEBHOOK_SECRET_ROTATE`, `WEBHOOK_DELETE`, `WEBHOOK_DELIVERY_RETRY` |
 | System | `AUDIT_PURGE`, `AUDIT_SETTINGS_UPDATE`, `SECRETS_MIGRATE`, `SECRETS_ROTATE`, `SECRETS_KEY_GENERATED`, `SECRETS_RESET_UNREADABLE`, `SECRETS_DECRYPT_ALL`, `DOWNGRADE_PREPARED` |
 
 `resource_type`-Werte sind klein geschrieben (`record`, `zone`, `dnssec_key`, `user`, `settings`, …).
@@ -540,11 +800,12 @@ Geheimnisse, Passwörter, Tokens und Codes stehen nie im Audit-Log.
   1.1.1.1, 8.8.8.8, 9.9.9.9; höchstens 10, nur IP-Adressen); bis dahin nur die Panel-Server.
 - Höchstens 8 Sekunden je Prüfung, Ergebnisse 10 Sekunden zwischengespeichert (`cached`), 10 Prüfungen je Benutzer
   und Minute (429).
-- Antwort: `expected_serial`, `separate_backends` (Zone auf mehreren schreibbaren Servern mit eigener Datenbank – dann
-  zählt der gleiche Inhalt, nicht die gleiche Serial), `nameservers`, `external`, `sources` (je Quelle `status`,
-  `serial`, `match`, `latency_ms`, `notes` …) und `summary` (`total`, `ok`, `mismatch`, `failed`, `skipped`, `in_sync`).
-- Fehler: Referenz-Server nicht geladen → 503, nicht erreichbar → 503, Zeitüberschreitung → 504, Zone fehlt → 404,
-  `name` ohne `type` oder nicht vergleichbarer Typ → 422.
+- Antwort: `expected_serial`, `checked_at`, `duration_ms`, `timed_out`, `separate_backends` (Zone auf mehreren
+  schreibbaren Servern mit eigener Datenbank – dann zählt der gleiche Inhalt, nicht die gleiche Serial), `nameservers`,
+  `external`, `sources` (je Quelle `kind`, `label`, `status`, `serial`, `match`, `record_match`, `latency_ms`,
+  `error_code`, `notes` …) und `summary` (`total`, `ok`, `mismatch`, `failed`, `skipped`, `in_sync`).
+- Fehler: Referenz-Server unbekannt oder Zone fehlt → 404, nicht geladen oder nicht erreichbar → 503, Zeitüberschreitung
+  → 504, meldet selbst einen Fehler → 502, `name` ohne `type` oder nicht vergleichbarer Typ (z. B. LUA) → 422.
 
 ---
 
@@ -552,15 +813,18 @@ Geheimnisse, Passwörter, Tokens und Codes stehen nie im Audit-Log.
 
 - **Format:** Typ `LUA`, Inhalt `<Ziel-Typ> "<Lua-Code>"`, z. B. `A "ifportup(443, {'192.0.2.1', '192.0.2.2'})"`.
   Ziel-Typen: A, AAAA, CNAME, TXT, MX, SRV, PTR, CAA, NAPTR, LOC, SPF, HTTPS, SVCB, SSHFP, TLSA. Höchstens 4000 Zeichen
-  insgesamt, einzeilig, keine doppelten Anführungszeichen im Code (Strings in `'…'`).
+  insgesamt, einzeilig, keine doppelten Anführungszeichen im Code (Strings in `'…'`). Den Code möglichst in einem
+  einzigen `"…"`-Abschnitt angeben: Mehrere Abschnitte verbindet PowerDNS 4.9 mit Leerzeichen, 5.x ohne.
 - **Policy** (Einstellungen → DNS-Optionen → LUA-Records): `admin` (Standard) – nur Admins, per Token nur mit
-  `allow_admin`; `manage` – alle mit Schreibrecht auf die Zone; `disabled` – niemand. Löschen ist immer erlaubt.
-  Verstöße → 403 `LUA-Records dürfen nur Administratoren anlegen oder ändern.` bzw.
+  `allow_admin`; `manage` – alle mit Schreibrecht auf die Zone; `disabled` – niemand. Löschen lässt das Panel immer zu
+  (PowerDNS ab 5.1 nur mit [Freigabe](#powerdns-51-lua-änderungen-freischalten)). Verstöße → 403
+  `LUA-Records dürfen nur Administratoren anlegen oder ändern.` bzw.
   `LUA-Records sind in diesem Panel deaktiviert (Einstellungen → DNS-Optionen).`
 - `GET /lua/policy` (angemeldet, auch Tokens): `policy`, `can_write`, `reason`, `target_types`, `max_content_length`.
-- `GET /lua/server-status[?refresh=true]`: je PowerDNS-Server `lua_records` (`yes`/`shared`/`no`), `geoip_backend`,
-  `edns_subnet_processing`, `exec_limit`; 60 Sekunden Cache, `refresh` wirkt nur für Admins; nur für Admins oder
-  Benutzer mit mindestens einem Zonenrecht.
+- `GET /lua/server-status[?refresh=true]`: je PowerDNS-Server `version`, `reachable`, `lua_records`
+  (`yes`/`shared`/`no`), `record_updates`, `insert_whitespace`, `geoip_backend`, `edns_subnet_processing`, `exec_limit`,
+  `health_checks_interval` und `error`, dazu `checked_at` und `cached`; 60 Sekunden Cache, `refresh` wirkt nur für
+  Admins; nur für Admins oder Benutzer mit mindestens einem Zonenrecht.
 - `GET|PUT /settings/lua` (Admin, nur Session): `{"policy": "admin"|"manage"|"disabled"}`.
 
 Wegen der Anführungszeichen den JSON-Body am besten per Heredoc übergeben:
@@ -574,6 +838,28 @@ EOF
 ```
 
 PowerDNS wertet LUA-Records nur mit `enable-lua-records=yes` (oder `shared`) in der `pdns.conf` aus.
+
+### PowerDNS 5.1: LUA-Änderungen freischalten
+
+Ab PowerDNS 5.1 sind Änderungen an LUA-Records über die API im Auslieferungszustand gesperrt – anlegen, ändern **und
+löschen**. Trage auf jedem Server, auf den das Panel schreibt, diese Zeile ein und starte PowerDNS neu:
+
+```ini
+enable-lua-record-updates=yes
+```
+
+**Nur ab 5.1 eintragen:** PowerDNS 4.9 und 5.0 kennen die Einstellung nicht und starten mit dieser Zeile nicht. Auch
+Secondaries brauchen sie, sonst lehnen sie Zonen mit LUA-Records beim Transfer ab.
+
+- **Prüfen:** `record_updates` in `GET /lua/server-status` ist `true` (erlaubt), `false` (gesperrt) oder `null` (Server
+  älter als 5.1 und damit nicht eingeschränkt, oder nicht erreichbar).
+- **Server aus der URL gesperrt** → 409, nichts wird geändert:
+  ```json
+  {"detail": {"message": "…", "code": "lua_updates_disabled", "server": "master-fra1"}}
+  ```
+- **Nur ein weiterer Server gesperrt** → 200, dieser Server meldet in `details` `error: …` mit dem Grund.
+- Vorab zeigen es die Bulk-Vorschau (`issues` mit `lua_updates_disabled`) und die Import-Vorschau
+  (`lua_updates_blocked`).
 
 ---
 
@@ -605,9 +891,10 @@ PowerDNS wertet LUA-Records nur mit `enable-lua-records=yes` (oder `shared`) in 
 | `nochg <ip>[,<ip>]` | unverändert | 200 |
 | `badauth` | Token fehlt, falsch, deaktiviert, gesperrt; DynDNS global aus; Token in der URL; Browser-Anfrage von fremder Seite | 401 bzw. 403 |
 | `nohost` | Hostname nicht im Token, keine verwaltete Zone oder kein Schreibrecht | 200 |
-| `notfqdn` | kein gültiger Hostname | 200 / 400 |
+| `notfqdn` | kein gültiger Hostname; `hostname` fehlt, obwohl der Token mehrere hat | 200 / 200, ohne `hostname` 400 |
 | `numhost` | mehr als 20 Hostnamen | 200 / 400 |
-| `badip` | IP ungültig, nicht erlaubt (z. B. privat) oder Typ für den Token nicht freigegeben | 200 / 400 |
+| `badrequest` | Body von `POST` ist kein gültiges JSON | – / 400 |
+| `badip` | IP ungültig, nicht erlaubt (z. B. privat) oder Typ für den Token nicht freigegeben | 200 / 400, bei nicht freigegebenem Typ 200 |
 | `dnserr` | PowerDNS hat abgelehnt (z. B. CNAME am Namen) | 200 |
 | `911` | PowerDNS nicht erreichbar, interner Fehler oder zu viele Anfragen – der Client soll später wiederholen | 429 (Drosselung) bzw. 503 (alle Hostnamen `911`), mit `Retry-After` |
 | `abuse` | Token überschreitet das Limit um ein Vielfaches | 429 |
@@ -616,7 +903,8 @@ Grenzen: Ein gültiger Token darf 30 Anfragen in 5 Minuten stellen, darüber `91
 gültigen Token: nach 20 Fehlversuchen in 15 Minuten (bzw. 120 Anfragen in 5 Minuten) wird die IP (IPv6 je /64)
 gedrosselt; ein gültiger Token funktioniert von dieser IP weiter. Die Grenzen gelten je Backend-Prozess.
 
-JSON-Antwort:
+JSON-Antwort (je Hostname zusätzlich `detail`, `ptr` und `repair`, sonst `null`; bei abgelehnten Anfragen nur `result`
+und `detail`):
 
 ```json
 {"result": "good", "client_ip": "198.51.100.7", "ip_source": "param",
@@ -635,11 +923,12 @@ curl -sS -u "dyndns:dnsmgr_ddns_…" "https://dns.example.com/nic/update?hostnam
 
 `GET|POST /api/v1/dyndns/tokens`, `PUT|DELETE /api/v1/dyndns/tokens/{id}`, `POST …/{id}/rotate` (neues Secret),
 `GET /api/v1/dyndns/zones`; Admins zusätzlich `GET /api/v1/dyndns/admin/tokens` (fremde Tokens nur
-aktivieren/deaktivieren/löschen). Anlegen: `{"name", "hostnames": […], "allowed_types": ["A", "AAAA"], "ttl": 60,
-"update_ptr": false}` (TTL 60–86400, höchstens 50 Tokens je Benutzer); der Klartext steht einmal in
-`plaintext_token`. Ein Token, dessen Secret gesperrt ist (Token in der URL oder „Alle Zugänge widerrufen“), lässt sich
-erst nach `rotate` wieder aktivieren (`PUT` mit `is_active: true` → 409). Global an/aus und private IPs:
-`GET|PUT /api/v1/settings/dyndns` (Admin, Session).
+aktivieren/deaktivieren/löschen). Anlegen:
+`{"name", "hostnames": […], "allowed_types": ["A", "AAAA"], "ttl": 60, "update_ptr": false}` (TTL 60–86400, höchstens 50
+Tokens je Benutzer; 403, solange DynDNS global aus ist); der Klartext steht einmal in `plaintext_token`. Ein Token,
+dessen Secret gesperrt ist (Token in der URL oder „Alle Zugänge widerrufen“), lässt sich erst nach `rotate` wieder
+aktivieren (`PUT` mit `is_active: true` → 409). Global an/aus und private IPs: `GET|PUT /api/v1/settings/dyndns` (Admin,
+Session).
 
 ---
 
@@ -671,11 +960,11 @@ Alle Pfade unter `/api/v1/auth/me/webhooks`; außer der Liste nur mit Browser-Se
 
 | Aufruf | Zweck |
 |---|---|
-| `GET ""` | Liste mit `url_display` (nur Host), `has_url`, `has_secret`, `scope`, Zählern, `stats` je Status, `available_events`, `worker_enabled`, `worker_running`, `max_attempts`, `retention_days`, `max_webhooks`. Per Token ohne `url` |
-| `POST ""` | anlegen: `name`, `url`, `events` (Standard `["*"]`), `scope` (`own` oder `zones`), `is_active`; Antwort mit einmaligem `secret`. Höchstens 20 Webhooks je Benutzer |
+| `GET ""` | Liste mit `url_display` (nur Host), `has_url`, `has_secret`, `scope`, Zählern, `stats` je Status, `available_events`, `event_categories`, `worker_enabled`, `worker_running`, `max_attempts`, `retention_days`, `max_webhooks`. Per Token ohne `url` |
+| `POST ""` | anlegen: `name`, `url`, `events` (Standard `["*"]`), `scope` (`own` oder `zones`), `is_active`; Antwort 201 mit `webhook`, einmaligem `secret` und `warning`. Höchstens 20 Webhooks je Benutzer |
 | `PUT /{id}` | nur gesendete Felder ändern; `rotate_secret: true` liefert `new_secret` |
 | `DELETE /{id}` | löscht auch das Zustellprotokoll |
-| `POST /{id}/test` | `webhook.test` sofort senden, auch an deaktivierte Webhooks; Antwort `{success, message, delivery}` |
+| `POST /{id}/test` | `webhook.test` sofort senden, auch an deaktivierte Webhooks; Antwort 200 mit `{success, message, delivery}`, auch wenn der Empfänger ablehnt |
 | `GET /{id}/deliveries?limit=&offset=&status=&event=` | Zustellprotokoll, neueste zuerst |
 | `GET /{id}/deliveries/{delivery}` | mit gesendetem `body` und `request_headers` |
 | `POST /{id}/deliveries/{delivery}/retry` | erneut senden; 409, wenn bereits eingeplant, der Webhook deaktiviert oder das Secret nicht lesbar ist |
@@ -724,7 +1013,7 @@ Alle Pfade unter `/api/v1/auth/me/webhooks`; außer der Liste nur mit Browser-Se
   "delivery_id": "8f3e2a41-2c55-4a0b-8d0e-5b6f9e7c1a22",
   "timestamp": "2026-10-01T09:30:12.123456+00:00",
   "app": "PDNS Manager",
-  "app_version": "3.0.0",
+  "app_version": "3.0.2",
   "actor_user_id": 3,
   "actor": {"user_id": 3, "username": "jdoe", "via": "panel_token"},
   "zone": "example.com.",
@@ -768,8 +1057,8 @@ ebenso die bisherigen Felder in `data`. Der Body ist ASCII-JSON. Ist er größer
 | `dyndns.updated` | `server`, `zone`, `hostname`, `type`, `ttl`, `old`, `new`, `token` (`id`, `prefix`, `name`), ggf. `ptr` – nur bei echter Änderung |
 | `webhook.test` | `webhook_id`, `webhook_name`, `message` – nur über „Test senden“, nicht abonnierbar |
 
-Ereignisse aus den DNSSEC-Endpunkten enthalten zusätzlich `serial_bumped`. Login-, Benutzer-, Token- und Einstellungsänderungen lösen
-keine Webhooks aus.
+Ereignisse aus den DNSSEC-Endpunkten enthalten zusätzlich `serial_bumped`. Login-, Benutzer-, Token- und
+Einstellungsänderungen lösen keine Webhooks aus.
 
 ### Signatur prüfen
 
@@ -865,8 +1154,12 @@ Dazu die Standard-Prozessmetriken von `prometheus_client` (`process_*`, `python_
 ACME-Tokens (`dnsmgr_acme_…`) legen Admins unter **Einstellungen → ACME / Auto-TLS** an, mit einer Liste erlaubter
 Zonen. Sie dürfen ausschließlich `_acme-challenge.*`-TXT-Records in diesen Zonen anlegen und entfernen.
 
-- `POST /api/v1/acme/present` und `POST /api/v1/acme/cleanup` mit `{"domain": "smtp.example.com", "validation": "<Wert>"}`.
-- `GET /api/v1/acme/whoami` prüft den Token.
+- `POST /api/v1/acme/present` und `POST /api/v1/acme/cleanup` mit
+  `{"domain": "smtp.example.com", "validation": "<Wert>"}`. Antwort 200 mit `zone`, `record` (z. B.
+  `_acme-challenge.smtp.example.com.`) und `servers` (je Server `ok`). `cleanup` darf mehrfach laufen.
+- Fehler: Token fehlt oder ungültig → 401, Domain in keiner erlaubten Zone → 403, kein Server hat den Record angenommen
+  → 502.
+- `GET /api/v1/acme/whoami` prüft den Token (`token_name`, `allowed_zones`, `last_used_at`).
 - Fertiger certbot-Hook: `scripts/certbot-dns-dnsmanager.sh`.
 
 ---
@@ -883,7 +1176,7 @@ Alle 170 Routen des Backends (ohne `HEAD` und die Auslieferung der Oberfläche).
 |---|---|---|---|
 | GET | `/api/v1/setup/status` | öffentlich | Einrichtungsstatus |
 | POST | `/api/v1/setup/register` | öffentlich | ersten Admin anlegen (nur während der Einrichtung) |
-| POST | `/api/v1/auth/login` | öffentlich | Anmeldung (Formular: `username`, `password`, optional `totp_code`, `captcha_token`); setzt das Session-Cookie; 503 bei gestörtem LDAP |
+| POST | `/api/v1/auth/login` | öffentlich | Anmeldung (Formular: `username`, `password`, optional `totp_code`, `captcha_token`); setzt das Session-Cookie; 200 mit `need_two_factor`, wenn der 2FA-Code fehlt; 503 bei gestörtem LDAP |
 | POST | `/api/v1/auth/login/2fa` | öffentlich | 2FA-Schritt (`totp_code`, `two_factor_token` optional) |
 | POST | `/api/v1/auth/logout` | öffentlich | Abmelden (Cookie löschen) |
 | POST | `/api/v1/auth/register` | öffentlich | Selbst-Registrierung (wenn freigeschaltet) |
@@ -960,7 +1253,7 @@ Alle 170 Routen des Backends (ohne `HEAD` und die Auslieferung der Oberfläche).
 
 | Methode | Pfad | Zugang | Zweck |
 |---|---|---|---|
-| GET | `/api/v1/servers` | angemeldet | PowerDNS-Server mit `allow_writes`; `url` nur für Admins |
+| GET | `/api/v1/servers` | angemeldet | PowerDNS-Server mit `version`, `is_reachable`, `allow_writes`; `url` nur für Admins |
 | GET | `/api/v1/servers/{server}` | angemeldet | Server-Info; `url` nur für Admins |
 | GET | `/api/v1/servers/{server}/statistics` | angemeldet | PowerDNS-Statistik (nur Admins, nicht mit Zonen-Token) |
 | GET | `/api/v1/search/{server}` | angemeldet | Suche auf einem Server (`q`, `max_results`, `object_type`) |
@@ -981,8 +1274,8 @@ Alle 170 Routen des Backends (ohne `HEAD` und die Auslieferung der Oberfläche).
 | POST | `/api/v1/zones/{server}/{zone}/soa-repair` | Zone: Schreiben | SOA-Hostmaster auf `hostmaster.<zone>` setzen (ab 3.0.1) |
 | GET | `/api/v1/zones/maintenance/soa-check` | Admin | Zonen mit falschem SOA-Hostmaster auflisten (ab 3.0.1) |
 | POST | `/api/v1/zones/maintenance/soa-repair` | Admin | SOA-Hostmaster mehrerer Zonen reparieren (ab 3.0.1) |
-| POST | `/api/v1/zones/import/preview` | Admin | Import-Vorschau (Diff, LUA-Felder) |
-| POST | `/api/v1/zones/import` | Admin | Zonendatei importieren |
+| POST | `/api/v1/zones/import/preview` | Admin | Import-Vorschau (Diff, LUA-Felder, gesperrte Server) |
+| POST | `/api/v1/zones/import` | Admin | Zonendatei als neue Zone importieren |
 
 #### Records und Bulk
 
@@ -1031,7 +1324,7 @@ Alle 170 Routen des Backends (ohne `HEAD` und die Auslieferung der Oberfläche).
 | Methode | Pfad | Zugang | Zweck |
 |---|---|---|---|
 | GET | `/api/v1/lua/policy` | angemeldet | LUA-Policy und `can_write` für den Aufrufer |
-| GET | `/api/v1/lua/server-status` | angemeldet | LUA-Status je PowerDNS-Server (mind. ein Zonenrecht; `refresh` nur Admins) |
+| GET | `/api/v1/lua/server-status` | angemeldet | LUA-Status und Version je PowerDNS-Server (mind. ein Zonenrecht; `refresh` nur Admins) |
 | GET | `/api/v1/ptr/config` | angemeldet | PTR-Standard und Zahl beschreibbarer Reverse-Zonen |
 | GET | `/api/v1/ptr/lookup` | angemeldet | Vorschau der PTR-Pflege für eine IP (`ip`, `name`, `server`) |
 
@@ -1141,11 +1434,18 @@ Alle 170 Routen des Backends (ohne `HEAD` und die Auslieferung der Oberfläche).
   Rechten 600 oder eine Umgebungsvariable des Skripts.
 - **Prüfen, was ein Token darf:** `GET /api/v1/auth/me` (Block `auth`).
 - **Ergebnis je Server auswerten:** Bei mehreren Servern immer `details` prüfen – `error: …` oder
-  `skipped (not loaded: …)` zeigt, wo eine Änderung nicht angekommen ist.
+  `skipped (not loaded: …)` zeigt, wo eine Änderung nicht angekommen ist. Beim Anlegen einer Zone gilt das auch bei nur
+  einem Server.
+- **Fehler am Code erkennen:** Statuscode und [`code`](#maschinenlesbare-codes) auswerten, den Text nur anzeigen oder
+  protokollieren. Für englische Logs `X-UI-Language: en` mitsenden.
+- **Werte vergleichen:** PowerDNS kann einen Wert anders schreiben, als du ihn gesendet hast
+  ([Umlaute](#umlaute-und-andere-sonderzeichen), Kurzform von IPv6-Adressen). Lies den Stand nach dem Schreiben neu,
+  statt mit dem gesendeten Text zu vergleichen.
 - **Idempotenz:** `POST /records` fügt Werte hinzu, ein bereits vorhandener Wert wird nicht verdoppelt. Wer einen
   Zielzustand setzen will, nimmt `/bulk` mit `create` (ersetzt das RRset). `POST …/dnssec/…/enable` ist idempotent.
-- **Gleichzeitige Änderungen:** Für Skripte, die nicht blind überschreiben sollen, erst `…/bulk/preview` aufrufen und die
-  zurückgegebenen `ops` (mit `expected`) unverändert an `/bulk` senden; ein 409 heißt, dass jemand dazwischen geändert hat.
+- **Gleichzeitige Änderungen:** Für Skripte, die nicht blind überschreiben sollen, erst `…/bulk/preview` aufrufen und
+  die zurückgegebenen `ops` (mit `expected`) unverändert an `/bulk` senden; ein 409 heißt, dass jemand dazwischen
+  geändert hat.
 - **Webhooks entgegennehmen:** Signatur über den rohen Body prüfen, Duplikate über `X-DNS-Manager-Delivery` erkennen,
   schnell mit 2xx antworten und längere Arbeit asynchron erledigen.
 - **Nicht mit Benutzername/Passwort skripten:** Login-Endpunkte sind gedrosselt und unterliegen 2FA und SSO; für
