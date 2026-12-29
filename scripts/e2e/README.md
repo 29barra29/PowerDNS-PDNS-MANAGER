@@ -9,6 +9,8 @@ Compose-Projekt `pdnsmgr-e2e` und beruehrt eine parallel laufende Produktion nic
 | `run-e2e.sh` | Neuinstallation: Image bauen, Umgebung starten, `check_fresh(ctx)` aller Check-Module, Abbau |
 | `upgrade-241-to-30.sh` | Upgrade-Pfad: 2.4.1-Datenbank seeden, aktuellen Stand starten, `check_upgrade(ctx)`, zweiter Start, `check_upgrade_restart(ctx)`, Abbau |
 | `static-checks.sh` | statische Regeln des Bauplans (grep/AST, ohne Container) |
+| `i18n_check.py` | Regeln `scripts-i18n` und `docs-i18n` (von `static-checks.sh` aufgerufen) |
+| `installer-test.sh`, `installer/` | Test von `install.sh`, `setup.sh`, `update.sh` auf Deutsch und Englisch, ohne echtes Docker, siehe [Installationsskripte](#installationsskripte) |
 | `compose.e2e.yaml` | Dienste `db`, `pdns1`, `pdns2`, `receiver`, `backend` (+ Werkzeug-Dienst `tools`) |
 | `lib.sh` | gemeinsame Shell-Funktionen der beiden Lauf-Skripte |
 | `seed_241.py` | erzeugt im Altstand-Image (Code und Pakete von 2.4.1) Schema und Altdaten fuer den Upgrade-Test |
@@ -93,6 +95,21 @@ Checks fragen die Version nicht aus der Umgebung ab, sondern den Server: `ctx.pd
 - **LUA-Records** (`f15.py`, `ui/tests/16-pending-wave3.spec.js`): Mit `E2E_PDNS_LUA_UPDATES=no` pruefen sie statt
   des Anlegens die Ablehnung. Die Meldung muss `enable-lua-record-updates` nennen.
 
+## Installationsskripte
+
+```bash
+scripts/e2e/installer-test.sh                       # alle Faelle, Deutsch und Englisch (rund 20 s)
+scripts/e2e/installer-test.sh --lang en --only setup_ --verbose
+scripts/e2e/installer-test.sh --list
+```
+
+`installer/run.py` startet die Skripte in einem Pseudo-Terminal und beantwortet die Fragen wie von Hand (Antwort + Enter).
+`docker`, `sudo`, `curl`, `ss`, `ip`, `id` und `sleep` kommen aus `installer/stubs/` und werden ueber `STUB_*`-Variablen
+gesteuert; `git clone` holt ein oertliches Repo, das aus dem Arbeitsstand gebaut wird. Es laeuft also kein Container und
+es wird kein Port geoeffnet. Ist Docker Compose installiert, liest zusaetzlich `docker compose config` (braucht keinen
+Daemon) die erzeugte `.env` mit Sonderzeichen. Jeder Fall prueft nebenbei, dass die Ausgabe nur in der gewaehlten Sprache
+erscheint. Neue Frage oder neuer Weg in einem der drei Skripte: hier einen Fall ergaenzen.
+
 ## Ablauf im Detail
 
 **Neuinstallation (`run-e2e.sh`)**: Image aus `backend/Dockerfile` bauen (Smoke `import app.main`) →
@@ -136,6 +153,8 @@ Jeder Workstream mit neuer API liefert **eine eigene Datei** `scripts/e2e/checks
 | Regel | ab | prueft |
 |---|---|---|
 | `shell-syntax` | sofort | `bash -n` aller `*.sh` (+ `shellcheck -S error`, falls installiert) |
+| `scripts-i18n` | sofort | `install.sh`, `setup.sh`, `update.sh`: gleicher Sprachblock, jeder Text deutsch und englisch mit denselben Variablen, kein `read -n`; certbot-Hook nur englisch |
+| `docs-i18n` | sofort | `*.en.md`: gleiche Gliederung, Befehle und Tabellen wie die deutsche Datei, keine toten Links und Anker; ohne `*.en.md` SKIP. Ausnahmen: `<!-- i18n-skip-start -->` bis `<!-- i18n-skip-end -->`, `<!-- i18n-ok -->` je Zeile |
 | `e2e-checks` | sofort | Check-Module kompilieren und definieren eine `check_*`-Funktion |
 | `webhook-legacy` | 0b | kein `deliver_webhooks_background` in `backend/app` |
 | `role-admin` | 0b | kein Inline-`x.role == "admin"` ausserhalb `core/auth.py` (Ausnahme: Kommentar `static-ok: role-admin`) |
@@ -143,7 +162,7 @@ Jeder Workstream mit neuer API liefert **eine eigene Datei** `scripts/e2e/checks
 | `router-order` | 0b | jedes Router-Modul hat `ROUTER_ORDER` oder einen `LEGACY_ROUTER_ORDER`-Eintrag, keine Dopplungen |
 | `route-policy` | 0b | `tests/route_policy/` + `tests/test_route_policy.py` vorhanden (Vollstaendigkeit: pytest) |
 | `dbwrite-test` | 0b | `tests/test_db_dependency_scope.py` vorhanden (Pruefung: pytest) |
-| `locales-json` | sofort | `frontend/src/locales/<lang>.json` nur in Commits mit Betreff `locales:` geaendert (seit `--base`, Default merge-base mit `main`) |
+| `locales-json` | sofort | `frontend/src/locales/<lang>.json` nur in Commits mit Betreff `locales:` geaendert (seit `--base`, Default merge-base mit `main`); eine neue Sprachdatei ist erlaubt |
 | `fragments-empty` | `--wave-end` | keine Locale-Fragmente mehr nach dem Merge |
 
 Vor dem Ende von Welle 0b sind die 0b-Regeln auf dem 2.4.1-Stand erwartungsgemaess rot; mit

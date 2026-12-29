@@ -1,6 +1,6 @@
-name: Installation Help
-description: Hilfe bei der Installation oder Konfiguration
-title: "[HILFE] "
+name: Installation Help / Hilfe bei der Installation
+description: Hilfe bei Installation, Update oder Konfiguration / Help with installation, update or configuration
+title: "[HELP] "
 labels: ["help wanted", "installation"]
 assignees: []
 
@@ -8,92 +8,85 @@ body:
   - type: markdown
     attributes:
       value: |
-        Brauchst du Hilfe bei der Installation oder Konfiguration?
-        Wir helfen gerne! Bitte gib uns so viele Details wie möglich.
+        **Deutsch:** Bitte gib uns so viele Details wie möglich, gern auf Deutsch oder Englisch.
+        **English:** Please give us as many details as possible, in English or German.
 
   - type: dropdown
     id: issue_type
     attributes:
-      label: Art des Problems
+      label: Art des Problems / Type of problem
       options:
-        - Erstinstallation schlägt fehl
-        - Update-Probleme
-        - Docker-Probleme
-        - PowerDNS-Verbindung
-        - Datenbank-Probleme
-        - Netzwerk/Proxy-Konfiguration
-        - Cloudflare Integration
-        - Anderes
+        - Erstinstallation / First installation
+        - Panel nicht erreichbar / Panel not reachable
+        - Update
+        - Docker
+        - Verbindung zu PowerDNS / Connection to PowerDNS
+        - Datenbank / Database
+        - Netzwerk, Reverse-Proxy / Network, reverse proxy
+        - Cloudflare
+        - Anderes / Other
     validations:
       required: true
 
   - type: textarea
     id: description
     attributes:
-      label: Problembeschreibung
-      description: Was funktioniert nicht wie erwartet?
-      placeholder: |
-        Beschreibe dein Problem...
-        Was hast du bereits versucht?
+      label: Problembeschreibung / Description of the problem
+      description: |
+        Was funktioniert nicht wie erwartet, was hast du schon versucht?
+        What does not work as expected, what have you already tried?
     validations:
       required: true
 
   - type: textarea
     id: setup
     attributes:
-      label: Dein Setup
-      description: Beschreibe deine Umgebung
+      label: Umgebung / Environment
       placeholder: |
-        - OS: Ubuntu 22.04
-        - Docker Version: 24.0.7
-        - Installation: Setup-Script / Manuell
-        - Reverse Proxy: nginx / traefik / cloudflare
+        - OS: Debian 13
+        - Docker: 29.1 (docker --version)
+        - PDNS Manager: 3.0.1
+        - PowerDNS: 5.1
+        - Installation: install.sh / setup.sh / manual / Portainer / Dockge
+        - Reverse proxy: Caddy / nginx / Traefik / Cloudflare Tunnel / -
     validations:
       required: true
 
   - type: textarea
     id: env_config
     attributes:
-      label: Konfiguration
-      description: Relevante Teile deiner .env (OHNE Passwörter!)
+      label: Konfiguration / Configuration
+      description: |
+        Relevante Zeilen deiner .env, OHNE Passwörter, Schlüssel und API-Keys!
+        Relevant lines of your .env file, WITHOUT passwords, keys and API keys!
       render: shell
       placeholder: |
-        APP_NAME=PDNS Manager
-        ENABLE_REGISTRATION=true
-        # Bitte keine Passwörter oder API-Keys posten!
+        BIND_ADDR=127.0.0.1
+        HOST_PORT=5380
+        AUTH_COOKIE_SECURE=true
+        TRUST_PROXY_HEADERS=true
 
   - type: textarea
     id: docker_compose
     attributes:
-      label: Docker Compose Logs
-      description: Output von `docker compose logs`
+      label: Logs
+      description: |
+        Ausgabe von `docker compose ps` und `docker compose logs --tail=100`, ohne Geheimnisse
+        Output of `docker compose ps` and `docker compose logs --tail=100`, without secrets
       render: shell
-      placeholder: |
-        ```
-        docker compose logs ausgabe hier...
-        ```
 
   - type: textarea
     id: commands
     attributes:
-      label: Ausgeführte Befehle
-      description: Welche Befehle hast du ausgeführt?
+      label: Ausgeführte Befehle / Commands used
       render: shell
-      placeholder: |
-        ```bash
-        git clone ...
-        ./setup.sh
-        docker compose up -d
-        ```
 
   - type: checkboxes
     id: checklist
     attributes:
-      label: Checkliste
+      label: Checkliste / Checklist
       options:
-        - label: Ich habe die INSTALL.md gelesen
+        - label: Ich habe INSTALL.md gelesen, auch den Abschnitt Troubleshooting / I have read INSTALL.en.md including the section Troubleshooting
           required: true
-        - label: Ich habe die Voraussetzungen geprüft (Docker, Ports, etc.)
-          required: true
-        - label: Ich habe die Troubleshooting-Sektion gecheckt
+        - label: Ich habe die Voraussetzungen geprüft (Docker, Port, …) / I have checked the requirements (Docker, port, …)
           required: true

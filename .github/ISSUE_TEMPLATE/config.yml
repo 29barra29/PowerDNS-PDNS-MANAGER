@@ -1,14 +1,17 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Sicherheitsprobleme
+  - name: Sicherheitsprobleme / Security issues
     url: https://github.com/29barra29/PowerDNS-PDNS-MANAGER/blob/main/SECURITY.md
-    about: Bitte melde Sicherheitsprobleme NICHT öffentlich, sondern dem im SECURITY.md genannten Weg folgen
-  - name: Dokumentation (README)
-    url: https://github.com/29barra29/PowerDNS-PDNS-MANAGER/blob/main/README.md
-    about: Übersicht und häufige Fragen findest du im README
-  - name: Installation & Konfiguration
+    about: Bitte NICHT öffentlich melden, sondern wie in SECURITY.md beschrieben. / Please do NOT report them publicly, see SECURITY.md.
+  - name: Installation und Konfiguration (Deutsch)
     url: https://github.com/29barra29/PowerDNS-PDNS-MANAGER/blob/main/INSTALL.md
-    about: Schritt-für-Schritt-Anleitung für Installation, Update und Reverse-Proxy
-  - name: Diskussionen
+    about: Schritt-für-Schritt-Anleitung für Installation, Update, Reverse-Proxy und Fehlersuche
+  - name: Installation and configuration (English)
+    url: https://github.com/29barra29/PowerDNS-PDNS-MANAGER/blob/main/INSTALL.en.md
+    about: Step-by-step guide for installation, updates, reverse proxy and troubleshooting
+  - name: Dokumentation / Documentation
+    url: https://pdns-manager.gemtecgames.com
+    about: Anleitungen zu allen Funktionen / Guides for all features
+  - name: Diskussionen / Discussions
     url: https://github.com/29barra29/PowerDNS-PDNS-MANAGER/discussions
-    about: Für allgemeine Fragen und Diskussionen
+    about: Für allgemeine Fragen / For general questions

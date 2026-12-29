@@ -1,5 +1,5 @@
-name: Bug Report
-description: Melde einen Fehler im PDNS Manager
+name: Bug Report / Fehler melden
+description: Melde einen Fehler im PDNS Manager / Report a bug in PDNS Manager
 title: "[BUG] "
 labels: ["bug", "triage"]
 assignees: []
@@ -8,60 +8,58 @@ body:
   - type: markdown
     attributes:
       value: |
-        Danke, dass du dir Zeit nimmst, einen Bug zu melden!
-        Bitte fülle das Formular so detailliert wie möglich aus.
+        **Deutsch:** Danke, dass du dir Zeit nimmst! Bitte fülle das Formular so genau wie möglich aus, gern auf Deutsch oder Englisch.
+        **English:** Thanks for taking the time! Please fill in the form as precisely as possible, in English or German.
 
   - type: textarea
     id: description
     attributes:
-      label: Beschreibung
-      description: Eine klare Beschreibung des Problems
-      placeholder: Beschreibe den Fehler...
+      label: Beschreibung / Description
+      description: Eine klare Beschreibung des Problems / A clear description of the problem
     validations:
       required: true
 
   - type: textarea
     id: steps
     attributes:
-      label: Schritte zum Reproduzieren
-      description: Wie kann man den Fehler nachstellen?
+      label: Schritte zum Reproduzieren / Steps to reproduce
+      description: Wie kann man den Fehler nachstellen? / How can the bug be reproduced?
       placeholder: |
-        1. Gehe zu '...'
-        2. Klicke auf '...'
-        3. Scrolle zu '...'
-        4. Fehler tritt auf
+        1. ...
+        2. ...
+        3. ...
     validations:
       required: true
 
   - type: textarea
     id: expected
     attributes:
-      label: Erwartetes Verhalten
-      description: Was sollte eigentlich passieren?
+      label: Erwartetes Verhalten / Expected behaviour
+      description: Was sollte eigentlich passieren? / What should happen?
     validations:
       required: true
 
   - type: textarea
     id: actual
     attributes:
-      label: Tatsächliches Verhalten
-      description: Was passiert stattdessen?
+      label: Tatsächliches Verhalten / Actual behaviour
+      description: Was passiert stattdessen? / What happens instead?
     validations:
       required: true
 
   - type: dropdown
     id: component
     attributes:
-      label: Betroffene Komponente
+      label: Betroffene Komponente / Affected component
       multiple: true
       options:
-        - Frontend (React)
-        - Backend (FastAPI)
-        - Docker Setup
-        - PowerDNS Integration
-        - Authentifizierung
-        - Datenbank
-        - Setup/Installation
+        - Oberfläche / User interface
+        - API / Backend
+        - Docker
+        - PowerDNS
+        - Anmeldung / Sign-in
+        - Datenbank / Database
+        - Installation, Setup, Update
     validations:
       required: true
 
@@ -69,28 +67,37 @@ body:
     id: version
     attributes:
       label: PDNS Manager Version
-      description: Welche Version verwendest du? (siehe Dashboard oder docker images)
-      placeholder: "v2.0.0"
+      description: Steht unter Einstellungen → Updates / Shown under Settings → Updates
+      placeholder: "3.0.1"
     validations:
       required: true
+
+  - type: input
+    id: pdns_version
+    attributes:
+      label: PowerDNS Version
+      placeholder: "z. B. / e.g. 4.9, 5.1"
+    validations:
+      required: false
 
   - type: dropdown
     id: installation
     attributes:
-      label: Installationsart
+      label: Installationsart / Type of installation
       options:
-        - Docker Compose
-        - Docker (manuell)
+        - install.sh / setup.sh
+        - Docker Compose (manuell / manual)
+        - Portainer, Dockge
         - Kubernetes
-        - Andere
+        - Andere / Other
     validations:
       required: true
 
   - type: input
     id: os
     attributes:
-      label: Betriebssystem
-      placeholder: "z.B. Ubuntu 22.04, Windows 11 mit WSL2"
+      label: Betriebssystem / Operating system
+      placeholder: "z. B. / e.g. Debian 13, Ubuntu 24.04, Windows 11 + WSL2"
     validations:
       required: true
 
@@ -98,33 +105,30 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Relevante Log-Ausgaben (docker compose logs)
+      description: |
+        Relevante Zeilen aus `docker compose logs backend`, OHNE Passwörter, API-Keys und Tokens.
+        Relevant lines from `docker compose logs backend`, WITHOUT passwords, API keys and tokens.
       render: shell
-      placeholder: |
-        ```
-        Füge hier relevante Logs ein
-        ```
 
   - type: textarea
     id: screenshots
     attributes:
       label: Screenshots
-      description: Falls hilfreich, füge Screenshots hinzu
+      description: Falls hilfreich / If helpful
 
   - type: textarea
     id: additional
     attributes:
-      label: Zusätzliche Informationen
-      description: Weitere relevante Informationen zum Problem
+      label: Zusätzliche Informationen / Additional information
 
   - type: checkboxes
     id: checklist
     attributes:
-      label: Checkliste
+      label: Checkliste / Checklist
       options:
-        - label: Ich habe die Dokumentation gelesen
+        - label: Ich habe die Dokumentation gelesen / I have read the documentation
           required: true
-        - label: Ich habe nach ähnlichen Issues gesucht
+        - label: Ich habe nach ähnlichen Issues gesucht / I have searched for similar issues
           required: true
-        - label: Dies ist kein Sicherheitsproblem (Sicherheitsprobleme bitte privat melden!)
+        - label: Dies ist kein Sicherheitsproblem (bitte privat melden, siehe SECURITY.md) / This is not a security issue (please report those privately, see SECURITY.md)
           required: true

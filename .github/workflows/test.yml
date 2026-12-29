@@ -30,6 +30,23 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # Schnelle Pruefungen bei jedem Push und PR: statische Regeln (u. a. Skripte und Doku zweisprachig) und die Skripte
+  # install.sh, setup.sh, update.sh auf Deutsch und Englisch im Pseudo-Terminal – ohne Image und ohne Container.
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # origin/main fuer die Regel locales-json, Tag v3.0.1 fuer den Update-Fall
+
+      - name: Static checks
+        run: scripts/e2e/static-checks.sh
+
+      - name: Installer test (install.sh, setup.sh, update.sh; DE + EN)
+        run: scripts/e2e/installer-test.sh
+
   test-backend:
     runs-on: ubuntu-latest
 
@@ -140,13 +157,13 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # E2E gegen echte MariaDB + 2x PowerDNS + Webhook-Empfaenger (scripts/e2e/README.md).
+  # E2E gegen echte MariaDB + 2x PowerDNS (5.1, 5.0, 4.9) + Webhook-Empfaenger (scripts/e2e/README.md).
   # Nur bei manuellem Start und im Wochenlauf (dort immer mit UI-Smoke; im Zeitplan sind die inputs leer);
   # laeuft isoliert im Projekt pdnsmgr-e2e (keine festen Host-Ports).
   e2e:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.e2e)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       E2E_UI: ${{ github.event_name == 'schedule' || inputs.e2e_ui }}
 
@@ -155,11 +172,9 @@ jobs:
         with:
           fetch-depth: 0   # Tag v2.4.1 fuer den Upgrade-Pfad
 
-      - name: Static checks
-        run: scripts/e2e/static-checks.sh
-
-      # Neuinstallation: API-Checks, danach optional UI-Smoke (Playwright-Container im E2E-Netz, scripts/e2e/ui/README.md)
-      - name: E2E fresh install (+ UI smoke)
+      # Neuinstallation gegen PowerDNS 5.1 (Default): API-Checks, danach optional UI-Smoke (Playwright-Container im
+      # E2E-Netz, scripts/e2e/ui/README.md)
+      - name: E2E fresh install (PowerDNS 5.1, + UI smoke)
         env:
           E2E_WORKDIR: ${{ runner.temp }}/e2e-fresh
         run: scripts/e2e/run-e2e.sh ${{ env.E2E_UI == 'true' && '--ui' || '' }}
@@ -175,6 +190,17 @@ jobs:
             ${{ runner.temp }}/e2e-fresh/ui/results.json
           if-no-files-found: ignore
           retention-days: 7
+
+      # Aeltere unterstuetzte PowerDNS-Versionen: API-Checks mit demselben Image (scripts/e2e/README.md, PowerDNS-Versionen)
+      - name: E2E fresh install (PowerDNS 5.0)
+        env:
+          E2E_PDNS_VERSION: "50"
+        run: scripts/e2e/run-e2e.sh --no-build
+
+      - name: E2E fresh install (PowerDNS 4.9)
+        env:
+          E2E_PDNS_VERSION: "49"
+        run: scripts/e2e/run-e2e.sh --no-build
 
       - name: E2E upgrade 2.4.1 -> current
         run: scripts/e2e/upgrade-241-to-30.sh --no-build --with-downgrade

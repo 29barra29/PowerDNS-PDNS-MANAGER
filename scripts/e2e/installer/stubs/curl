@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stub: /health ueber den Host-Port, sonst kein Netz.
+printf 'curl %s\n' "$*" >> "$STUB_LOG"
+case "$*" in *"/health"*) exit "${STUB_PORT_RC:-0}" ;; *) exit 22 ;; esac

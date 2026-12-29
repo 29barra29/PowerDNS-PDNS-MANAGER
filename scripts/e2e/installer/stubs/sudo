@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stub: fuehrt nur den docker-Stub "als root" aus.
+[ "${1:-}" = docker ] || exit 1
+STUB_SUDO=1 exec "$@"

@@ -1,0 +1,30 @@
+#!/bin/bash
+# Stub fuer scripts/e2e/installer-test.sh: spricht nie mit dem echten Docker, protokolliert jeden Aufruf in
+# $STUB_LOG und antwortet nach den STUB_*-Variablen.
+printf 'docker%s %s\n' "${STUB_SUDO:+[sudo]}" "$*" >> "$STUB_LOG"
+[ -z "${STUB_NEED_SUDO:-}" ] || [ -n "${STUB_SUDO:-}" ] || { [ "$1 ${2:-}" = "compose version" ] || exit 1; }
+case "$*" in
+  "ps") exit "${STUB_DOCKER_RC:-0}" ;;
+  "ps -aq "*) [ -z "${STUB_EXISTING:-}" ] || echo deadbeef ;;
+  "ps -a "*) [ -z "${STUB_EXISTING:-}" ] || echo "$STUB_EXISTING" ;;
+  "volume inspect "*) [ "$3" = "${STUB_VOLUME:-}" ] ;;
+  "network ls"*) echo bridge ;;
+  "network inspect "*) [[ " ${STUB_NETWORKS:-} " == *" $3 "* ]] ;;
+  "compose version"*) [ -z "${STUB_NO_COMPOSE:-}" ] && echo "Docker Compose version v5.0.0 (stub)" ;;
+  "compose up -d"*) echo "[stub] up -d"; echo "cwd=$PWD" >> "$STUB_LOG"; exit "${STUB_UP_RC:-0}" ;;
+  "compose ps -q mariadb") [ -n "${STUB_NO_DB:-}" ] || echo deadbeef ;;
+  "compose ps --format"*) echo "backend Up (stub)" ;;
+  "compose logs"*) echo "[stub] backend log" ;;
+  *"key-info"*) printf 'source=%s\nfingerprint=0123456789ab\nkey_file=/app/data/.secret_key\nkey_file_explicit=0\n' "${STUB_KEY_SOURCE:-file}" ;;
+  *" cat /app/data/.secret_key") printf '%s\n' "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" ;;
+  *"json,urllib"*) printf 'mode=%s\nunreadable=%s\nmigration_errors=%s\nnot_loaded=%s\n' \
+      "${STUB_MODE:-encrypted}" "${STUB_UNREADABLE:-0}" "${STUB_MIGERR:-0}" "${STUB_NOTLOADED:-}" ;;
+  "compose exec -T backend python"*) exit "${STUB_BACKEND_RC:-0}" ;;
+  "exec -i deadbeef sh -c "*) cat > "$STUB_LOG.stdin"
+    [ -z "${STUB_DUMP_HANG:-}" ] || { echo "-- halber dump"; exec /bin/sleep 30; }
+    [ "${STUB_DUMP_RC:-0}" != 0 ] || echo "-- stub dump"; exit "${STUB_DUMP_RC:-0}" ;;
+  # Weg bis 3.0.1 (alte update.sh): Dump-Programm suchen, dann mit -e MYSQL_PWD ausfuehren
+  "exec deadbeef sh -c"*) echo /usr/bin/mariadb-dump ;;
+  "exec -e "*) echo "-- stub dump" ;;
+  *) exit 0 ;;
+esac
