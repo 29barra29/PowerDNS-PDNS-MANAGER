@@ -405,7 +405,7 @@ and the Prometheus token again. Affected users set up 2FA again.
 
 Run commands that write only with the backend stopped and through
 `docker compose run --rm --name pdnsmgr-secrets-cli backend …`. Without `--yes` they are a dry run. The command line
-never prints values, ciphertexts or keys.
+never prints values, ciphertexts or existing keys.
 
 | Command | Purpose | Exit codes |
 |---|---|---|
@@ -586,7 +586,9 @@ If Cloudflare is a proxy in front of your own nginx: `TRUSTED_PROXY_HOPS=2`.
 - **Port 5380 not public** (`BIND_ADDR`, see [above](#where-does-the-proxy-run)), so that nobody can bypass the proxy
   and forge the proxy headers.
 - **Pass on the `Host` header** (`proxy_set_header Host $host`; default with Traefik and Caddy). Otherwise the CSRF
-  protection rejects changes made in the browser. Set `ALLOWED_ORIGINS` for differing host names.
+  protection rejects changes made in the browser. If the panel is reached through a port other than 443 (e.g.
+  `https://dns.example.com:8443`), use `$http_host` instead of `$host` in nginx: `$host` does not contain the port, and
+  even signing in fails. Set `ALLOWED_ORIGINS` for differing host names.
 - **Do not log the `Authorization` header.** With DynDNS (basic auth) and API calls it contains the token.
 
 ### DynDNS behind the proxy
@@ -1047,7 +1049,7 @@ The archives belong to `root` and only `root` can read them.
    `SECRET_ENCRYPTION_KEY=...` to `.env` (or restore `backend_data`).
 3. Start only the database and import the dump:
    ```bash
-   docker compose up -d mariadb
+   docker compose up -d --wait mariadb   # waits until the database is ready
    docker compose stop backend        # if it is already running
    docker exec -i dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -u root dns_manager' < backup.sql
    docker compose up -d

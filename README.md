@@ -49,7 +49,7 @@ Dieses README gibt den Schnellüberblick (Installation, Stack, Troubleshooting, 
 - **Zonen-Vorlagen** – NS, SOA und Standard-Records, beim Anlegen einer Zone auswählbar.
 
 **Benutzer und Sicherheit**
-- **Benutzer, Rollen und Zonenrechte** – Admin und Benutzer, je Zone „Lesen“ oder „Verwalten“; Passwort-Reset (Zufallspasswort oder Link), 2FA/Passkeys zurücksetzen, „Alle Zugänge widerrufen“, erzwungener Passwortwechsel.
+- **Benutzer, Rollen und Zonenrechte** – Admin und Benutzer, je Zone „Nur lesen“ oder „Voll“; Passwort-Reset (Zufallspasswort oder Link), 2FA/Passkeys zurücksetzen, „Alle Zugänge widerrufen“, erzwungener Passwortwechsel.
 - **Single Sign-On** – OpenID Connect (z. B. Keycloak, Authentik, Microsoft Entra ID) und LDAP/Active Directory, Rollen optional aus Gruppen, automatische Kontoanlage nur mit Einschränkung; lokaler Notfallzugang für Admins.
 - **2FA (TOTP) und Passkeys / WebAuthn** – passwortlose Anmeldung per Fingerabdruck, Gesicht oder Sicherheitsschlüssel; der private Schlüssel verlässt das Gerät nie. Für Produktion per `WEBAUTHN_RP_ID` an die Domain bindbar.
 - **Verschlüsselte Geheimnisse** – PowerDNS-API-Keys, Webhook-Secrets und -URLs, 2FA-Geheimnisse, SMTP-Passwort, Captcha- und SSO-Secrets liegen verschlüsselt in der Datenbank; Statuskarte unter Einstellungen → Sicherheit.
@@ -69,7 +69,7 @@ Dieses README gibt den Schnellüberblick (Installation, Stack, Troubleshooting, 
 - **Mehrsprachig** – Oberfläche, Meldungen des Servers und E-Mails auf Deutsch, Englisch, Serbisch, Kroatisch, Bosnisch und Ungarisch; Datumsangaben im Format der gewählten Sprache. Die Sprache wird im Profil gespeichert. Installation und Update sprechen Deutsch und Englisch.
 - **Mobile-tauglich** – einklappbare Sidebar, Tabellen scrollen horizontal.
 
-**Panel-API & Skripte:** Die Weboberfläche nutzt dieselbe REST-API unter `/api/v1`. Skripte authentifizieren sich mit einem **Panel-API-Token** im Header `Authorization: Bearer …` (Einstellungen → API & Sicherheit → „API-Token (Panel)“). Einstellungen sowie die Verwaltung von Tokens und Webhooks gehen nur mit einer Browser-Anmeldung. Endpunkte, Rechte, Fehlerformate, Webhooks, DynDNS und Metriken: [`docs/PANEL-API.md`](docs/PANEL-API.md). Optional: interaktive API unter `/docs`, wenn `DOCS_ENABLED=true` gesetzt ist.
+**Panel-API & Skripte:** Die Weboberfläche nutzt dieselbe REST-API unter `/api/v1`. Skripte authentifizieren sich mit einem **Panel-API-Token** im Header `Authorization: Bearer …` (Einstellungen → API & Sicherheit → „API-Tokens (Panel)“). Einstellungen sowie die Verwaltung von Tokens und Webhooks gehen nur mit einer Browser-Anmeldung. Endpunkte, Rechte, Fehlerformate, Webhooks, DynDNS und Metriken: [`docs/PANEL-API.md`](docs/PANEL-API.md). Optional: interaktive API unter `/docs`, wenn `DOCS_ENABLED=true` gesetzt ist.
 
 ## Was es bewusst nicht macht
 
@@ -342,7 +342,7 @@ MariaDB braucht beim allerersten Start ein paar Sekunden, bis sie healthy ist. D
 
 ### Admin-Passwort vergessen
 
-Normalfall: Ein anderer Admin setzt es unter **Benutzer → Passwort & Sicherheit** zurück. Gibt es keinen anderen Admin, hilft die Konsole:
+Normalfall: Ein anderer Admin setzt es unter **Benutzer → Passwort & Sicherheit** zurück. Gibt es keinen anderen Admin, hilft die Konsole (`neues-passwort` durch dein neues Passwort ersetzen):
 
 ```bash
 docker compose exec backend python -c "
@@ -570,8 +570,8 @@ Backend: dnspython 2.9.2, Authlib 1.9.12, joserfc 1.8.0, certifi 2026.11.20, pya
 
 Die vollständige Prüfliste mit allen Schritten steht in [INSTALL.md → Direkt nach dem Update](INSTALL.md#direkt-nach-dem-update).
 
-- **Einstellungen → Sicherheit:** Verschlüsselung aktiv, Schlüssel gesichert (Fingerprint vergleichen). Bei „Schlüssel nur im Docker-Volume“ `./update.sh --backup-key-only` und das Schlüssel-Backup-Verzeichnis getrennt vom DB-Dump sichern (bzw. die `.env`, wenn dort `SECRET_ENCRYPTION_KEY` steht). Den Klartext-Dump von vor dem Update sicher verwahren oder löschen.
-- **Roter Hinweis „Geheimnisse nicht entschlüsselbar“:** die genannten Werte neu eintragen; PowerDNS-Server mit unlesbarem Key neu eintragen und danach ihre Zonen mit den anderen Servern abgleichen (Tab „Propagation“ mit Inhaltsvergleich).
+- **Einstellungen → Sicherheit:** Verschlüsselung aktiv, Schlüssel gesichert (Fingerprint vergleichen). Liegt der Schlüssel nur im Docker-Volume, `./update.sh --backup-key-only` und das Schlüssel-Backup-Verzeichnis getrennt vom DB-Dump sichern (bzw. die `.env`, wenn dort `SECRET_ENCRYPTION_KEY` steht). Den Klartext-Dump von vor dem Update sicher verwahren oder löschen.
+- **Roter Hinweis „Einige gespeicherte Geheimnisse können nicht entschlüsselt werden …“:** die genannten Werte neu eintragen; PowerDNS-Server mit unlesbarem Key neu eintragen und danach ihre Zonen mit den anderen Servern abgleichen (Tab „Propagation“ mit Inhaltsvergleich).
 - **Einstellungen → Monitoring → Systemstatus:** keine Migrationsfehler, keine nicht geladenen Server.
 - **API-Tokens:** alle „Weitreichend“-Tokens auf die nötigen Zonen beschränken, Leserecht und Laufzeit setzen, `allow_admin` nur wo nötig. Admins prüfen in der Benutzerliste, welche Konten aktive Tokens haben, und widerrufen Unbenutztes.
 - **Webhooks:** Empfänger bekommen jetzt wirklich Zustellungen – je Webhook „Test senden“ und das Zustellprotokoll ansehen; Webhooks mit „URL unlesbar“ oder „Secret nicht lesbar“ neu eintragen; ältere Ereignis-Filter durch die Ereignis-Auswahl ersetzen.
