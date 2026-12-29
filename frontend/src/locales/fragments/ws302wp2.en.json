@@ -1,0 +1,7 @@
+{
+  "set": {
+    "zoneDetail.recordUnreadable": "{{server}} cannot return this zone: the record {{record}} contains a value that PowerDNS cannot read. It cannot be edited in the panel. Delete it with all its values through the panel's API or correct it directly on the server.",
+    "zoneDetail.zoneUnreadable": "{{server}} cannot return this zone: a record contains a value that PowerDNS cannot read. It cannot be edited in the panel. Delete it with all its values through the panel's API or correct it directly on the server."
+  },
+  "remove": []
+}

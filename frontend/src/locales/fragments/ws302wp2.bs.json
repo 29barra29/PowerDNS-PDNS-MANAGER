@@ -1,0 +1,7 @@
+{
+  "set": {
+    "zoneDetail.recordUnreadable": "{{server}} ne može prikazati ovu zonu: zapis {{record}} sadrži vrijednost koju PowerDNS ne može pročitati. U panelu se ne može mijenjati. Obrišite ga sa svim vrijednostima preko API-ja panela ili ga ispravite direktno na serveru.",
+    "zoneDetail.zoneUnreadable": "{{server}} ne može prikazati ovu zonu: jedan zapis sadrži vrijednost koju PowerDNS ne može pročitati. U panelu se ne može mijenjati. Obrišite ga sa svim vrijednostima preko API-ja panela ili ga ispravite direktno na serveru."
+  },
+  "remove": []
+}
