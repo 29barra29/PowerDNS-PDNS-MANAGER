@@ -44,7 +44,7 @@ Test; Trace ansehen mit `npx playwright show-trace <trace.zip>` auf einem Rechne
 `ui/setup-backend.log`.
 
 Typische Laufzeit auf dem Entwicklungs-Host (2 CPUs, warmer Build-Cache): UI-Smoke allein ca. 6 Minuten
-(72 Tests in 22 Specs, Stand 3.0.2), `run-e2e.sh --ui` gesamt ca. 7 Minuten (Build, Start, 20 API-Check-Module,
+(81 Tests in 24 Specs, Stand 3.0.2), `run-e2e.sh --ui` gesamt ca. 7 Minuten (Build, Start, 20 API-Check-Module,
 UI-Smoke, Abbau). Das Playwright-Image (ca. 3,5 GB entpackt) wird einmal gezogen.
 
 ## Sicherheit und Isolation
@@ -101,6 +101,8 @@ UI-Smoke, Abbau). Das Playwright-Image (ca. 3,5 GB entpackt) wird einmal gezogen
 | `20-soa-repair` | SOA-Hostmaster-Banner: Reparieren, Fokus auf Erfolgsmeldung bzw. Zonen-Ueberschrift; Wartungskarte „Alle reparieren“ mit Ergebnis je Zone, danach nichts mehr offen (3.0.1) |
 | `21-record-texts` | Umlaute in Tabelle, Filter, Formular und Loeschrueckfrage, gespeichert als `\DDD` (braucht das Backend ab 3.0.2), TXT nach Bytes zerlegt, globale Suche mit Umlauten, nur die TTL aendern bei Werten am Rand der Eingaberegeln, Punycode-Vorschlag, Fehlerbanner im Bild und mit Fokus, Warnung bei Peer ohne den bisherigen Wert (3.0.2) |
 | `22-zone-import` | Import ohne Nameserver-Eingabe, Zone schon vorhanden, Fehler und Teilerfolg (Dialog und Text bleiben), Server ohne LUA-Aenderungen in der Vorschau (3.0.2) |
+| `23-zone-errors` | Zone anlegen: auf keinem Server, Teilerfolg (Dialog und Eingaben bleiben, DNSSEC abgewaehlt), schon vorhanden; unlesbarer Eintrag im Banner der Zone loeschbar (echter Loeschaufruf), ohne Schreibrecht ohne Knopf; Server nicht erreichbar mit uebersetztem Text (3.0.2, Fehlerantworten per `page.route`) |
+| `24-layout` | Reiterleiste der Einstellungen bei 1440 und 390 px (Umbruch, Pfeilknoepfe, Tastatur), dunkle Bedienelemente, sichtbarer Fokus, keine abgeschnittenen Platzhalter in allen sechs Sprachen (3.0.2) |
 
 ## CI
 
