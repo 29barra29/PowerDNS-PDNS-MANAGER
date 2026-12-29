@@ -9,6 +9,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.i18n import Text
 from app.services.soa_repair import MAX_BULK_ZONES
 
 NAME_MAX = 255
@@ -43,10 +44,10 @@ class SoaRepairResult(BaseModel):
     zone: str
     server: str
     status: Literal["repaired", "unchanged", "error"]
-    message: str
+    message: Text
     old_rname: Optional[str] = None
     new_rname: Optional[str] = None
-    fanout: dict[str, str] = Field(default_factory=dict)
+    fanout: dict[str, Text] = Field(default_factory=dict)
     code: Optional[str] = None
     status_code: Optional[int] = None
 
@@ -66,7 +67,7 @@ class SoaIssue(BaseModel):
 class SoaScanError(BaseModel):
     server: str
     zone: Optional[str] = None
-    message: str
+    message: Text
 
 
 class SoaScanResponse(BaseModel):

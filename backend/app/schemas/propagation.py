@@ -13,6 +13,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.i18n import Text
+
 SourceKind = Literal["panel-api", "authoritative", "resolver"]
 SourceStatus = Literal["ok", "mismatch", "error", "timeout", "skipped"]
 SerialRelation = Literal["equal", "behind", "ahead"]
@@ -55,7 +57,7 @@ class PropagationSource(BaseModel):
     rcode: Optional[str] = None  # DNS: "NOERROR", "REFUSED", ...
     latency_ms: Optional[int] = None
     error_code: Optional[str] = None  # services.propagation.ERROR_TEXTS
-    error: Optional[str] = None  # deutscher Kurztext zu error_code
+    error: Optional[Text] = None  # Kurztext zu error_code
     notes: list[str] = Field(default_factory=list)  # Notiz-Codes (Frontend: propagation.note_<code>)
 
 
@@ -125,7 +127,7 @@ class MetricsTokenCreated(BaseModel):
     token: str  # Klartext, nur in dieser Antwort
     token_hint: str
     token_created_at: str
-    warning: str
+    warning: Text
 
 
 class BackgroundTaskStatus(BaseModel):
@@ -158,7 +160,7 @@ class DnsCheckHost(BaseModel):
 
 class DnsCheckFailure(DnsCheckHost):
     code: Literal["temporary", "not_found", "timeout", "error"]
-    error: str  # Meldung des Resolvers, z. B. "Temporary failure in name resolution"
+    error: Text  # Meldung des Resolvers, z. B. "Temporary failure in name resolution"
 
 
 class DnsSelfcheck(BaseModel):
@@ -176,6 +178,6 @@ class MonitoringStatus(BaseModel):
     version: str
     background: BackgroundStatus
     migration_errors: int  # Anzahl fehlgeschlagener Schema-/Datenmigrationen beim letzten Start
-    servers_not_loaded: dict[str, str]  # Servername -> Grund (z. B. "api key unreadable")
+    servers_not_loaded: dict[str, Text]  # Servername -> Grund (z. B. "api key unreadable")
     secrets: SecretsShortStatus
     dns: Optional[DnsSelfcheck] = None  # DNS-Selbsttest (3.0.1)

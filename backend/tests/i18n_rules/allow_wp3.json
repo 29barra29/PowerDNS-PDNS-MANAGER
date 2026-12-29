@@ -1,34 +1,42 @@
 {
   "app/schemas/dnssec.py": {
-    "Serial erhoehen und NOTIFY senden (nur Zonen vom Typ Master/Producer; None = ja, False = nein)": "OpenAPI-Beschreibung bzw. HTTP-Header"
+    "Serial erhoehen und NOTIFY senden (nur Zonen vom Typ Master/Producer; None = ja, False = nein)": "OpenAPI-Beschreibung (BUMP_SERIAL_DESCRIPTION), steht in keiner Antwort"
   },
   "app/schemas/propagation.py": {
-    "PropagationSource.notes": "Maschinen-Code, kein Text",
-    "MetricsSettingsOut.token_hint": "letzte Zeichen des Tokens",
-    "MetricsTokenCreated.token_hint": "letzte Zeichen des Tokens",
-    "SecretsShortStatus.fallback_reason": "Maschinen-Code, kein Text"
+    "PropagationSource.notes": "Notiz-Codes (NOTE_CODES), die Oberflaeche uebersetzt propagation.note_<code>",
+    "MetricsSettingsOut.token_hint": "letzte Zeichen des Tokens, kein Text",
+    "MetricsTokenCreated.token_hint": "letzte Zeichen des Tokens, kein Text",
+    "SecretsShortStatus.fallback_reason": "Codes key_file_unwritable/unreadable/invalid (core/secrets.py)"
   },
   "app/schemas/soa_repair.py": {
-    "SoaCheckResponse.reason": "Maschinen-Code, kein Text",
-    "SoaIssue.reason": "Maschinen-Code, kein Text"
+    "SoaCheckResponse.reason": "Codes REASON_* (services/soa_repair.py), die Oberflaeche uebersetzt soaRepair.reason*",
+    "SoaIssue.reason": "Codes REASON_* (services/soa_repair.py), die Oberflaeche uebersetzt soaRepair.reason*"
   },
   "app/services/dns_selfcheck.py": {
-    "# Used default nameservers.": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "Namensaufloesung im Backend-Container pruefen (docker exec <Backend-Container> cat /etc/resolv.conf; Abhilfe meist: Backend-Container neu starten). Siehe INSTALL.md, Troubleshooting \"Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)\".": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "name resolution": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "name or service not known": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "nodename nor servname": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "no address associated": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "getaddrinfo failed": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "# Used default nameservers.": "Vermerk von Docker in /etc/resolv.conf, wird nur gesucht",
+    "Namensaufloesung im Backend-Container pruefen (docker exec <Backend-Container> cat /etc/resolv.conf; Abhilfe meist: Backend-Container neu starten). Siehe INSTALL.md, Troubleshooting \"Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)\".": "DNS_LOG_HINT: nur Log (hier und services/captcha.py)",
+    "name resolution": "Muster fuer Fehlertexte des Betriebssystems (is_name_resolution_error)",
+    "name or service not known": "Muster fuer Fehlertexte des Betriebssystems (is_name_resolution_error)",
+    "nodename nor servname": "Muster fuer Fehlertexte des Betriebssystems (is_name_resolution_error)",
+    "no address associated": "Muster fuer Fehlertexte des Betriebssystems (is_name_resolution_error)",
+    "getaddrinfo failed": "Muster fuer Fehlertexte des Betriebssystems (is_name_resolution_error)"
+  },
+  "app/services/dnssec_parse.py": {
+    "KSK (257)": "Fachbegriff mit dem Zahlenwert aus dem DNSKEY (flags_role in GET …/ds), in jeder Sprache gleich",
+    "ZSK (256)": "Fachbegriff mit dem Zahlenwert aus dem DNSKEY (flags_role in GET …/ds), in jeder Sprache gleich",
+    "Flags {flags}": "Fachbegriff mit dem Zahlenwert aus dem DNSKEY (flags_role in GET …/ds), in jeder Sprache gleich"
+  },
+  "app/services/dnssec_service.py": {
+    "Rectify": "Name der PowerDNS-Operation, in jeder Sprache gleich"
   },
   "app/services/propagation.py": {
-    "retry after {retry_after}s": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "keine Liste": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "retry after {retry_after}s": "PropagationRateLimited: die Router antworten mit eigenem Text (retry_after)",
+    "keine Liste": "wird in _parse_resolvers sofort gefangen, danach nur Log"
   },
   "app/services/ptr.py": {
-    "unbekannte PTR-Operation {op!r}": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "unbekannte PTR-Operation {op!r}": "Programmierfehler: op ist im Code fest \"set\" oder \"remove\""
   },
   "app/services/soa_repair.py": {
-    "SOA-Inhalt nicht lesbar: {content!r}": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "SOA-Inhalt nicht lesbar: {content!r}": "unerreichbar: rname_builder prueft jeden SOA vorher mit parse_soa"
   }
 }

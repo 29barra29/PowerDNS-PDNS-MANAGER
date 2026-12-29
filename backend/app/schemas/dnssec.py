@@ -17,6 +17,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.i18n import M, Text, Tree
 from app.services import dnssec_logic as logic
 
 BUMP_SERIAL_DESCRIPTION = (
@@ -49,7 +50,7 @@ class NsecOptions(BaseModel):
     @field_validator("nsec_mode", mode="before")
     @classmethod
     def _mode(cls, v):
-        return _lower_choice(v, ("nsec", "nsec3"), "nsec_mode muss nsec oder nsec3 sein.")
+        return _lower_choice(v, ("nsec", "nsec3"), M("nsec_mode muss nsec oder nsec3 sein."))
 
     @field_validator("nsec3_iterations", mode="before")
     @classmethod
@@ -92,7 +93,7 @@ class DNSSECEnable(NsecOptions):
     @field_validator("key_model", mode="before")
     @classmethod
     def _key_model(cls, v):
-        return _lower_choice(v, ("csk", "ksk_zsk"), "key_model muss csk oder ksk_zsk sein.")
+        return _lower_choice(v, ("csk", "ksk_zsk"), M("key_model muss csk oder ksk_zsk sein."))
 
     @field_validator("algorithm", mode="before")
     @classmethod
@@ -145,7 +146,7 @@ class CryptoKeyCreate(BaseModel):
     @field_validator("keytype", mode="before")
     @classmethod
     def _keytype(cls, v):
-        return _lower_choice(v, ("csk", "ksk", "zsk"), "keytype muss csk, ksk oder zsk sein.")
+        return _lower_choice(v, ("csk", "ksk", "zsk"), M("keytype muss csk, ksk oder zsk sein."))
 
     @field_validator("algorithm", mode="before")
     @classmethod
@@ -171,7 +172,7 @@ class CryptoKeyUpdate(BaseModel):
     @model_validator(mode="after")
     def _something(self):
         if self.active is None and self.published is None:
-            raise ValueError("Bitte active und/oder published angeben.")
+            raise ValueError(M("Bitte active und/oder published angeben."))
         return self
 
 
@@ -204,7 +205,7 @@ class CryptoKeyResponse(BaseModel):
 class DsLine(BaseModel):
     ds: str
     digest_type: Optional[int] = None
-    parsed: dict = Field(default_factory=dict)
+    parsed: Tree[dict] = Field(default_factory=dict)  # algorithm_name/digest_type_name sind Texte
 
 
 class DnssecKeyInfo(BaseModel):
@@ -260,7 +261,7 @@ class PeerKeyState(BaseModel):
 class DnssecHint(BaseModel):
     code: str
     level: Literal["info", "warning", "danger"]
-    params: dict = Field(default_factory=dict)
+    params: Tree[dict] = Field(default_factory=dict)
 
 
 class AlgorithmInfo(BaseModel):
@@ -313,7 +314,7 @@ class ParentDsResolverResult(BaseModel):
     status: Literal["ok", "nodata", "nxdomain", "timeout", "servfail", "error", "skipped"]
     ds: list[str] = Field(default_factory=list)
     key_tags: list[int] = Field(default_factory=list)
-    error: Optional[str] = None
+    error: Optional[Text] = None
 
 
 class ParentDsKeyState(BaseModel):
@@ -337,7 +338,7 @@ class DnskeyCheckAddress(BaseModel):
     status: Literal["ok", "timeout", "network_error", "bad_response", "refused", "servfail", "nxdomain",
                     "not_authoritative", "error", "skipped", "ns_unresolvable"]
     key_tags: list[int] = Field(default_factory=list)
-    error: Optional[str] = None
+    error: Optional[Text] = None
 
 
 class DnskeyCheckNameserver(BaseModel):
@@ -345,7 +346,7 @@ class DnskeyCheckNameserver(BaseModel):
     serves_key_tags: list[int] = Field(default_factory=list)  # von allen antwortenden Adressen geliefert
     missing_tags: list[int] = Field(default_factory=list)
     addresses: list[DnskeyCheckAddress] = Field(default_factory=list)
-    error: Optional[str] = None
+    error: Optional[Text] = None
 
 
 class DnskeyCheckResponse(BaseModel):

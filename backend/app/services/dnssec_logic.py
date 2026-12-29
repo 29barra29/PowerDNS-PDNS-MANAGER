@@ -1,6 +1,6 @@
 """DNSSEC-Fachlogik ohne I/O (F4 5.1).
 
-Rein und ohne App-Imports ausser ``dnssec_parse``: Algorithmen und Parameter pruefen, NSEC3-Parameter
+Rein und ohne App-Imports ausser ``dnssec_parse`` und ``i18n``: Algorithmen und Parameter pruefen, NSEC3-Parameter
 parsen, PowerDNS-Versionen bewerten, Schluessel-Sichten bilden, Schutzregeln simulieren, die
 Rollover-Phase ableiten, den DS-Status je Schluessel bestimmen und die Hinweise fuer den Status bauen.
 Ausserdem ein kleiner SOA-Helfer fuer die Serial-Erhoehung nach Schluesselaenderungen [D10].
@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any, Iterable, Optional
 
+from app.i18n import M, join
 from app.services.dnssec_parse import _ALGORITHM_NAMES, parse_dnskey_rdata, parse_ds_line
 
 # ---------------------------------------------------------------------------------------------
@@ -51,21 +52,21 @@ MAX_SALT_HEX = 510
 SERIAL_MODULUS = 2 ** 32
 PRIMARY_KINDS = frozenset({"master", "primary", "producer"})  # Zonen mit Secondaries per AXFR/NOTIFY
 
-ALGORITHM_ERROR = (
+ALGORITHM_ERROR = M(
     "Algorithmus '{v}' wird nicht unterstützt. Erlaubt: ECDSAP256SHA256, ECDSAP384SHA384, ED25519, "
     "ED448, RSASHA256, RSASHA512."
 )
-BITS_RSA_ERROR = "Für RSA sind 2048, 3072 oder 4096 Bit erlaubt."
-BITS_NON_RSA_ERROR = "bits ist nur bei RSA-Algorithmen erlaubt."
-SALT_ERROR = (
+BITS_RSA_ERROR = M("Für RSA sind 2048, 3072 oder 4096 Bit erlaubt.")
+BITS_NON_RSA_ERROR = M("bits ist nur bei RSA-Algorithmen erlaubt.")
+SALT_ERROR = M(
     "Salt muss leer bzw. '-' sein oder aus Hex-Zeichen in gerader Anzahl bestehen (max. 255 Byte)."
 )
-ITERATIONS_ERROR = "NSEC3-Iterationen müssen zwischen 0 und 50 liegen (empfohlen: 0)."
-NSEC3PARAM_FORMAT_ERROR = (
+ITERATIONS_ERROR = M("NSEC3-Iterationen müssen zwischen 0 und 50 liegen (empfohlen: 0).")
+NSEC3PARAM_FORMAT_ERROR = M(
     "nsec3param muss das Format 'Algorithmus Flags Iterationen Salt' haben, z. B. '1 0 0 -'."
 )
-NSEC3PARAM_HASH_ERROR = "NSEC3-Hash-Algorithmus muss 1 (SHA-1) sein."
-NSEC3PARAM_FLAGS_ERROR = "NSEC3-Flags müssen 0 oder 1 (Opt-Out) sein."
+NSEC3PARAM_HASH_ERROR = M("NSEC3-Hash-Algorithmus muss 1 (SHA-1) sein.")
+NSEC3PARAM_FLAGS_ERROR = M("NSEC3-Flags müssen 0 oder 1 (Opt-Out) sein.")
 
 _HEX_RE = re.compile(r"^[0-9a-fA-F]+$")
 _VERSION_RE = re.compile(r"^\s*(\d+)\.(\d+)(?:\.(\d+))?")
@@ -121,7 +122,9 @@ def algorithm_label(number: Optional[int], name: Optional[str] = None) -> str:
     for mnemonic, n in PDNS_ALGORITHM_NUMBERS.items():
         if n == number:
             return f"{name or mnemonic} ({number})"
-    return f"{name or 'Algorithmus'} ({number})"
+    if name:
+        return f"{name} ({number})"
+    return M("Algorithmus ({number})", number=number)
 
 
 def is_rsa(algorithm: str) -> bool:
@@ -328,18 +331,18 @@ def key_view_from_pdns(raw: dict) -> KeyView:
 # ---------------------------------------------------------------------------------------------
 PROTECTION_CODES = ("last_active_key", "last_active_sep", "last_published_sep")
 PROTECTION_MESSAGES = {
-    "last_active_key": (
+    "last_active_key": M(
         "Schlüssel {key_id} ist der letzte aktive Schlüssel der Zone. Ohne aktiven Schlüssel ist die Zone nicht "
         "mehr signiert – solange beim Registrar ein DS steht, liefern validierende Resolver SERVFAIL. Zum "
         "Abschalten „DNSSEC deaktivieren“ verwenden (DS vorher beim Registrar entfernen) oder mit force=true "
         "erzwingen."
     ),
-    "last_active_sep": (
+    "last_active_sep": M(
         "Schlüssel {key_id} ist der letzte aktive KSK/CSK. Der DS beim Registrar zeigt auf einen solchen "
         "Schlüssel – ohne ihn schlägt die Validierung fehl. Erst einen neuen KSK/CSK aktivieren (Rollover) "
         "oder mit force=true erzwingen."
     ),
-    "last_published_sep": (
+    "last_published_sep": M(
         "Schlüssel {key_id} ist der letzte veröffentlichte aktive KSK/CSK. Ohne ihn im DNSKEY-RRset schlägt "
         "die Validierung fehl. Erst einen Ersatz veröffentlichen oder mit force=true erzwingen."
     ),
@@ -522,7 +525,7 @@ def build_hints(*, keys: list[KeyView], meta: dict, nsec: dict, supports_publish
     deprecated = sorted({k.algorithm_number for k in keys
                          if k.active and k.algorithm_number in DEPRECATED_ALGORITHM_NUMBERS})
     if deprecated:
-        add("deprecated_algorithm", "danger", algorithm=", ".join(algorithm_label(n) for n in deprecated))
+        add("deprecated_algorithm", "danger", algorithm=join(", ", [algorithm_label(n) for n in deprecated]))
     if (nsec or {}).get("mode") == "nsec3":
         it = nsec.get("iterations")
         if isinstance(it, int) and it > NSEC3_WARN_ITERATIONS:
@@ -580,7 +583,7 @@ def bump_soa_content(content: str) -> tuple[str, int, int]:
     """
     parts = (content or "").split()
     if len(parts) != 7 or not parts[2].isdigit():
-        raise ValueError(f"SOA-Inhalt nicht lesbar: {content!r}")
+        raise ValueError(M("SOA-Inhalt nicht lesbar: {content!r}", content=content))
     old = int(parts[2]) % SERIAL_MODULUS
     new = (old + 1) % SERIAL_MODULUS or 1
     parts[2] = str(new)

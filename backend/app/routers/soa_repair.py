@@ -34,6 +34,7 @@ from app.core.auth import (
 )
 from app.core.database import DbRead, DbWrite
 from app.core.names import normalize_zone_name
+from app.i18n import M
 from app.models.models import User
 from app.schemas.soa_repair import (
     SoaBulkRequest,
@@ -51,7 +52,7 @@ ROUTER_ORDER = 57
 
 router = APIRouter(prefix="/zones", tags=["SOA-Reparatur"])
 
-MSG_BULK_INTERNAL = "Interner Fehler bei der Reparatur – Details im Server-Log."
+MSG_BULK_INTERNAL = M("Interner Fehler bei der Reparatur – Details im Server-Log.")
 
 
 def _http_error(exc: svc.SoaRepairError) -> HTTPException:
