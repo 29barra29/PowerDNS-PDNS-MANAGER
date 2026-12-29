@@ -50,6 +50,31 @@ test.describe('Texte in Record-Werten', () => {
     await expect(page.getByText(t('zoneDetail.recordDeleted', { type: 'TXT', name: bare(name) }))).toBeVisible()
   })
 
+  test('gespeicherte Werte am Rand der Eingaberegeln: nur die TTL aendern geht', async ({ page, adminApi }) => {
+    const zone = uniqueZone('ui-ttlonly')
+    zones.push(zone)
+    await adminApi.createZone(zone)
+    // Text, der selbst mit " beginnt, und ein DNAME-Ziel nach RFC 2317 (kein Hostname)
+    const cases = [
+      { type: 'TXT', name: `zitat.${zone}`, wire: '"\\"hallo\\" welt"', shown: 'hallo' },
+      { type: 'DNAME', name: `netz.${zone}`, wire: '0/25.2.0.192.in-addr.arpa.', shown: '0/25.2.0.192' },
+    ]
+    for (const srv of ['ns1', 'ns2']) for (const c of cases) await pdns.replace(srv, zone, c.name, c.type, [c.wire])
+
+    await page.goto(zonePath(zone))
+    for (const c of cases) {
+      await rowWith(page, c.shown).getByRole('button', { name: t('zoneDetail.edit') }).click()
+      const edit = dialog(page, t('zoneDetail.editRecord'))
+      await edit.locator('#record-ttl').fill('7200')
+      await edit.getByRole('button', { name: exact(t('common.save')) }).click()
+      await expect(page.getByText(t('zoneDetail.recordUpdated', { type: c.type, name: bare(c.name) }))).toBeVisible()
+      for (const srv of ['ns1', 'ns2']) {
+        const stored = (await adminApi.records(srv, zone)).filter((r) => r.name === c.name && r.type === c.type)
+        expect(stored.map((r) => [r.content, r.ttl]), srv).toEqual([[c.wire, 7200]])
+      }
+    }
+  })
+
   // Braucht das Backend ab 3.0.2: Es schreibt Umlaute als \DDD (vorher: 5.1 lehnt ab, 4.9/5.0 speichern UTF-8 roh)
   test('TXT mit Umlauten anlegen: in PowerDNS als \\DDD, lange Texte in Teilen zu hoechstens 255 Byte', async ({ page, adminApi }) => {
     const zone = uniqueZone('ui-txtnew')
@@ -83,6 +108,12 @@ test.describe('Texte in Record-Werten', () => {
     const edit = dialog(page, t('zoneDetail.editRecord'))
     await expect(field(edit, t('zoneDetail.fieldText'))).toHaveValue('ü'.repeat(200))
     await page.keyboard.press('Escape')
+
+    // Globale Suche: PowerDNS vergleicht mit \\DDD, der Nutzer sucht mit Umlauten
+    await page.goto('/search')
+    await page.getByPlaceholder(t('search.placeholder')).fill('Grüße')
+    await page.getByRole('button', { name: exact(t('search.button')) }).click()
+    await expect(page.locator('tbody tr').filter({ hasText: `kurz.${bare(zone)}` })).toHaveCount(1)
   })
 
   test('Umlaute in Name und Ziel: Punycode-Vorschlag statt Fehler von PowerDNS', async ({ page, adminApi }) => {
