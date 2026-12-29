@@ -111,7 +111,7 @@ def test_env_key_invalid_aborts_without_leaking_value(bad):
     # deutscher Block mit Doku-Link, darunter der englische mit eigenem Link
     log = exc.log_lines()
     assert log[0] == "==== PDNS Manager: Start abgebrochen – Schlüssel ungültig (KEY_INVALID) ===="
-    assert log[2:4] == [f"Doku: {DOCS_URL}", "==== PDNS Manager: startup aborted – invalid key (KEY_INVALID) ===="]
+    assert log[2:4] == [f"Doku: {DOCS_URL}", "==== PDNS Manager: Start aborted – invalid key (KEY_INVALID) ===="]
     assert log[-1] == f"Docs: {DOCS_URL_EN}" and f"set: {len(bad.strip())} characters" in log[4]
 
 

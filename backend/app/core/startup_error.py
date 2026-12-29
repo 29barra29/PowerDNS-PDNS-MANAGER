@@ -33,7 +33,7 @@ class StartupError(RuntimeError):
         if self.docs_url:
             out.append(f"Doku: {self.docs_url}")
         reason = f" – {self.title_en}" if self.title_en else ""
-        out += [f"==== PDNS Manager: startup aborted{reason} ({self.code}) ====", *self.lines_en]
+        out += [f"==== PDNS Manager: Start aborted{reason} ({self.code}) ====", *self.lines_en]
         if self.docs_url_en:
             out.append(f"Docs: {self.docs_url_en}")
         return out

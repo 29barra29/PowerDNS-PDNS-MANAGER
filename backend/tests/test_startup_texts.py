@@ -45,7 +45,7 @@ def test_startup_abort_is_german_then_english(code, cfg, state, encrypted):
         secret_store._decide(cfg, state, encrypted)
     de, en = _blocks(ei.value)
     assert de[0].startswith("==== PDNS Manager: Start abgebrochen – ") and de[0].endswith(f"({code}) ====")
-    assert en[0].startswith("==== PDNS Manager: startup aborted – ") and en[0].endswith(f"({code}) ====")
+    assert en[0].startswith("==== PDNS Manager: Start aborted – ") and en[0].endswith(f"({code}) ====")
     assert not ASCII_UMLAUT.search("\n".join(de[:-1])), de       # letzte Zeile: Doku-Link
     assert not GERMAN.search("\n".join(en)) and "Datei ist leer" not in "\n".join(en), en
     # beide Bloecke sind fuer sich vollstaendig: gleich viele Zeilen, dieselben Befehle
@@ -59,7 +59,7 @@ def test_startup_error_without_english_text_still_names_the_code():
     assert exc.log_lines() == [
         "==== PDNS Manager: Start abgebrochen – Datenbankschema unvollständig (SCHEMA_INCOMPLETE) ====",
         "Spalte x.y fehlt",
-        "==== PDNS Manager: startup aborted (SCHEMA_INCOMPLETE) ====",
+        "==== PDNS Manager: Start aborted (SCHEMA_INCOMPLETE) ====",
     ]
 
 
