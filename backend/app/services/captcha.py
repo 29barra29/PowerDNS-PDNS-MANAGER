@@ -35,6 +35,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import is_unreadable
+from app.i18n import M, N, join
 from app.services.system_settings import get_settings, set_settings
 
 logger = logging.getLogger(__name__)
@@ -80,25 +81,25 @@ CODE_MISSING_TOKEN = "captcha_missing_token"
 CODE_CONFIG = "captcha_config"                    # unbekannter Provider bzw. Secret fehlt
 UNAVAILABLE_CODES = frozenset({CODE_UNREACHABLE, CODE_TIMEOUT, CODE_PROVIDER_ERROR, CODE_INVALID_RESPONSE, CODE_ERROR})
 
-MSG_UNREACHABLE = (
+MSG_UNREACHABLE = M(
     "Captcha-Dienst nicht erreichbar: Der Server kann den Captcha-Anbieter nicht erreichen "
     "(Netzwerk/DNS des Servers pruefen)."
 )
-MSG_TIMEOUT = (
+MSG_TIMEOUT = M(
     "Captcha-Dienst antwortet nicht: Der Captcha-Anbieter hat nicht rechtzeitig geantwortet "
     "(Netzwerk/DNS des Servers pruefen)."
 )
-MSG_PROVIDER_ERROR = "Captcha-Dienst gestoert: Der Captcha-Anbieter hat mit HTTP {status} geantwortet."
-MSG_INVALID_RESPONSE = "Captcha-Dienst gestoert: Der Captcha-Anbieter hat keine gueltige Antwort geliefert."
-MSG_ERROR = "Captcha konnte nicht geprueft werden (unerwarteter Fehler)."
-MSG_EXPIRED = "Captcha ist abgelaufen oder ungueltig - bitte nochmal probieren"
-MSG_REJECTED = "Captcha-Pruefung fehlgeschlagen"
-MSG_MISSING_TOKEN = "Captcha-Token fehlt"
-MSG_MISSING_SECRET = "Captcha-Secret fehlt in den Einstellungen"
+MSG_PROVIDER_ERROR = M("Captcha-Dienst gestoert: Der Captcha-Anbieter hat mit HTTP {status} geantwortet.")
+MSG_INVALID_RESPONSE = M("Captcha-Dienst gestoert: Der Captcha-Anbieter hat keine gueltige Antwort geliefert.")
+MSG_ERROR = M("Captcha konnte nicht geprueft werden (unerwarteter Fehler).")
+MSG_EXPIRED = M("Captcha ist abgelaufen oder ungueltig - bitte nochmal probieren")
+MSG_REJECTED = M("Captcha-Pruefung fehlgeschlagen")
+MSG_MISSING_TOKEN = M("Captcha-Token fehlt")
+MSG_MISSING_SECRET = M("Captcha-Secret fehlt in den Einstellungen")
 
 # Zusatz fuer Nutzer (Login, Registrierung, Passwort vergessen) bei Stoerungen auf Serverseite
-_HINT_ADMIN = " Bitte den Administrator informieren."
-_HINT_RETRY = " Bitte spaeter erneut versuchen oder den Administrator informieren."
+_HINT_ADMIN = M("Bitte den Administrator informieren.")
+_HINT_RETRY = M("Bitte spaeter erneut versuchen oder den Administrator informieren.")
 _USER_HINTS = {
     CODE_UNREACHABLE: _HINT_ADMIN,
     CODE_ERROR: _HINT_ADMIN,
@@ -153,7 +154,7 @@ async def save_captcha_settings(
     """
     provider = (provider or PROVIDER_NONE).strip().lower()
     if provider not in PROVIDERS:
-        raise ValueError(f"Unbekannter Captcha-Provider: {provider!r}")
+        raise ValueError(M("Unbekannter Captcha-Provider: {provider!r}", provider=provider))
 
     pairs = {
         KEY_PROVIDER: provider,
@@ -198,7 +199,7 @@ def _log_unreadable_secret() -> None:
 class CaptchaCheck:
     """Ergebnis von ``check_captcha_token``.
 
-    ``message`` ist die deutsche Kernmeldung, ``code`` einer der ``CODE_*``-Werte, ``detail`` eine technische
+    ``message`` ist die Kernmeldung (``Msg``), ``code`` einer der ``CODE_*``-Werte, ``detail`` eine technische
     Zusatzinfo fuer Admins und Logs (Host, Resolver- bzw. HTTP-Fehler) – nie Secret oder Token.
     """
 
@@ -217,7 +218,9 @@ class CaptchaCheck:
         """Meldung fuer Login/Registrierung/Passwort vergessen (ohne technische Details)."""
         if self.ok:
             return None
-        return f"{self.message or MSG_REJECTED}{_USER_HINTS.get(self.code or '', '')}"
+        base = self.message or MSG_REJECTED
+        hint = _USER_HINTS.get(self.code or "")
+        return join(" ", [base, hint]) if hint else base
 
     @property
     def admin_message(self) -> Optional[str]:
@@ -225,7 +228,7 @@ class CaptchaCheck:
         if self.ok:
             return None
         base = self.message or MSG_REJECTED
-        return f"{base} Details: {self.detail}" if self.detail else base
+        return M("{meldung} Details: {detail}", meldung=base, detail=self.detail) if self.detail else base
 
 
 def set_transport_for_tests(transport: Optional[httpx.AsyncBaseTransport]) -> None:
@@ -292,11 +295,11 @@ def _unreachable(provider: str, host: str, exc: BaseException) -> CaptchaCheck:
                      "Captcha-Anbieter %s nicht erreichbar (provider=%s): %s – Namensaufloesung gescheitert. %s",
                      host, provider, text, DNS_LOG_HINT)
         return CaptchaCheck(False, MSG_UNREACHABLE, CODE_UNREACHABLE,
-                            f"{host}: Namensaufloesung fehlgeschlagen ({text})")
+                            M("{host}: Namensaufloesung fehlgeschlagen ({fehler})", host=host, fehler=text))
     _log_failure(CODE_UNREACHABLE, logging.ERROR,
                  "Captcha-Anbieter %s nicht erreichbar (provider=%s): %s – Netzwerk, Firewall bzw. Proxy des Servers "
                  "pruefen (Hinweise: INSTALL.md, Troubleshooting \"DNS im Container\").", host, provider, text)
-    return CaptchaCheck(False, MSG_UNREACHABLE, CODE_UNREACHABLE, f"{host}: {text}")
+    return CaptchaCheck(False, MSG_UNREACHABLE, CODE_UNREACHABLE, N("{host}: {fehler}", host=host, fehler=text))
 
 
 async def check_captcha_token(
@@ -314,7 +317,7 @@ async def check_captcha_token(
     if provider == PROVIDER_NONE:
         return CaptchaCheck(True)
     if provider not in _VERIFY_URLS:
-        return CaptchaCheck(False, f"Unbekannter Captcha-Provider: {provider}", CODE_CONFIG)
+        return CaptchaCheck(False, M("Unbekannter Captcha-Provider: {provider}", provider=provider), CODE_CONFIG)
     if not secret_key:
         return CaptchaCheck(False, MSG_MISSING_SECRET, CODE_CONFIG)
     if not token:
@@ -334,19 +337,20 @@ async def check_captcha_token(
         _log_failure(CODE_TIMEOUT, logging.WARNING, "Captcha-Verify Timeout (provider=%s, host=%s, %s) – %s",
                      provider, host, type(exc).__name__, "Netzwerk/DNS des Servers pruefen")
         return CaptchaCheck(False, MSG_TIMEOUT, CODE_TIMEOUT,
-                            f"{host}: keine Antwort innerhalb von {_VERIFY_TIMEOUT:g} s ({type(exc).__name__})")
+                            M("{host}: keine Antwort innerhalb von {sekunden:g} s ({typ})", host=host,
+                              sekunden=_VERIFY_TIMEOUT, typ=type(exc).__name__))
     except httpx.TransportError as exc:
         return _unreachable(provider, host, exc)
     except Exception as exc:  # noqa: BLE001 - fail-closed, mit Log
         _log_failure(CODE_ERROR, logging.ERROR, "Captcha-Verify Fehler (provider=%s, host=%s): %s: %s",
                      provider, host, type(exc).__name__, _exc_text(exc))
-        return CaptchaCheck(False, MSG_ERROR, CODE_ERROR, f"{host}: {type(exc).__name__}")
+        return CaptchaCheck(False, MSG_ERROR, CODE_ERROR, N("{host}: {typ}", host=host, typ=type(exc).__name__))
 
     if not response.is_success:  # 3xx/4xx/5xx (Redirects werden nicht verfolgt)
         _log_failure(CODE_PROVIDER_ERROR, logging.WARNING, "Captcha-Anbieter %s antwortet mit HTTP %s (provider=%s)",
                      host, response.status_code, provider)
         return CaptchaCheck(False, MSG_PROVIDER_ERROR.format(status=response.status_code), CODE_PROVIDER_ERROR,
-                            f"{host}: HTTP {response.status_code}")
+                            N("{host}: HTTP {status}", host=host, status=response.status_code))
     try:
         data = response.json()
     except ValueError:  # json.JSONDecodeError und Decodierfehler
@@ -357,7 +361,8 @@ async def check_captcha_token(
                      "Captcha-Anbieter %s liefert keine gueltige JSON-Antwort (provider=%s, HTTP %s, %s)",
                      host, provider, response.status_code, ctype)
         return CaptchaCheck(False, MSG_INVALID_RESPONSE, CODE_INVALID_RESPONSE,
-                            f"{host}: HTTP {response.status_code}, Antwort ist kein JSON-Objekt ({_short(ctype, 60)})")
+                            M("{host}: HTTP {status}, Antwort ist kein JSON-Objekt ({typ})", host=host,
+                              status=response.status_code, typ=_short(ctype, 60)))
 
     if data.get("success") is True:
         return CaptchaCheck(True)
@@ -371,7 +376,8 @@ async def check_captcha_token(
            for c in error_codes):
         return CaptchaCheck(False, MSG_EXPIRED, CODE_EXPIRED)
     codes = ", ".join(_short(c, 60) for c in error_codes[:5])
-    return CaptchaCheck(False, MSG_REJECTED, CODE_REJECTED, f"Fehlercodes des Anbieters: {codes}" if codes else None)
+    return CaptchaCheck(False, MSG_REJECTED, CODE_REJECTED,
+                        M("Fehlercodes des Anbieters: {codes}", codes=codes) if codes else None)
 
 
 async def verify_captcha_token(

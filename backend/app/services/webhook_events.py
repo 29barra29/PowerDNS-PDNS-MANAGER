@@ -13,6 +13,7 @@ from datetime import date, datetime
 from typing import Any, Iterable, Optional
 
 from app.core.config import settings
+from app.i18n import M
 
 PAYLOAD_VERSION = 2
 
@@ -66,13 +67,13 @@ def normalize_event_filters(events: Optional[Iterable[Any]]) -> list[str]:
     if not out or "*" in out:
         return ["*"]
     if len(out) > MAX_FILTERS:
-        raise ValueError(f"Höchstens {MAX_FILTERS} Ereignisfilter erlaubt")
+        raise ValueError(M("Höchstens {n} Ereignisfilter erlaubt", n=MAX_FILTERS))
     for e in out:
         if e in EVENT_CATEGORIES or e in SUBSCRIBABLE_EVENTS:
             continue
         if e.endswith(".*") and e[:-2] in EVENT_CATEGORIES:
             continue
-        raise ValueError(f"Unbekanntes Ereignis: {e}")
+        raise ValueError(M("Unbekanntes Ereignis: {ereignis}", ereignis=e))
     return out
 
 

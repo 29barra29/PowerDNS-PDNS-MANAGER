@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends
 
 from app.core.auth import get_admin_session_user
 from app.core.database import DbRead, DbWrite
+from app.i18n import M
 from app.models.models import User
 from app.schemas.lua import LuaSettingsResponse, LuaSettingsUpdate
 from app.services import lua_records
@@ -44,4 +45,4 @@ async def update_lua_settings(body: LuaSettingsUpdate, db: DbWrite, admin: User 
         await set_setting(db, lua_records.LUA_POLICY_KEY, new)
         await write_audit(db, "LUA_SETTINGS_UPDATE", "settings", "lua", user_id=admin.id,
                           details={"changed": {"policy": {"from": old, "to": new}}})
-    return {"message": "LUA-Einstellungen gespeichert", "settings": {"policy": new}}
+    return {"message": M("LUA-Einstellungen gespeichert"), "settings": {"policy": new}}

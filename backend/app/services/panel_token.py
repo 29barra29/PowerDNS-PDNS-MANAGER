@@ -20,6 +20,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from app.core.auth import PANEL_TOKEN_PREFIX
 from app.core.names import normalize_zone_name
 from app.core.timeutil import iso_utc, to_naive_utc, utcnow
+from app.i18n import M
 from app.models.models import PanelToken, UserZoneAccess
 
 PERMISSIONS = ("manage", "read")
@@ -58,22 +59,22 @@ def normalize_scope_zones(zones: Optional[Iterable[str]]) -> Optional[list[str]]
         original = "" if raw is None else str(raw)
         z = original.strip()
         if not z:
-            raise ValueError(f"Ungültiger Zonenname: {original}")
+            raise ValueError(M("Ungültiger Zonenname: {name}", name=original))
         if not z.isascii():
             try:
                 z = z.rstrip(".").encode("idna").decode("ascii")
             except UnicodeError as exc:
-                raise ValueError(f"Ungültiger Zonenname: {original}") from exc
+                raise ValueError(M("Ungültiger Zonenname: {name}", name=original)) from exc
         z = normalize_zone_name(z)
         if not ZONE_NAME_RE.match(z):
-            raise ValueError(f"Ungültiger Zonenname: {original}")
+            raise ValueError(M("Ungültiger Zonenname: {name}", name=original))
         out.add(z)
     if not out:
         raise ValueError(
-            "Mindestens eine Zone angeben – oder scope_zones weglassen bzw. null senden (= alle Zonen)"
+            M("Mindestens eine Zone angeben – oder scope_zones weglassen bzw. null senden (= alle Zonen)")
         )
     if len(out) > MAX_SCOPE_ZONES:
-        raise ValueError(f"Maximal {MAX_SCOPE_ZONES} Zonen pro Token")
+        raise ValueError(M("Maximal {n} Zonen pro Token", n=MAX_SCOPE_ZONES))
     return sorted(out)
 
 

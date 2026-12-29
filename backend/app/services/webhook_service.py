@@ -24,13 +24,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.i18n import M
 from app.models.models import Webhook
 
 logger = logging.getLogger(__name__)
 
 SIG_HEADER = "X-DNS-Manager-Signature"
 MAX_WEBHOOKS_PER_USER = 20
-PRIVATE_WEBHOOK_ERROR = (
+PRIVATE_WEBHOOK_ERROR = M(
     "Webhook-Ziel darf nicht auf localhost, private IPs oder interne Netze zeigen "
     "(WEBHOOK_ALLOW_PRIVATE_URLS=true nur setzen, wenn du das bewusst brauchst)."
 )
@@ -114,14 +115,14 @@ def _resolve_checked(url: str) -> tuple[str, list[str], bool]:
         try:
             host = host.encode("idna").decode("ascii")  # Umlaut-Domains -> A-Label (Host-Header/SNI)
         except (UnicodeError, ValueError) as exc:
-            raise ValueError(f"Ungültiger Webhook-Host: {host}") from exc
+            raise ValueError(M("Ungültiger Webhook-Host: {host}", host=host)) from exc
         try:
             infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
             for info in infos:
                 if info[4][0] not in candidates:
                     candidates.append(info[4][0])
         except socket.gaierror as exc:
-            raise WebhookResolveError(f"Webhook-Host konnte nicht aufgelöst werden: {host}") from exc
+            raise WebhookResolveError(M("Webhook-Host konnte nicht aufgelöst werden: {host}", host=host)) from exc
     for raw_ip in candidates:
         if _is_blocked_ip(ipaddress.ip_address(raw_ip)):
             raise WebhookTargetBlocked(PRIVATE_WEBHOOK_ERROR)
@@ -133,7 +134,7 @@ def validate_webhook_url(url: str) -> str:
     value = (url or "").strip()
     parsed = urlparse(value)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("URL muss mit http:// oder https:// beginnen")
+        raise ValueError(M("URL muss mit http:// oder https:// beginnen"))
     if settings.WEBHOOK_ALLOW_PRIVATE_URLS:
         return value
     _resolve_checked(value)

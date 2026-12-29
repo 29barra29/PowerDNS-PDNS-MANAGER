@@ -1,17 +1,17 @@
 {
   "app/routers/dyndns.py": {
-    "Basic realm=\"PDNS Manager DynDNS\", charset=\"UTF-8\"": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "Basic realm=\"PDNS Manager DynDNS\", charset=\"UTF-8\", Bearer": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "zu gross": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "kein Objekt": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "Basic realm=\"PDNS Manager DynDNS\", charset=\"UTF-8\"": "Header WWW-Authenticate (Protokoll), kein Meldungstext",
+    "Basic realm=\"PDNS Manager DynDNS\", charset=\"UTF-8\", Bearer": "Header WWW-Authenticate (Protokoll), kein Meldungstext",
+    "zu gross": "interner ValueError, wird sofort abgefangen; die Antwort ist MSG_BAD_JSON",
+    "kein Objekt": "interner ValueError, wird sofort abgefangen; die Antwort ist MSG_BAD_JSON"
   },
   "app/routers/settings.py": {
-    "PowerDNS Admin Panel": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "Created by GemTec Games • Barra": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "api key unreadable": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "api key empty": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "API-Key nicht entschluesselbar": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "SMTP-Test fehlgeschlagen": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "PowerDNS Admin Panel": "Standard-Branding der Login-Seite (Eigenname, vom Admin aenderbar), wie bisher in jeder Sprache gleich",
+    "Created by GemTec Games • Barra": "Standard-Branding der Login-Seite (Eigenname, vom Admin aenderbar), wie bisher in jeder Sprache gleich",
+    "api key unreadable": "Grund fuer pdns_client.mark_unloaded, Teil der API (\"skipped (not loaded: <grund>)\"); uebersetzt wird er dort",
+    "api key empty": "Grund fuer pdns_client.mark_unloaded, Teil der API (\"skipped (not loaded: <grund>)\"); uebersetzt wird er dort",
+    "API-Key nicht entschluesselbar": "steht nur im Audit-Eintrag, bleibt deutsch (die Antwort ist REVEAL_UNREADABLE_DETAIL)",
+    "SMTP-Test fehlgeschlagen": "steht nur im Audit-Eintrag, bleibt deutsch",
     "PDNS Manager": "Produktname"
   },
   "app/schemas/dyndns.py": {
@@ -19,6 +19,9 @@
   },
   "app/schemas/webhooks.py": {
     "DeliveryOut.last_error": "gespeicherter Zustellfehler, bleibt deutsch (Seite zeigt last_error_code)"
+  },
+  "app/services/access_revocation.py": {
+    "Webhook deaktiviert (Zugänge des Besitzers widerrufen)": "wird nur in webhook_deliveries.last_error gespeichert, bleibt deutsch (Seite zeigt last_error_code)"
   },
   "app/services/captcha.py": {
     " (%d gleiche Meldungen in der letzten Minute unterdrueckt)": "Log-Text fuer den Betreiber",
@@ -34,18 +37,25 @@
     "DynDNS-Anmeldung fehlgeschlagen": "steht nur im Audit-Eintrag, bleibt deutsch"
   },
   "app/services/email_service.py": {
-    "PDNS Manager": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "PDNS Manager": "Produktname (Standard-Absendername)"
   },
   "app/services/panel_token.py": {
-    "permission muss manage oder read sein": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "permission muss manage oder read sein": "Schutz gegen falsche interne Aufrufe; die API prueft permission vorher im Schema (422)"
   },
   "app/services/webhook_outbox.py": {
-    "Test-Zustellung aus PDNS Manager": "Text in der Webhook-Nutzlast (extern)"
+    "Test-Zustellung aus PDNS Manager": "Text in der Webhook-Nutzlast (extern)",
+    "Webhook deaktiviert": "wird nur in webhook_deliveries.last_error gespeichert, bleibt deutsch (Seite zeigt last_error_code)"
   },
   "app/services/webhook_sender.py": {
-    "application/json; charset=utf-8": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "application/json; charset=utf-8": "HTTP-Header Content-Type"
   },
   "app/services/webhook_service.py": {
     "sha256={hmac.new((secret or '').encode('utf-8'), raw, hashlib.sha256).hexdigest()}": "technischer Wert (Dateiname, Kennung, Signatur)"
+  },
+  "app/services/webhook_worker.py": {
+    "Zustellung unterbrochen (Neustart oder Zeitüberschreitung)": "wird nur in webhook_deliveries.last_error gespeichert, bleibt deutsch (Seite zeigt last_error_code)",
+    "Webhook gelöscht": "wird nur in webhook_deliveries.last_error gespeichert, bleibt deutsch (Seite zeigt last_error_code)",
+    "Webhook deaktiviert": "wird nur in webhook_deliveries.last_error gespeichert, bleibt deutsch (Seite zeigt last_error_code)",
+    "Besitzer deaktiviert oder gelöscht": "wird nur in webhook_deliveries.last_error gespeichert, bleibt deutsch (Seite zeigt last_error_code)"
   }
 }

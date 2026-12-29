@@ -32,6 +32,7 @@ from typing import Iterable, List, Optional, Tuple
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.i18n import M
 from app.models.models import AcmeToken, ServerConfig
 from app.services.pdns_client import pdns_manager, PowerDNSAPIError
 
@@ -123,11 +124,11 @@ async def create_token(
     """
     name = (name or "").strip()
     if not name:
-        raise ValueError("Token-Name darf nicht leer sein")
+        raise ValueError(M("Token-Name darf nicht leer sein"))
     zones = [normalize_zone(z) for z in (allowed_zones or []) if z and z.strip()]
     zones = [z for z in zones if z]
     if not zones:
-        raise ValueError("Mindestens eine erlaubte Zone angeben")
+        raise ValueError(M("Mindestens eine erlaubte Zone angeben"))
 
     plaintext = generate_token()
     row = AcmeToken(
@@ -250,14 +251,14 @@ async def present_challenge(
     target_fqdn = normalize_fqdn(fqdn)
     zone = find_matching_zone(target_fqdn, allowed_zones)
     if not zone:
-        raise PermissionError(f"Domain {target_fqdn!r} liegt in keiner erlaubten Zone")
+        raise PermissionError(M("Domain {domain!r} liegt in keiner erlaubten Zone", domain=target_fqdn))
 
     record_name = ACME_CHALLENGE_PREFIX + target_fqdn  # ``_acme-challenge.smtp.example.org.``
     new_value = _txt_value(validation)
 
     clients = await _writable_clients_for_zone(db, zone)
     if not clients:
-        raise RuntimeError(f"Keine schreibfaehigen PowerDNS-Server fuer Zone {zone}")
+        raise RuntimeError(M("Keine schreibfaehigen PowerDNS-Server fuer Zone {zone}", zone=zone))
 
     results = []
     for server_name, client in clients:
@@ -289,7 +290,7 @@ async def present_challenge(
             results.append({"server": server_name, "ok": False, "error": exc.detail})
 
     if not any(r["ok"] for r in results):
-        raise RuntimeError(f"ACME-TXT konnte auf keinem Server gesetzt werden: {results}")
+        raise RuntimeError(M("ACME-TXT konnte auf keinem Server gesetzt werden: {ergebnisse}", ergebnisse=results))
 
     return {
         "zone": zone,
@@ -315,7 +316,7 @@ async def cleanup_challenge(
     target_fqdn = normalize_fqdn(fqdn)
     zone = find_matching_zone(target_fqdn, allowed_zones)
     if not zone:
-        raise PermissionError(f"Domain {target_fqdn!r} liegt in keiner erlaubten Zone")
+        raise PermissionError(M("Domain {domain!r} liegt in keiner erlaubten Zone", domain=target_fqdn))
 
     record_name = ACME_CHALLENGE_PREFIX + target_fqdn
     drop_value = _txt_value(validation)

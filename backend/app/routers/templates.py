@@ -14,6 +14,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from app.core.timeutil import iso_utc
 from app.core.database import DbRead, DbWrite
 from app.core.auth import get_current_user, get_admin_user
+from app.i18n import M
 from app.models.models import ZoneTemplate, User
 from pydantic import BaseModel, Field, model_validator
 from typing import Optional
@@ -111,7 +112,7 @@ async def create_template(
     # Check for duplicate name
     existing = await db.execute(select(ZoneTemplate).where(ZoneTemplate.name == data.name))
     if existing.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail=f"Vorlage '{data.name}' existiert bereits")
+        raise HTTPException(status_code=409, detail=M("Vorlage '{name}' existiert bereits", name=data.name))
     
     # If this is set as default, unset other defaults
     if data.is_default:
@@ -139,7 +140,7 @@ async def create_template(
     db.add(template)
     await db.flush()  # ID vergeben; Commit macht DbWrite vor dem Senden der Antwort
     
-    return {"message": f"Vorlage '{data.name}' erstellt", "id": template.id}
+    return {"message": M("Vorlage '{name}' erstellt", name=data.name), "id": template.id}
 
 
 @router.put("/{template_id}")
@@ -154,7 +155,7 @@ async def update_template(
     result = await db.execute(select(ZoneTemplate).where(ZoneTemplate.id == template_id))
     template = result.scalar_one_or_none()
     if not template:
-        raise HTTPException(status_code=404, detail="Vorlage nicht gefunden")
+        raise HTTPException(status_code=404, detail=M("Vorlage nicht gefunden"))
     
     # If this is set as default, unset other defaults
     if data.is_default:
@@ -193,7 +194,7 @@ async def update_template(
     flag_modified(template, "records")
     await db.flush()
     
-    return {"message": f"Vorlage '{template.name}' aktualisiert"}
+    return {"message": M("Vorlage '{name}' aktualisiert", name=template.name)}
 
 
 @router.delete("/{template_id}")
@@ -207,10 +208,10 @@ async def delete_template(
     result = await db.execute(select(ZoneTemplate).where(ZoneTemplate.id == template_id))
     template = result.scalar_one_or_none()
     if not template:
-        raise HTTPException(status_code=404, detail="Vorlage nicht gefunden")
+        raise HTTPException(status_code=404, detail=M("Vorlage nicht gefunden"))
     
     name = template.name
     await db.delete(template)
     await db.flush()
     
-    return {"message": f"Vorlage '{name}' gelöscht"}
+    return {"message": M("Vorlage '{name}' gelöscht", name=name)}

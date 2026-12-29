@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 
 from app.core.auth import get_admin_session_user
 from app.core.database import DbRead, DbWrite
+from app.i18n import M
 from app.models.models import DynDnsToken, User
 from app.schemas.dyndns import DynDnsSettingsBody, DynDnsSettingsOut, PtrSettingsBody, PtrSettingsOut
 from app.services import dyndns as dyndns_service
@@ -63,7 +64,7 @@ async def update_dyndns_settings(body: DynDnsSettingsBody, db: DbWrite, admin: U
     if changed:
         await write_audit(db, "DYNDNS_SETTINGS_UPDATE", "settings", "dyndns", user_id=admin.id,
                           details={"changed": changed})
-    return {"message": "DynDNS-Einstellungen gespeichert", "settings": current}
+    return {"message": M("DynDNS-Einstellungen gespeichert"), "settings": current}
 
 
 @router.get("/ptr", response_model=PtrSettingsOut)
@@ -79,4 +80,4 @@ async def update_ptr_settings(body: PtrSettingsBody, db: DbWrite, admin: User = 
     if old != new:
         await write_audit(db, "PTR_SETTINGS_UPDATE", "settings", "ptr", user_id=admin.id,
                           details={"changed": {"auto_default": {"from": old, "to": new}}})
-    return {"message": "PTR-Einstellungen gespeichert", "settings": {"auto_default": new}}
+    return {"message": M("PTR-Einstellungen gespeichert"), "settings": {"auto_default": new}}

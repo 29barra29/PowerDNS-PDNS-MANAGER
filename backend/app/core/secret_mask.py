@@ -16,6 +16,7 @@ from typing import Any, Iterable, Literal, Mapping, Optional
 from urllib.parse import urlsplit, urlunsplit
 
 from app.core.secrets import is_unreadable
+from app.i18n import M
 
 SECRET_MASK = "••••••••"
 
@@ -62,7 +63,7 @@ class SecretReentryRequired(ValueError):
     ``changed_fields`` nennt nur Feldnamen, nie Werte (fuer Audit/Frontend-Hinweis).
     """
 
-    DEFAULT_MESSAGE = "Zieladresse geändert – bitte das Passwort/Secret erneut eingeben."
+    DEFAULT_MESSAGE = M("Zieladresse geändert – bitte das Passwort/Secret erneut eingeben.")
 
     def __init__(self, changed_fields: Iterable[str] = (), message: Optional[str] = None) -> None:
         self.changed_fields: tuple[str, ...] = tuple(changed_fields)

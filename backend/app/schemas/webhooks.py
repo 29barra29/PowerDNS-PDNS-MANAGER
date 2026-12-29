@@ -11,6 +11,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.i18n import M, Text
+
 DeliveryStatus = Literal["queued", "in_progress", "succeeded", "failed", "dead", "cancelled"]
 WebhookScope = Literal["own", "zones"]
 
@@ -22,7 +24,7 @@ def _clean_name(value: Optional[str]) -> Optional[str]:
         return None
     v = str(value).strip()
     if not v:
-        raise ValueError("Name darf nicht leer sein")
+        raise ValueError(M("Name darf nicht leer sein"))
     return v
 
 
@@ -31,9 +33,9 @@ def _clean_url(value: Optional[str]) -> Optional[str]:
         return None
     v = str(value).strip()
     if _BAD_URL_CHARS.search(v):
-        raise ValueError("URL enthält ungültige Zeichen")
+        raise ValueError(M("URL enthält ungültige Zeichen"))
     if len(v) < 8:
-        raise ValueError("URL ist zu kurz")
+        raise ValueError(M("URL ist zu kurz"))
     return v
 
 
@@ -119,7 +121,7 @@ class WebhookListOut(BaseModel):
 class WebhookCreatedOut(BaseModel):
     webhook: WebhookOut
     secret: str
-    warning: str
+    warning: Text
 
 
 class DeliveryOut(BaseModel):
@@ -137,7 +139,7 @@ class DeliveryOut(BaseModel):
     delivered_at: Optional[str]
     last_status_code: Optional[int]
     last_error_code: Optional[str]
-    last_error: Optional[str]
+    last_error: Optional[str]  # wie gespeichert (deutsch); die Oberflaeche uebersetzt last_error_code
     last_response_excerpt: Optional[str]
     last_duration_ms: Optional[int]
     can_retry: bool
@@ -157,15 +159,15 @@ class DeliveryListOut(BaseModel):
 
 class WebhookTestOut(BaseModel):
     success: bool
-    message: str
+    message: Text
     delivery: DeliveryOut
 
 
 class DeliveryRetryOut(BaseModel):
-    message: str
+    message: Text
     delivery: DeliveryOut
 
 
 class WebhookDeletedOut(BaseModel):
-    message: str
+    message: Text
     deleted_deliveries: int

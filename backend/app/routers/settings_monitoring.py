@@ -21,6 +21,7 @@ from app.core.auth import get_admin_session_user
 from app.core.config import settings
 from app.core.database import DbRead, DbWrite
 from app.core.timeutil import iso_utc, utcnow
+from app.i18n import M
 from app.models.models import User
 from app.schemas.propagation import (
     MetricsSettingsIn,
@@ -44,12 +45,12 @@ KEY_METRICS_CREATED = "metrics_token_created_at"
 KEY_METRICS_PROBE = "metrics_pdns_probe"
 METRICS_KEYS = (KEY_METRICS_ENABLED, KEY_METRICS_TOKEN, KEY_METRICS_HINT, KEY_METRICS_CREATED, KEY_METRICS_PROBE)
 
-MSG_ENV_SETTINGS = "Metriken werden über die Umgebungsvariable METRICS_TOKEN gesteuert."
-MSG_ENV_TOKEN = "METRICS_TOKEN ist gesetzt – der Token wird über die Umgebung verwaltet."
-MSG_NEED_TOKEN = "Bitte zuerst einen Scrape-Token erzeugen."
-MSG_NO_TOKEN = "Es ist kein Scrape-Token gespeichert."
-MSG_TOKEN_DELETED = "Scrape-Token gelöscht, /metrics deaktiviert."
-MSG_TOKEN_WARNING = "Dieser Token wird nur jetzt angezeigt."
+MSG_ENV_SETTINGS = M("Metriken werden über die Umgebungsvariable METRICS_TOKEN gesteuert.")
+MSG_ENV_TOKEN = M("METRICS_TOKEN ist gesetzt – der Token wird über die Umgebung verwaltet.")
+MSG_NEED_TOKEN = M("Bitte zuerst einen Scrape-Token erzeugen.")
+MSG_NO_TOKEN = M("Es ist kein Scrape-Token gespeichert.")
+MSG_TOKEN_DELETED = M("Scrape-Token gelöscht, /metrics deaktiviert.")
+MSG_TOKEN_WARNING = M("Dieser Token wird nur jetzt angezeigt.")
 
 
 # ---------------------------------------------------------------------------------------------------------------------

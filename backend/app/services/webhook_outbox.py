@@ -38,6 +38,7 @@ from app.core.names import normalize_zone_name
 from app.core.request_context import get_auth_via
 from app.core.secrets import is_unreadable
 from app.core.timeutil import utcnow
+from app.i18n import M
 from app.models.models import User, UserZoneAccess, Webhook, WebhookDelivery
 from app.services.webhook_events import EVENT_CATALOG, build_payload, webhook_wants
 from app.services.webhook_service import sign
@@ -54,8 +55,9 @@ _LISTENER_KEY = "webhook_wakeup_listener"
 
 ERROR_SECRET_UNREADABLE = "secret_unreadable"
 ERROR_URL_UNREADABLE = "url_unreadable"
-TEXT_SECRET_UNREADABLE = "Webhook-Secret nicht lesbar – bitte „Secret erneuern“"
-TEXT_URL_UNREADABLE = "Webhook-Ziel-URL nicht lesbar – bitte die URL neu eintragen"
+# Gespeichert wird der deutsche Text; uebersetzt erscheint er nur in der Antwort des Webhook-Tests
+TEXT_SECRET_UNREADABLE = M("Webhook-Secret nicht lesbar – bitte „Secret erneuern“")
+TEXT_URL_UNREADABLE = M("Webhook-Ziel-URL nicht lesbar – bitte die URL neu eintragen")
 
 EnqueueObserver = Callable[[str, int], None]
 _enqueue_observers: list[EnqueueObserver] = []
@@ -295,18 +297,18 @@ async def retry_delivery(db: AsyncSession, wh: Webhook, d: WebhookDelivery, *,
     """
     now = now or utcnow()
     if not wh.is_active:
-        raise RetryNotAllowed("Webhook ist deaktiviert – bitte zuerst aktivieren")
+        raise RetryNotAllowed(M("Webhook ist deaktiviert – bitte zuerst aktivieren"))
     if d.status in ("queued", "in_progress"):
-        raise RetryNotAllowed("Diese Zustellung ist bereits eingeplant oder wird gerade gesendet")
+        raise RetryNotAllowed(M("Diese Zustellung ist bereits eingeplant oder wird gerade gesendet"))
     if d.status not in RETRYABLE_STATUSES:
-        raise RetryNotAllowed(f"Zustellung mit Status {d.status} kann nicht erneut gesendet werden")
+        raise RetryNotAllowed(M("Zustellung mit Status {status} kann nicht erneut gesendet werden", status=d.status))
     if d.status == "failed":
         d.next_attempt_at = now
     else:
         if not secret_readable(wh):
-            raise RetryNotAllowed("Webhook-Secret nicht lesbar – bitte zuerst „Secret erneuern“")
+            raise RetryNotAllowed(M("Webhook-Secret nicht lesbar – bitte zuerst „Secret erneuern“"))
         if not url_readable(wh):
-            raise RetryNotAllowed("Webhook-Ziel-URL nicht lesbar – bitte zuerst die URL neu eintragen")
+            raise RetryNotAllowed(M("Webhook-Ziel-URL nicht lesbar – bitte zuerst die URL neu eintragen"))
         d.status = "queued"
         d.max_attempts = int(d.attempts or 0) + 1
         d.next_attempt_at = now
