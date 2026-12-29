@@ -10,7 +10,7 @@
  * lib/luaRecord.js.
  */
 import { CAA_TAGS, buildCaa, defaultFieldSet, parseCaa, withTrailingDot } from '../lib/recordContent.js'
-import { buildTxtContent, parseTxtContent } from '../lib/dnsText.js'
+import { buildTxtContent, decodeRecordContent, parseTxtContent } from '../lib/dnsText.js'
 import { LUA_TARGET_TYPES, buildLuaContent, parseLuaContent } from '../lib/luaRecord.js'
 
 const text = (v) => String(v ?? '').trim()
@@ -30,7 +30,8 @@ function rdataRecord(typeKey, labelKey, overrides = {}) {
             },
         ],
         build: (f) => f.raw.trim(),
-        parse: (c) => ({ raw: c }),
+        // Umlaute in "…" (z. B. NAPTR) lesbar; das Backend schreibt sie wieder als \DDD
+        parse: (c) => ({ raw: decodeRecordContent(typeKey, c) }),
         ...overrides,
     }
 }
@@ -162,19 +163,31 @@ export function parseRecordFields(type, content) {
     }
 }
 
+/** Stehen in den Feldern noch genau die Werte aus dem gespeicherten Inhalt `original`? */
+function isUnchanged(type, fields, original) {
+    if (original === undefined || original === null || original === '') return false
+    const before = parseRecordFields(type, original)
+    const keys = new Set([...Object.keys(before), ...Object.keys(fields || {})])
+    return [...keys].every((k) => String(before[k] ?? '') === String(fields?.[k] ?? ''))
+}
+
 /**
  * Wert zum Speichern. Hat der Nutzer die Felder gegenueber dem bestehenden Wert nicht angefasst (nur TTL, Name oder
  * "deaktiviert" geaendert), geht der Wert Zeichen fuer Zeichen unveraendert zurueck – sonst wuerde z. B. ein
  * LUA-Record aus mehreren "…"-Teilen beim Speichern zusammengefuegt.
  */
 export function contentForSave(type, fields, original) {
-    const def = getRecordDef(type)
-    if (original !== undefined && original !== null && original !== '') {
-        const before = parseRecordFields(type, original)
-        const keys = new Set([...Object.keys(before), ...Object.keys(fields || {})])
-        if ([...keys].every((k) => String(before[k] ?? '') === String(fields?.[k] ?? ''))) return String(original)
-    }
-    return def.build(fields || {})
+    if (isUnchanged(type, fields, original)) return String(original)
+    return getRecordDef(type).build(fields || {})
+}
+
+/**
+ * Pruefergebnis eines Felds beim Bearbeiten: Hat der Nutzer das Wert-Set nicht angefasst, sperrt ein Fehler nicht, er
+ * bleibt als Hinweis stehen. Der gespeicherte Wert geht dann unveraendert zurueck (contentForSave), und TTL oder
+ * "deaktiviert" muessen sich aendern lassen (z. B. DNAME-Ziel 0/25.2.0.192.in-addr.arpa.).
+ */
+export function relaxUnchangedHint(hint, type, fields, original) {
+    return hint?.error && isUnchanged(type, fields, original) ? hint.error : hint
 }
 
 // Typen, deren letztes Wort ein Host-Ziel ist

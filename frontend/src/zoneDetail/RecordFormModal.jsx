@@ -12,7 +12,7 @@ import { NAME_ERROR_KEYS, rrsetValueCount, selectOptions } from '../lib/recordCo
 import { TTL_MAX, TTL_MIN, isValidTtl, parseTtl } from '../lib/ttl.js'
 import {
     FIELD_VALIDATORS, getApexWarning, buildQuickTemplates, RECORD_TYPES, MULTI_VALUE_OK, contentForSave,
-    defaultFieldSet, getRecordDef, parseRecordFields,
+    defaultFieldSet, getRecordDef, parseRecordFields, relaxUnchangedHint,
 } from './zoneDetailModel'
 import { useZoneDetail } from './zoneDetailContext'
 import {
@@ -176,7 +176,7 @@ export default function RecordFormModal({ request }) {
     function fieldHint(fieldId, value, set) {
         const v = validators[fieldId]
         if (!v) return ''
-        return v(value, set)
+        return relaxUnchangedHint(v(value, set), addType, set, isEdit ? sourceContent : '')
     }
 
     /** Existiert ein Record mit (name,type,content) bereits? Name ohne Gross-/Kleinschreibung, "ü" = "\195\188". */

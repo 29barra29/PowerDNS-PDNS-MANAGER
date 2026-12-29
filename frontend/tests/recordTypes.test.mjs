@@ -3,7 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ALL_RECORD_TYPE_KEYS, TEMPLATE_CONTENT_PLACEHOLDERS } from '../src/constants/dnsRecordTypes.js'
 import {
-    RECORD_TYPES, contentForSave, getRecordDef, parseRecordFields, templateRecordContent, templateRecordFields,
+    RECORD_TYPES, contentForSave, getRecordDef, parseRecordFields, relaxUnchangedHint, templateRecordContent,
+    templateRecordFields,
 } from '../src/zoneDetail/recordTypes.js'
 import { encodeUtf8Escapes } from '../src/lib/dnsText.js'
 
@@ -25,6 +26,11 @@ test('Umlaute stehen in den Feldern lesbar', () => {
     assert.equal(parseRecordFields('TXT', '"B\\195\\188ro"').text, 'Büro')
     assert.equal(parseRecordFields('SPF', '"B\\195\\188ro"').raw, 'Büro')
     assert.equal(parseRecordFields('CAA', '0 issue "b\\195\\188cher.example"').val, 'bücher.example')
+    // Typen mit einem Feld fuer den ganzen Wert, auch solche ohne eigene Definition
+    const naptr = '100 10 "U" "E2U+sip" "!^.*$!sip:b\\195\\188ro@example.com!" .'
+    assert.equal(parseRecordFields('NAPTR', naptr).raw, '100 10 "U" "E2U+sip" "!^.*$!sip:büro@example.com!" .')
+    assert.equal(encodeUtf8Escapes(build('NAPTR', parseRecordFields('NAPTR', naptr))), naptr)
+    assert.equal(parseRecordFields('HINFO', '"B\\195\\188ro" "x"').raw, '"Büro" "x"')
 })
 
 test('ALIAS und DNAME bekommen den Punkt am Ende, Hash-Felder verlieren Leerzeichen', () => {
@@ -42,6 +48,20 @@ test('contentForSave: nicht angefasste Werte gehen unveraendert zurueck', () => 
     assert.equal(contentForSave('TXT', parseRecordFields('TXT', txt), txt), txt)
     assert.equal(contentForSave('TXT', { text: 'neu' }, txt), '"neu"')
     assert.equal(contentForSave('TXT', { text: 'neu' }, null), '"neu"')
+})
+
+test('relaxUnchangedHint: ein nicht angefasster Wert sperrt das Speichern nicht', () => {
+    const error = { error: 'Ungültiger Hostname' }
+    const stored = '0/25.2.0.192.in-addr.arpa.' // klassenlose Delegation (RFC 2317), PowerDNS nimmt sie an
+    const fields = parseRecordFields('DNAME', stored)
+    assert.equal(relaxUnchangedHint(error, 'DNAME', fields, stored), error.error, 'als Hinweis, nicht als Fehler')
+    assert.equal(relaxUnchangedHint(error, 'DNAME', { raw: 'neu ziel' }, stored), error, 'geaendert: bleibt Fehler')
+    assert.equal(relaxUnchangedHint(error, 'DNAME', fields, ''), error, 'neuer Record: bleibt Fehler')
+    // Wird ein anderes Feld geaendert, entsteht der Wert neu: dann gilt die Pruefung wieder
+    const mx = '10 mail_1.example.com.'
+    assert.equal(relaxUnchangedHint(error, 'MX', { ...parseRecordFields('MX', mx), priority: '20' }, mx), error)
+    assert.equal(relaxUnchangedHint('nur ein Hinweis', 'DNAME', { raw: 'x' }, stored), 'nur ein Hinweis')
+    assert.equal(relaxUnchangedHint('', 'DNAME', fields, stored), '')
 })
 
 test('templateRecordContent: gleicher Weg wie im Record-Dialog', () => {
