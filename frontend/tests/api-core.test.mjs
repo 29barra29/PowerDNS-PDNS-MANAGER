@@ -15,14 +15,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SRC = path.resolve(HERE, '..', 'src')
 
-const I18N_IMPORT = "import i18n from './i18n';"
+const I18N_IMPORT = "import i18n, { currentLanguage } from './i18n';"
 const GLOB = "import.meta.glob('./api/*.js', { eager: true })"
 const DEV = 'import.meta.env?.DEV'
 
 const I18N_STUB = `const i18n = {
     exists: (k) => typeof k === 'string' && k.startsWith('apiErrors.'),
     t: (k, o) => (o && o.message !== undefined ? k + '|' + o.message : k),
-};`
+};
+const currentLanguage = () => globalThis.__UI_LANGUAGE__ || 'en';`
 
 // window/fetch-Attrappen (vor dem Import, weil api.js window erst zur Laufzeit nutzt)
 const win = new EventTarget()
@@ -116,6 +117,47 @@ test('request: JSON-Body, Header, Credentials, signal; GET ohne Body; 204 -> nul
     await api.request('GET', '/y', { ignored: true })
     assert.equal(calls[1].init.body, undefined)
     assert.equal(await api.request('DELETE', '/z'), null)
+})
+
+test('X-UI-Language: aktuelle UI-Sprache bei jedem Aufruf, auch mit eigenen Headern und ohne JSON', async () => {
+    const calls = []
+    fetchImpl = async (url, init) => { calls.push(init); return jsonResponse(200, {}) }
+    const own = { 'Content-Type': 'text/plain' }
+    try {
+        globalThis.__UI_LANGUAGE__ = 'hu'
+        await api.request('GET', '/a')
+        await api.request('POST', '/b', { x: 1 })
+        await api.requestRaw('POST', '/c', { body: new FormData() })
+        await api.requestRaw('POST', '/d', { headers: own, body: 'x' })
+        await api.login('u', 'p')
+        assert.deepEqual(calls.map((c) => c.headers['X-UI-Language']), ['hu', 'hu', 'hu', 'hu', 'hu'])
+        // FormData: kein Content-Type von uns (den Boundary setzt der Browser); uebergebene Header bleiben unveraendert
+        assert.deepEqual(calls[2].headers, { 'X-UI-Language': 'hu' })
+        assert.deepEqual(calls[3].headers, { 'X-UI-Language': 'hu', 'Content-Type': 'text/plain' })
+        assert.deepEqual(own, { 'Content-Type': 'text/plain' })
+        // Sprachwechsel wirkt ab dem naechsten Aufruf
+        globalThis.__UI_LANGUAGE__ = 'sr'
+        await api.request('GET', '/e')
+        assert.equal(calls.at(-1).headers['X-UI-Language'], 'sr')
+        assert.deepEqual(mod.uiLanguageHeader(), { 'X-UI-Language': 'sr' })
+    } finally {
+        delete globalThis.__UI_LANGUAGE__
+    }
+})
+
+test('Eigene fetch-Aufrufe ans Backend (ausserhalb api.js) schicken die UI-Sprache mit', () => {
+    const found = []
+    for (const entry of fs.readdirSync(SRC, { recursive: true, withFileTypes: true })) {
+        const file = path.join(entry.parentPath, entry.name)
+        if (!entry.isFile() || !/\.(js|jsx)$/.test(entry.name) || file === path.join(SRC, 'api.js')) continue
+        const code = fs.readFileSync(file, 'utf-8')
+        for (const m of code.matchAll(/fetch\(\s*['"`]\/api\//g)) {
+            const call = code.slice(m.index, m.index + 300)
+            found.push(entry.name)
+            assert.ok(call.includes('uiLanguageHeader()'), `${entry.name}: fetch ohne uiLanguageHeader(): ${call.slice(0, 60)}`)
+        }
+    }
+    assert.deepEqual(found, ['SetupWizard.jsx', 'SetupWizard.jsx'])
 })
 
 test('request: AbortError wird unveraendert durchgereicht', async () => {
