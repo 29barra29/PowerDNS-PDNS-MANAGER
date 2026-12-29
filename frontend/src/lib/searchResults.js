@@ -19,7 +19,7 @@ export function searchResultLink(r) {
 /**
  * Ergebnisse von Promise.allSettled je Server zusammenfuehren.
  * outcomes: [{ server, status: 'fulfilled'|'rejected', value?, reason? }] in Server-Reihenfolge.
- * Rueckgabe: { results, serverErrors: [{ server, message }], truncatedServers: [server], aborted }
+ * Rueckgabe: { results, serverErrors: [{ server, message, error? }], truncatedServers: [server], aborted }
  * - gleiche Treffer (name|type|content) werden zusammengefasst, `_servers` listet alle Server mit dem Treffer
  * - abgebrochene Abfragen (AbortError) zaehlen nicht als Fehler, setzen aber `aborted`
  */
@@ -31,7 +31,11 @@ export function mergeSearchOutcomes(outcomes) {
     for (const o of outcomes || []) {
         if (o.status === 'rejected') {
             if (o.reason?.name === 'AbortError') { aborted = true; continue }
-            serverErrors.push({ server: o.server, message: o.reason?.message || String(o.reason) })
+            serverErrors.push({
+                server: o.server,
+                message: o.reason?.message || String(o.reason),
+                ...(o.reason?.code ? { error: o.reason } : {}), // Fehler mit Maschinencode: Text ueber apiErrorText
+            })
             continue
         }
         const data = o.value || {}

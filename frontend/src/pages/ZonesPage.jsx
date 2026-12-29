@@ -8,7 +8,12 @@ import api from '../api'
 import ModalErrorBanner from '../components/ModalErrorBanner'
 import DnssecOptionsFields from '../components/dnssec/DnssecOptionsFields'
 import ModalPortal from '../components/common/ModalPortal'
+import { apiErrorText, resultErrors, serverErrorText } from '../lib/apiErrorText.js'
+import { toPunycode } from '../lib/dnsName.js'
 import { useDialogFocus } from '../lib/useDialogFocus'
+import {
+    asciiZoneName, createTemplateRecords, importOutcome, importProblemText, normalizeNameservers, splitNameservers,
+} from '../lib/zoneForms.js'
 import {
     DEFAULT_DNSSEC_OPTIONS, NSEC3_MAX_ITERATIONS, buildDnssecPayload, dnssecServerOf, hasDnssecWarning,
     parseCreateResult, validateDnssecOptions,
@@ -46,10 +51,12 @@ function describeDomain(input, t) {
     if (REVERSE_SUFFIX_RE.test(cleaned)) {
         return { hint: t('zones.reverseZoneDetected') }
     }
-    if (!DOMAIN_RE.test(cleaned)) {
+    // Umlaut-Domain: angelegt wird die Punycode-Form, der Hinweis zeigt sie vorher an
+    const ascii = asciiZoneName(cleaned)
+    if (!DOMAIN_RE.test(ascii)) {
         return { error: t('zones.invalidDomainName', { name: cleaned }) }
     }
-    return { hint: t('zones.willBeCreatedAs', { name: cleaned }) }
+    return { hint: t('zones.willBeCreatedAs', { name: ascii }) }
 }
 
 /** "192.168.1.0/24" → "1.168.192.in-addr.arpa". Andere CIDRs → null. */
@@ -70,16 +77,10 @@ function parseCidrToArpa(input) {
 function validateNameserver(ns, t) {
     if (!ns) return ''
     const s = ns.trim().toLowerCase().replace(/\.$/, '')
+    const suggestion = toPunycode(s)
+    if (suggestion) return t('zoneDetail.hostNonAscii', { suggestion })
     if (!DOMAIN_RE.test(s)) return t('zones.invalidNameserver')
     return ''
-}
-
-/** Nameserver fuer die API: getrimmt, klein, mit Punkt am Ende; leere Eintraege entfallen (F8-G01). */
-function normalizeNameservers(list) {
-    return (list || [])
-        .map(n => String(n || '').trim().toLowerCase())
-        .filter(Boolean)
-        .map(n => n.endsWith('.') ? n : `${n}.`)
 }
 
 /* ============================================================================
@@ -115,13 +116,17 @@ export default function ZonesPage() {
     const [showImport, setShowImport] = useState(false)
     const [imName, setImName] = useState('')
     const [imKind, setImKind] = useState('Native')
-    const [imNs, setImNs] = useState('ns1.example.com.,ns2.example.com.')
+    // leer lassen: Enthaelt die Datei NS-Records, gelten diese (3.0.2; frueher standen hier Beispielnamen)
+    const [imNs, setImNs] = useState('')
     const [imContent, setImContent] = useState('')
     const [imPreview, setImPreview] = useState(null)
     const [imBusy, setImBusy] = useState(false)
     // Fehler der Dialoge erscheinen im Dialog, nicht hinter dem Overlay (F8-C03/C05, N1)
     const [imError, setImError] = useState('')
     const [createError, setCreateError] = useState('')
+    // zaehlen die Versuche: Das Fehlerbanner rollt bei jedem Versuch ins Bild (ModalErrorBanner reveal)
+    const [imSeq, setImSeq] = useState(1)
+    const [createSeq, setCreateSeq] = useState(1)
 
     useEffect(() => {
         const u = api.getUser()
@@ -145,6 +150,7 @@ export default function ZonesPage() {
      *  vorher eigener ESC-Listener ohne role="dialog" – reagierte auch unter einem darueberliegenden Dialog). */
     const createTitleId = useId()
     const importTitleId = useId()
+    const importNsHintId = useId()
     const createDialogRef = useDialogFocus({
         active: showCreate,
         onClose: () => closeCreateModal(),
@@ -243,7 +249,7 @@ export default function ZonesPage() {
             }
             setZones(Array.from(merged.values()))
         } catch (err) {
-            setError(err.message)
+            setError(apiErrorText(err, t))
         } finally {
             setLoading(false)
         }
@@ -255,11 +261,12 @@ export default function ZonesPage() {
         if (creating) return
         setCreating(true)
         setCreateError('')
+        setCreateSeq((n) => n + 1)
         setCreateResult(null)
 
         const rawInput = createForm.name.trim()
         const reverseFromCidr = parseCidrToArpa(rawInput)
-        const cleaned = reverseFromCidr || cleanupDomainInput(rawInput)
+        const cleaned = reverseFromCidr || asciiZoneName(cleanupDomainInput(rawInput))
 
         if (!cleaned) {
             setCreateError(t('zones.enterDomainName'))
@@ -277,8 +284,9 @@ export default function ZonesPage() {
 
         // Validiere jeden NS einzeln
         for (const ns of nsArray) {
-            if (validateNameserver(ns, t)) {
-                setCreateError(t('zones.invalidNameserverNamed', { name: ns }))
+            const nsError = validateNameserver(ns, t)
+            if (nsError) {
+                setCreateError(`${t('zones.invalidNameserverNamed', { name: ns })} – ${nsError}`)
                 setCreating(false)
                 return
             }
@@ -310,41 +318,25 @@ export default function ZonesPage() {
             // DNSSEC-Warnung (created; dnssec-error|dnssec-skipped): Dialog bleibt offen, damit sie sichtbar ist
             const dnssecWarning = hasDnssecWarning(details)
             if (hasError) {
-                const errParts = Object.entries(details)
-                    .filter(([, v]) => String(v).startsWith('error:'))
-                    .map(([srv, v]) => `${srv}: ${String(v).replace(/^error:\s*/, '')}`)
-                setCreateError(errParts.length ? errParts.join(' · ') : t('zones.serverReportedError'))
+                setCreateError(resultErrors(details)
+                    .map((e) => `${e.server}: ${serverErrorText(e.server, e.message, t)}`).join('\n'))
             }
 
             // Template-Records (nur ohne Server-Fehler)
             const selectedTemplate = templates.find(tpl => String(tpl.id) === selectedTemplateId)
             if (selectedTemplate && (selectedTemplate.records || []).length > 0 && !hasError) {
-                const zoneNameDot = cleaned.endsWith('.') ? cleaned : `${cleaned}.`
                 const sData = await api.getServers()
                 // Nur ein Server mit Schreibrecht kommt in Frage (sonst 403 und stille Fehler).
                 const srv = (sData.servers || []).find(s => s.is_reachable && s.allow_writes !== false)
-                const failedTemplateRecords = []
-                if (srv) {
-                    for (const rec of selectedTemplate.records) {
-                        try {
-                            const recName = rec.name === '@' ? zoneNameDot : `${rec.name}.${zoneNameDot}`
-                            let content = rec.content
-                            if (rec.type === 'MX' && rec.prio != null) content = `${rec.prio} ${content}`
-                            await api.createRecord(srv.name, zoneNameDot, {
-                                name: recName,
-                                type: rec.type,
-                                ttl: rec.ttl || selectedTemplate.default_ttl || 3600,
-                                records: [{ content, disabled: false }],
-                            })
-                        } catch (recErr) {
-                            console.warn('Template record failed:', recErr)
-                            failedTemplateRecords.push(`${rec.name} ${rec.type}`)
-                        }
-                    }
-                }
-                if (failedTemplateRecords.length) {
+                const failedRecords = srv
+                    ? await createTemplateRecords({
+                        template: selectedTemplate, zone: cleaned, t,
+                        create: (body) => api.createRecord(srv.name, `${cleaned}.`, body),
+                    })
+                    : [t('zones.serverReportedError')]
+                if (failedRecords.length) {
                     // Der Dialog schliesst gleich (Zone ist angelegt) - deshalb Seiten-Banner
-                    setError(`${t('zones.serverReportedError')}: ${failedTemplateRecords.join(', ')}`)
+                    setError([t('zones.templateRecordsFailed', { zone: cleaned }), ...failedRecords].join('\n'))
                 }
             }
 
@@ -365,7 +357,7 @@ export default function ZonesPage() {
                 loadZones()
             }
         } catch (err) {
-            setCreateError(err.message)
+            setCreateError(apiErrorText(err, t))
         } finally {
             setCreating(false)
         }
@@ -396,11 +388,15 @@ export default function ZonesPage() {
     }
 
     function _importPayload() {
-        const name = (imName || '').trim().toLowerCase()
+        const name = asciiZoneName((imName || '').trim().toLowerCase())
         const content = (imContent || '').trim()
-        const nameservers = (imNs || '').split(/[\n,]+/).map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean)
+        const nameservers = splitNameservers(imNs)
         if (!name) throw new Error(t('zones.enterDomainName'))
         if (!content) throw new Error(t('zones.importContentMissing'))
+        for (const ns of nameservers) {
+            const nsError = validateNameserver(ns, t)
+            if (nsError) throw new Error(`${t('zones.invalidNameserverNamed', { name: ns })} – ${nsError}`)
+        }
         return { name, kind: imKind, nameservers, content }
     }
 
@@ -408,12 +404,13 @@ export default function ZonesPage() {
         setImBusy(true)
         setImPreview(null)
         setImError('')
+        setImSeq((n) => n + 1)
         try {
             const p = _importPayload()
             const d = await api.previewZoneImport(p)
             setImPreview(d)
         } catch (e) {
-            setImError(e.message)
+            setImError(apiErrorText(e, t))
         } finally { setImBusy(false) }
     }
 
@@ -431,20 +428,33 @@ export default function ZonesPage() {
         setImError('')
     }
 
+    // Nur ein vollstaendiger Import schliesst den Dialog. Hat ein Server abgelehnt oder gab es die Zone schon, bleiben
+    // Dialog und Text stehen, damit der Nutzer die Datei korrigieren und erneut starten kann (3.0.2).
     async function runImportExecute() {
         setImBusy(true)
         setImError('')
+        setImSeq((n) => n + 1)
         try {
             const p = _importPayload()
             const res = await api.importZone(p)
-            setShowImport(false)
-            setImPreview(null)
-            setImContent('')
-            setImName('')
-            setSuccess(res.message || t('zones.importRun'))
+            const outcome = importOutcome(res?.details)
+            const zone = p.name.replace(/\.$/, '')
+            if (outcome.ok) {
+                setShowImport(false)
+                setImPreview(null)
+                setImContent('')
+                setImName('')
+                setImNs('')
+                setSuccess([
+                    t('zones.importedSuccess', { zone }),
+                    outcome.existing.length ? `${outcome.existing.join(', ')}: ${t('zones.synced')}` : '',
+                ].filter(Boolean).join(' '))
+            } else {
+                setImError(importProblemText(outcome, zone, t))
+            }
             loadZones()
         } catch (e) {
-            setImError(e.message)
+            setImError(apiErrorText(e, t))
         } finally { setImBusy(false) }
     }
 
@@ -457,7 +467,7 @@ export default function ZonesPage() {
             try {
                 await api.deleteZone(srv, zone)
             } catch (err) {
-                errors.push(`${srv}: ${err.message || err}`)
+                errors.push(`${srv}: ${apiErrorText(err, t)}`)
             }
         }
         if (errors.length) {
@@ -504,7 +514,7 @@ export default function ZonesPage() {
             {error && (
                 <div className="p-4 rounded-xl bg-danger/10 border border-danger/30 text-danger flex items-center gap-3" role="alert">
                     <AlertCircle className="w-5 h-5 shrink-0" />
-                    <p className="text-sm break-words min-w-0">{error}</p>
+                    <p className="text-sm break-words whitespace-pre-line min-w-0">{error}</p>
                     <button onClick={() => setError('')} className="ml-auto text-xs hover:underline" aria-label={t('common.closeMessage')}>{t('zones.close')}</button>
                 </div>
             )}
@@ -620,7 +630,7 @@ export default function ZonesPage() {
                                 </button>
                             </div>
 
-                            <ModalErrorBanner message={createError} title={t('zones.createError')} onClose={() => setCreateError('')} />
+                            <ModalErrorBanner message={createError} title={t('zones.createError')} onClose={() => setCreateError('')} reveal={createSeq} />
 
                             {createResult?.details && Object.keys(createResult.details).length > 0 && (
                                 <div className="mb-4 p-4 rounded-xl bg-bg-hover/50 border border-border">
@@ -631,7 +641,7 @@ export default function ZonesPage() {
                                             const isError = result.kind === 'error'
                                             const isWarning = result.kind === 'dnssecError' || result.kind === 'dnssecSkipped'
                                             let text = String(status)
-                                            if (result.kind === 'error') text = result.detail
+                                            if (result.kind === 'error') text = serverErrorText(srv, result.detail, t)
                                             else if (result.kind === 'created') text = t('zones.created')
                                             else if (result.kind === 'synced') text = t('zones.synced')
                                             else if (result.kind === 'dnssecError') text = t('zones.dnssecFailedOnServer', { detail: result.detail })
@@ -898,7 +908,7 @@ export default function ZonesPage() {
                                 <h2 id={importTitleId} className="text-lg font-bold text-text-primary">{t('zones.importTitle')}</h2>
                                 <button type="button" onClick={closeImportModal} className="p-1 rounded hover:bg-bg-hover" title={t('common.close')} aria-label={t('common.close')}><X className="w-5 h-5" /></button>
                             </div>
-                            <ModalErrorBanner message={imError} onClose={() => setImError('')} />
+                            <ModalErrorBanner message={imError} onClose={() => setImError('')} reveal={imSeq} />
                             <div className="space-y-3 text-sm">
                                 <div>
                                     <label className="block text-text-muted text-xs mb-1">{t('zones.importName')}</label>
@@ -914,7 +924,16 @@ export default function ZonesPage() {
                                     </div>
                                     <div>
                                         <label className="block text-text-muted text-xs mb-1">{t('zones.importNs')}</label>
-                                        <input value={imNs} onChange={(e) => setImNs(e.target.value)} className="w-full px-3 py-2" />
+                                        <input
+                                            value={imNs}
+                                            onChange={(e) => setImNs(e.target.value)}
+                                            className="w-full px-3 py-2"
+                                            placeholder="ns1.example.com, ns2.example.com"
+                                            aria-describedby={importNsHintId}
+                                            autoComplete="off"
+                                            spellCheck={false}
+                                        />
+                                        <p id={importNsHintId} className="text-text-muted text-xs mt-1">{t('zones.importNsHint')}</p>
                                     </div>
                                 </div>
                                 <div>
@@ -927,6 +946,7 @@ export default function ZonesPage() {
                                             <p className="text-danger">{t('zones.importParseError', { err: imPreview.parse_error })}</p>
                                         )}
                                         <p>{t('zones.importPreviewExists', { answer: imPreview.zone_exists ? t('common.yes') : t('common.no') })}</p>
+                                        {imPreview.zone_exists && <p className="text-amber-200">{t('zones.importExistsNote')}</p>}
                                         <p>{t('zones.importPreviewCounts', { add: imPreview.would_add_total ?? 0, remove: imPreview.would_remove_total ?? 0 })}</p>
                                         {/* LUA in der Datei (F15 2.6/6.8): Anzahl, Hinweis, Auffaelligkeiten, Sperre bei Policy "disabled" */}
                                         {imPreview.lua_count > 0 && (
@@ -945,6 +965,14 @@ export default function ZonesPage() {
                                                         </li>
                                                     ))}
                                                 </ul>
+                                            </div>
+                                        )}
+                                        {imPreview.lua_updates_blocked?.length > 0 && (
+                                            <div className="text-danger" role="alert">
+                                                <p className="font-medium">
+                                                    {t('lua.import.updatesBlocked', { servers: imPreview.lua_updates_blocked.join(', ') })}
+                                                </p>
+                                                <p>{t('lua.settings.updatesHint')}</p>
                                             </div>
                                         )}
                                         {imPreview.lua_blocked && (
