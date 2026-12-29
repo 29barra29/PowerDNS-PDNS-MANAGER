@@ -7,7 +7,7 @@ A self-hosted web panel for the **PowerDNS Authoritative Server**. It grew out o
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Docker](https://img.shields.io/badge/docker-ready-brightgreen.svg)
 ![PowerDNS](https://img.shields.io/badge/PowerDNS-4.9%20%7C%205.0%20%7C%205.1-orange.svg)
-![Version](https://img.shields.io/badge/version-v3.0.1-blue.svg)
+![Version](https://img.shields.io/badge/version-v3.0.2-blue.svg)
 
 ---
 
@@ -205,7 +205,7 @@ Switching to a specific version manually (create a dump first, see [INSTALL.en.m
 ```bash
 cd PowerDNS-PDNS-MANAGER
 git fetch origin --tags --force --prune
-git checkout v3.0.1              # or: git checkout main && git pull
+git checkout v3.0.2              # or: git checkout main && git pull
 docker compose build --no-cache backend
 docker compose up -d
 ```

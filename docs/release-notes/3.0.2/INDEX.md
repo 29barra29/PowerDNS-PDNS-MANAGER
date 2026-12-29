@@ -20,6 +20,10 @@ einmal neu angelegt (wenige Sekunden, die Daten bleiben).
   tail -n 1 backup_2.x.sql     # has to show "-- Dump completed on …"
   ```
   Then follow [Upgrading from 2.x to 3.0](../../../INSTALL.en.md#upgrading-from-2x-to-30).
+- **Data loss with simultaneous changes fixed:** if two people, scripts or tokens changed values with the same name and
+  type at the same time, one of the values could be lost although the panel had confirmed both changes. This affected
+  all PowerDNS versions, and also Let's Encrypt challenges for a domain and its wildcard. Changes to the same zone now
+  run one after another on each server.
 - **Data loss with PowerDNS 4.9 fixed:** in 3.0.0 and 3.0.1, disabled values of a record were lost when another value
   with the same name and type was added, changed or deleted through the panel or the API. PowerDNS 5.0 and 5.1 were not
   affected. If you use 4.9 and have disabled records, please check them; if a value was created or disabled in the
@@ -34,9 +38,15 @@ einmal neu angelegt (wenige Sekunden, die Daten bleiben).
 - **New installations** can only be reached on the server itself (`127.0.0.1`) until you choose something else;
   `./setup.sh --print-access` shows how to reach the panel. Existing installations stay as they are, but setting
   `BIND_ADDR` is [recommended](../../../INSTALL.en.md#existing-installations).
-- **API:** `POST /api/v1/zones/import` now returns an error status (4xx or 502, code `zone_import_failed`) if no server
-  imported the zone; it used to return 200. The new optional header `X-UI-Language` selects the language of messages;
-  without it nothing changes for existing scripts.
+- **Public base URL:** if the first administrator was created through `http://localhost:5380`, that address is stored as
+  the base URL and links in emails point to it. The log now warns at startup; correct it under Settings → Profile.
+- **Parallel requests** with the same API, ACME or DynDNS token no longer end in error 500 or `911` with MariaDB 11.6.2
+  or newer, and large bulk changes no longer freeze the panel.
+- **API:** `POST /api/v1/zones` and `POST /api/v1/zones/import` now return an error status (4xx or 502, codes
+  `zone_create_failed` and `zone_import_failed`) if it did not work on any server; they used to return 200. An unknown
+  server when writing records gives 404 instead of 403. If a PowerDNS server cannot be reached, `detail` is now an
+  object with `message` and `code` (`pdns_unreachable`) instead of a text. The new optional header `X-UI-Language`
+  selects the language of messages; without it nothing else changes for existing scripts.
 
 ## Arbeitspakete
 
@@ -49,6 +59,7 @@ einmal neu angelegt (wenige Sekunden, die Daten bleiben).
 | WS302-INSTALLER | `install.sh`, `setup.sh` und `update.sh` zweisprachig, lokale Bindung bei neuen Installationen, Datenbank-Host `dns-manager-db`, Installer-Test und statische Prüfungen in der CI |
 | WS302-DOCS, API-DOCS | README, INSTALL und PANEL-API auf dem Stand von 3.0.2 und auf Englisch; Befehle nachgeprüft |
 | WS302-SHOTS | Screenshots auf Deutsch und Englisch aus einer Testumgebung mit Beispieldaten |
+| WS302-FIX, REVIEW | Abnahme: gleichzeitige Änderungen, parallele Token-Anfragen, große Zonen, Fehlerantworten, Darstellung in sechs Sprachen, Anleitung im Durchlauf geprüft |
 | WS302-E2E | PowerDNS-Version der End-to-End-Tests wählbar, wöchentlicher Lauf gegen 5.1, 5.0 und 4.9 |
 
 ## Umfang der Abnahme
