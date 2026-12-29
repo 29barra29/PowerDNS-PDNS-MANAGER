@@ -20,6 +20,7 @@ import dns.rdataclass
 import dns.rdatatype
 
 from app.core.names import normalize_rr_name
+from app.services.pdns_content import TXT_TYPES, encode_content, txt_key
 
 DNSSEC_AUTO_TYPES = frozenset({"RRSIG", "NSEC", "NSEC3", "NSEC3PARAM", "TYPE65534"})
 NAME_CONTENT_TYPES = frozenset({"CNAME", "NS", "PTR", "DNAME", "ALIAS", "MX", "SRV"})  # Inhalt case-insensitiv vergleichen
@@ -66,7 +67,11 @@ def canonical_content(rtype: str, content: str, origin: str) -> str:
 
 
 def content_key(rtype: str, content: str, origin: str) -> str:
-    """Vergleichsschluessel eines Inhalts: kanonisch, sonst whitespace-normalisiert; Namen-Typen klein."""
+    """Vergleichsschluessel eines Inhalts: kanonisch, sonst whitespace-normalisiert; Namen-Typen klein.
+
+    Gleiche Werte in verschiedener Schreibweise haben denselben Schluessel, u. a. ``"Büro"`` und ``"B\\195\\188ro"``,
+    ``\\;`` und ``;``, lange und kurze IPv6-Form. ``a\\.b`` und ``a.b`` bleiben verschieden (anderer Name).
+    """
     t = (rtype or "").strip().upper()
     c = content if isinstance(content, str) else str(content or "")
     if t == "LUA":
@@ -76,10 +81,33 @@ def content_key(rtype: str, content: str, origin: str) -> str:
     try:
         key = canonical_content(t, c, origin)
     except ValueError:
-        key = " ".join(c.split())
+        key = _fallback_key(t, c)
     if t in NAME_CONTENT_TYPES:
         key = key.lower()
     return key
+
+
+def _fallback_key(rtype: str, content: str) -> str:
+    """Schluessel fuer Inhalte, die dnspython nicht lesen kann (TXT ueber 255 Bytes, unbekannte SvcParams ...)."""
+    if rtype in TXT_TYPES:
+        try:
+            return txt_key(content)
+        except ValueError:
+            pass
+    return " ".join(encode_content(rtype, content).split())
+
+
+def find_value(records: Iterable[dict], rtype: str, content: str, origin: str) -> Optional[int]:
+    """Position von ``content`` in den Records eines RRsets; ``None``, wenn der Wert fehlt.
+
+    Zuerst exakt, dann ueber ``content_key``: PowerDNS gibt Werte nicht immer so zurueck, wie sie gesendet wurden, und
+    Server verschiedener Versionen speichern denselben Wert verschieden (5.1 macht aus ``\\;`` ein ``;``).
+    """
+    items = [str(r.get("content", "")) for r in records]
+    if content in items:
+        return items.index(content)
+    key = content_key(rtype, content, origin)
+    return next((i for i, c in enumerate(items) if content_key(rtype, c, origin) == key), None)
 
 
 def _snapshot_from_rr(rr: dict) -> Optional[dict]:

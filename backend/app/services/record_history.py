@@ -35,7 +35,7 @@ from app.core.names import normalize_rr_name, normalize_zone_name
 from app.core.timeutil import iso_utc, to_naive_utc
 from app.models.models import AuditLog, User
 from app.services.audit import ZONE_SCOPED_RESOURCE_TYPES, public_details, public_error_message
-from app.services.rrsets import norm_name, rrset_snapshot, snapshot_fingerprint
+from app.services.rrsets import find_value, norm_name, rrset_snapshot, snapshot_fingerprint
 from app.services.webhook_events import MAX_CHANGES_IN_PAYLOAD, compact_rrset
 
 logger = logging.getLogger(__name__)
@@ -149,7 +149,9 @@ def simulate_patch(
         snap = state.get(key)
         if snap is None:
             continue
-        remaining = [r for r in snap.get("records") or [] if r.get("content") != content]
+        records = snap.get("records") or []
+        hit = find_value(records, key[1], content, key[0])
+        remaining = [r for i, r in enumerate(records) if i != hit]
         state[key] = {**snap, "records": remaining} if remaining else None
     for payload in rrsets:
         key = rr_key(payload.get("name", ""), payload.get("type", ""))
@@ -375,17 +377,12 @@ def inverse_rrsets(items: Iterable[RollbackItem]) -> list[dict]:
 async def read_rrsets(client: Any, zone_id: str, keys: list[RRKey], *, timeout: float = READ_TIMEOUT) -> Any:
     """Aktueller Zustand der RRsets ``keys`` (Liste von RRsets bzw. Zonen-JSON fuer ``rrset_snapshot``).
 
-    Bis ``READ_ZONE_THRESHOLD`` Schluessel gefilterte Lesezugriffe je RRset (``get_rrsets``), darueber eine
-    ``get_zone``. Fehler werden nicht abgefangen.
+    Bis ``READ_ZONE_THRESHOLD`` Schluessel gefilterte Lesezugriffe je RRset (vor PowerDNS 5.0 ein Zugriff auf die
+    ganze Zone, ``get_rrsets_for_keys``), darueber eine ``get_zone``. Fehler werden nicht abgefangen.
     """
     if len(keys) > READ_ZONE_THRESHOLD:
         return await client.get_zone(zone_id, timeout=max(timeout, 30.0))
-    out: list[dict] = []
-    for name, rtype in keys:
-        found = await client.get_rrsets(zone_id, name, rtype, timeout=timeout)
-        if isinstance(found, list):
-            out.extend(found)
-    return out
+    return await client.get_rrsets_for_keys(zone_id, keys, timeout=timeout)
 
 
 async def capture_after(client: Any, zone_id: str, keys: list[RRKey], *,

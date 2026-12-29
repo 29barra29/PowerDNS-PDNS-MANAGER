@@ -3,15 +3,26 @@
 This service handles all communication with PowerDNS servers via their HTTP API.
 Supports multiple PowerDNS servers (e.g., DE and FR).
 """
+import codecs
 import json
 import logging
+import re
 import time
-from typing import Optional
+from typing import Any, Optional
 
 import httpx
 
+from fastapi import HTTPException
+
 from app.core import metrics as prom
 from app.core.config import settings
+from app.services.pdns_content import (
+    adapt_svcb_params,
+    encode_content,
+    lossy_name_escape,
+    needs_svcb_adaption,
+)
+from app.services.rrsets import find_value
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +30,49 @@ logger = logging.getLogger(__name__)
 # Volle Operationen (Zonen anlegen, …) nutzen weiterhin den Default in _request (30s).
 STATUS_PROBE_TIMEOUT = 8.0
 ZONES_LIST_PROBE_TIMEOUT = 25.0
+# Version des Servers (entscheidet ueber den gefilterten Lesezugriff und die Schreibweise von Inhalten)
+VERSION_PROBE_TIMEOUT = 5.0
+VERSION_CACHE_TTL = 300.0       # Sekunden; ein Verbindungsfehler verwirft den Eintrag sofort (moeglicher Neustart)
+VERSION_UNKNOWN_TTL = 30.0      # Version nicht lesbar: bald wieder versuchen
+FILTERED_READ_MIN = (5, 0, 0)   # erst ab 5.0 liefert ``?rrset_name=`` auch deaktivierte Werte (P1)
+STRICT_CONTENT_MIN = (5, 1, 0)  # ab 5.1 schreibt PowerDNS Inhalte beim Speichern um
+
+Version = tuple[int, int, int]
+
+
+def _undecodable_byte(err: UnicodeError) -> tuple[str, int]:
+    """Bytes, die kein UTF-8 sind (Latin-1 in alten Datenbanken, halbe Zeichen in 5.1-Fehlertexten).
+
+    Im JSON-Text wird daraus ``\\\\DDD``, im Inhalt also die gueltige Schreibweise ``\\DDD`` desselben Bytes: der Wert
+    bleibt beim Zurueckschreiben erhalten. Hinter ``\\x`` (``Invalid character \\x<Byte>``) steht der Hex-Wert.
+    """
+    if not isinstance(err, UnicodeDecodeError):
+        raise err
+    out = []
+    for pos in range(err.start, err.end):
+        byte = err.object[pos]
+        out.append(f"{byte:02x}" if err.object[max(0, pos - 2):pos] == b"\\x" else f"\\\\{byte:03d}")
+    return "".join(out), err.end
+
+
+def _undecodable_text_byte(err: UnicodeError) -> tuple[str, int]:
+    """Wie :func:`_undecodable_byte`, aber fuer Klartext-Antworten (Zonendatei): ``\\DDD`` ohne JSON-Maskierung."""
+    if not isinstance(err, UnicodeDecodeError):
+        raise err
+    return "".join(f"\\{b:03d}" for b in err.object[err.start:err.end]), err.end
+
+
+codecs.register_error("pdns_json", _undecodable_byte)
+codecs.register_error("pdns_text", _undecodable_text_byte)
+
+
+def _body_text(response: httpx.Response, *, is_json: bool) -> str:
+    """Antworttext, ohne an ungueltigem UTF-8 zu scheitern (F14)."""
+    return response.content.decode("utf-8", "pdns_json" if is_json else "pdns_text")
+
+
+def _is_json_response(response: httpx.Response) -> bool:
+    return response.headers.get("content-type", "").startswith("application/json")
 
 
 class PowerDNSClient:
@@ -33,6 +87,7 @@ class PowerDNSClient:
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
+        self._version_state: Optional[tuple[Optional[Version], float]] = None  # (Version, monotonic)
 
     async def _request(
         self,
@@ -69,7 +124,7 @@ class PowerDNSClient:
                         return None
 
                     if response.status_code >= 400:
-                        error_body = response.text
+                        error_body = _body_text(response, is_json=_is_json_response(response))
                         logger.error(
                             f"[{self.name}] PowerDNS API error {response.status_code}: {error_body}"
                         )
@@ -79,12 +134,13 @@ class PowerDNSClient:
                             server=self.name,
                         )
 
-                    if response.headers.get("content-type", "").startswith("application/json"):
-                        return response.json()
-                    return response.text
+                    if _is_json_response(response):
+                        return json.loads(_body_text(response, is_json=True), strict=False)
+                    return _body_text(response, is_json=False)
 
                 except httpx.ConnectError as e:
                     status_label = "connect_error"
+                    self._version_state = None
                     logger.error(f"[{self.name}] Connection failed: {e}")
                     raise PowerDNSAPIError(
                         status_code=503,
@@ -93,6 +149,7 @@ class PowerDNSClient:
                     )
                 except httpx.TimeoutException as e:
                     status_label = "timeout"
+                    self._version_state = None
                     logger.error(f"[{self.name}] Request timeout: {e}")
                     raise PowerDNSAPIError(
                         status_code=504,
@@ -104,6 +161,7 @@ class PowerDNSClient:
                     # ReadError, RemoteProtocolError, UnsupportedProtocol, ProxyError, ... (nach
                     # ConnectError/TimeoutException, die beide Unterklassen von HTTPError sind)
                     status_label = "transport_error"
+                    self._version_state = None
                     logger.error(f"[{self.name}] Transport error: {type(e).__name__}: {e}")
                     raise PowerDNSAPIError(
                         status_code=502,
@@ -122,7 +180,31 @@ class PowerDNSClient:
     # ========================
     async def get_server_info(self, timeout: float = 30.0) -> dict:
         """Get PowerDNS server information."""
-        return await self._request("GET", "", timeout=timeout)
+        info = await self._request("GET", "", timeout=timeout)
+        version = parse_version(info.get("version")) if isinstance(info, dict) else None
+        self._version_state = (version, time.monotonic())
+        return info
+
+    async def get_version(self, *, timeout: float = VERSION_PROBE_TIMEOUT) -> Optional[Version]:
+        """Version des Servers (gecacht); ``None`` = nicht ermittelbar.
+
+        Ist der Server nicht erreichbar, wirft die Methode wie jeder andere Aufruf – ein zweiter Versuch mit dem
+        eigentlichen Zugriff wuerde nur dessen Wartezeit verdoppeln.
+        """
+        state = getattr(self, "_version_state", None)
+        if state is not None:
+            ttl = VERSION_CACHE_TTL if state[0] is not None else VERSION_UNKNOWN_TTL
+            if time.monotonic() - state[1] < ttl:
+                return state[0]
+        try:
+            await self.get_server_info(timeout=min(timeout, VERSION_PROBE_TIMEOUT))
+        except PowerDNSAPIError as exc:
+            if exc.transport_error or exc.status_code == 503:
+                raise
+            logger.warning("[%s] PowerDNS-Version nicht ermittelbar (HTTP %s)", self.name, exc.status_code)
+            self._version_state = (None, time.monotonic())
+        state = self._version_state
+        return state[0] if state is not None else None
 
     async def get_statistics(self) -> list:
         """Get PowerDNS server statistics."""
@@ -151,14 +233,31 @@ class PowerDNSClient:
         """
         return await self._request("GET", f"/zones/{zone_id}", params={"rrsets": "false"}, timeout=timeout)
 
-    async def get_zone_rrset(self, zone_id: str, name: str, rtype: str, *, timeout: float = 30.0) -> dict:
-        """Zone mit serverseitig gefiltertem RRset (``rrset_name``/``rrset_type``).
+    async def _read_filtered(self, zone_id: str, params: dict, timeout: float) -> dict:
+        """Zone lesen, bei PowerDNS >= 5.0 serverseitig auf ``params`` gefiltert (P1, P2).
 
-        Neuere PowerDNS-Versionen filtern, aeltere liefern die volle Zone – Aufrufer
+        4.9 laesst in der gefilterten Antwort **deaktivierte** Werte weg; wer darauf ein REPLACE aufbaut, loescht sie.
+        Dort (und bei unbekannter Version) wird deshalb die ganze Zone gelesen. Ab 5.0 bleibt der Filter: er ist in 5.1
+        der einzige Weg an einer Zone vorbei, in der PowerDNS einen anderen Record nicht auswerten kann.
+        """
+        version = await self.get_version(timeout=timeout)
+        if version is not None and version >= FILTERED_READ_MIN:
+            return await self._request("GET", f"/zones/{zone_id}", params=params, timeout=timeout)
+        try:
+            return await self.get_zone(zone_id, timeout=timeout)
+        except PowerDNSAPIError as exc:
+            if version is None and exc.code == CODE_RECORD_UNREADABLE:  # diese Meldung gibt es erst ab 5.1
+                return await self._request("GET", f"/zones/{zone_id}", params=params, timeout=timeout)
+            raise
+
+    async def get_zone_rrset(self, zone_id: str, name: str, rtype: str, *, timeout: float = 30.0) -> dict:
+        """Zone mit (moeglichst) nur einem RRset (``rrset_name``/``rrset_type``).
+
+        Je nach Version liefert PowerDNS die gefilterte oder die volle Zone (:meth:`_read_filtered`) – Aufrufer
         filtern deshalb IMMER lokal (``rrsets.rrset_snapshot``).
         """
         params = {"rrset_name": _abs_name(name), "rrset_type": (rtype or "").upper()}
-        return await self._request("GET", f"/zones/{zone_id}", params=params, timeout=timeout)
+        return await self._read_filtered(zone_id, params, timeout)
 
     async def get_rrsets(
         self, zone_id: str, name: str, rtype: str | None = None, *, timeout: float = 10.0
@@ -169,15 +268,75 @@ class PowerDNSClient:
         t = (rtype or "").upper() or None
         if t:
             params["rrset_type"] = t
-        zone = await self._request("GET", f"/zones/{zone_id}", params=params, timeout=timeout)
-        rrsets = (zone.get("rrsets") or []) if isinstance(zone, dict) else []
-        out = []
-        for rr in rrsets:
-            if _abs_name(str(rr.get("name", ""))) != n:
+        zone = await self._read_filtered(zone_id, params, timeout)
+        return _select_rrsets(zone, n, t)
+
+    async def get_rrsets_for_keys(
+        self, zone_id: str, keys: list[tuple[str, str]], *, timeout: float = 10.0
+    ) -> list[dict]:
+        """RRsets mehrerer ``(Name, Typ)``: ab 5.0 einzeln gefiltert, sonst ein Lesezugriff auf die ganze Zone."""
+        if len(keys) > 1:
+            version = await self.get_version(timeout=timeout)
+            if version is None or version < FILTERED_READ_MIN:
+                try:
+                    zone = await self.get_zone(zone_id, timeout=timeout)
+                except PowerDNSAPIError as exc:
+                    if version is not None or exc.code != CODE_RECORD_UNREADABLE:
+                        raise
+                else:
+                    return [rr for name, rtype in keys for rr in _select_rrsets(zone, _abs_name(name), rtype.upper())]
+        out: list[dict] = []
+        for name, rtype in keys:
+            out.extend(await self.get_rrsets(zone_id, name, rtype, timeout=timeout))
+        return out
+
+    async def find_unreadable_type(self, zone_id: str, name: str, *, timeout: float = 5.0) -> Optional[str]:
+        """Typ des Records, den PowerDNS nicht auswerten kann (die Fehlermeldung nennt nur den Namen).
+
+        Fragt die infrage kommenden Typen einzeln ab; nur im Fehlerfall gebraucht. Wirft nie.
+        """
+        for rtype in _UNREADABLE_CANDIDATES:
+            params = {"rrset_name": _abs_name(name), "rrset_type": rtype}
+            try:
+                await self._request("GET", f"/zones/{zone_id}", params=params, timeout=timeout)
+            except PowerDNSAPIError as exc:
+                if exc.code == CODE_RECORD_UNREADABLE:
+                    return rtype
+                return None
+        return None
+
+    async def _prepare_rrsets(self, rrsets: list[dict], *, timeout: float) -> list[dict]:
+        """Inhalte vor dem Senden in eine Schreibweise bringen, die jede PowerDNS-Version annimmt.
+
+        Zentrale Stelle fuer alle schreibenden Wege, auch fuer Werte, die nur unveraendert mitgeschrieben werden:
+        ``encode_content`` (P3), ``dohpath``/``key7`` (F4). Namen mit maskiertem Punkt schreibt 5.1 stillschweigend um;
+        dort wird nichts gesendet (``NameEscapeError``, P6). Die uebergebenen RRsets bleiben unveraendert.
+        """
+        out: list[dict] = []
+        version: Optional[Version] = None
+        version_known = False
+        for rrset in rrsets:
+            records = rrset.get("records")
+            if not records:
+                out.append(rrset)
                 continue
-            if t is not None and str(rr.get("type", "")).upper() != t:
-                continue
-            out.append(rr)
+            rtype = str(rrset.get("type", "")).upper()
+            new_records = []
+            for rec in records:
+                content = rec.get("content")
+                if not isinstance(content, str):
+                    new_records.append(rec)
+                    continue
+                encoded = encode_content(rtype, content)
+                lossy = lossy_name_escape(rtype, encoded)
+                if lossy or needs_svcb_adaption(rtype, encoded):
+                    if not version_known:
+                        version, version_known = await self.get_version(timeout=timeout), True
+                    if lossy and version is not None and version >= STRICT_CONTENT_MIN:
+                        raise NameEscapeError(self.name, str(rrset.get("name", "")), rtype, lossy)
+                    encoded = adapt_svcb_params(rtype, encoded, version)
+                new_records.append(rec if encoded == content else {**rec, "content": encoded})
+            out.append({**rrset, "records": new_records})
         return out
 
     async def create_zone(self, zone_data: dict) -> dict:
@@ -191,6 +350,8 @@ class PowerDNSClient:
             "soa_edit_api": "DEFAULT",
         }
         """
+        if zone_data.get("rrsets"):
+            zone_data = {**zone_data, "rrsets": await self._prepare_rrsets(zone_data["rrsets"], timeout=30.0)}
         return await self._request("POST", "/zones", json_data=zone_data)
 
     async def update_zone(self, zone_id: str, zone_data: dict) -> None:
@@ -240,11 +401,14 @@ class PowerDNSClient:
                 ]
             }
         ]
+
+        Inhalte gehen ueber ``_prepare_rrsets`` (Umlaute als ``\\DDD``, siehe ``services/pdns_content.py``).
         """
+        prepared = await self._prepare_rrsets(rrsets, timeout=timeout)
         return await self._request(
             "PATCH",
             f"/zones/{zone_id}",
-            json_data={"rrsets": rrsets},
+            json_data={"rrsets": prepared},
             timeout=timeout,
         )
 
@@ -290,8 +454,9 @@ class PowerDNSClient:
                     and str(rrset.get("type", "")).upper() == record_type.upper()
                 ):
                     records = rrset.get("records", [])
-                    remaining = [r for r in records if r.get("content") != content]
-                    if len(remaining) == len(records):
+                    hit = find_value(records, record_type, content, str(zone.get("name") or name))
+                    remaining = [r for i, r in enumerate(records) if i != hit]
+                    if hit is None:
                         raise RecordNotFoundError(
                             404, f"Wert '{content}' nicht im RRset {name} {record_type} vorhanden",
                             getattr(self, "name", getattr(self, "server_name", "unknown")),
@@ -411,36 +576,195 @@ class PowerDNSClient:
         )
 
 
+# Maschinenlesbare Codes fuer Fehler, zu denen es in der Oberflaeche einen eigenen Text gibt
+CODE_LUA_UPDATES_DISABLED = "lua_updates_disabled"
+CODE_RECORD_UNREADABLE = "zone_record_unreadable"
+CODE_NAME_ESCAPE = "name_escape_unsupported"
+
+PDNS_MESSAGE_MAX = 500
+PDNS_ERRORS_MAX = 5  # Eintraege aus ``errors[]`` (5.1), die in den Fehlertext uebernommen werden
+
+# Typen, deren alte Inhalte 5.1 nicht mehr lesen kann (Zeichenketten zuerst: dort steht meist ein einzelnes ``\\``)
+_UNREADABLE_CANDIDATES = ("TXT", "NAPTR", "SPF", "CAA", "HTTPS", "SVCB", "CNAME", "PTR", "SRV", "MX", "NS", "ALIAS",
+                          "DNAME", "SOA", "LOC", "TLSA", "SSHFP", "DS", "OPENPGPKEY", "HINFO", "URI", "RP")
+
+_ILL_FORMED_RE = re.compile(r"ill-formed record contents found for (\S+?):?(?:\s|$)", re.I)
+_LUA_REFUSED_TEXT = "update of lua records is not allowed"
+
+
+def _is_lua_refusal(message: str) -> bool:
+    return message.lower().rstrip(". ").endswith(_LUA_REFUSED_TEXT)
+
+
+def _pdns_error_messages(detail: Any) -> Optional[list[str]]:
+    """``[error, *errors]`` aus dem JSON-Body eines PowerDNS-Fehlers, ohne Doppelte; kein solcher Body -> ``None``."""
+    if not isinstance(detail, str) or not detail.lstrip().startswith("{"):
+        return None
+    try:
+        data = json.loads(detail, strict=False)
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("error"), str):
+        return None
+    out = [data["error"].strip()]
+    extra = data.get("errors")
+    for item in extra if isinstance(extra, list) else []:
+        text = item.strip() if isinstance(item, str) else ""
+        if text and text not in out:
+            out.append(text)
+    return out
+
+
+def _join_messages(messages: list[str], limit: Optional[int] = None) -> str:
+    """``Hauptmeldung: Grund 1; Grund 2`` (hoechstens ``PDNS_ERRORS_MAX`` Gruende)."""
+    head, reasons = messages[0], messages[1:]
+    shown = reasons[:PDNS_ERRORS_MAX]
+    if limit is not None:
+        head, shown = head[:limit], [r[:limit] for r in shown]
+    if not shown:
+        return head
+    more = f" (+{len(reasons) - len(shown)})" if len(reasons) > len(shown) else ""
+    return f"{head.rstrip(':')}: {'; '.join(shown)}{more}"
+
+
 class PowerDNSAPIError(Exception):
     """Exception raised when PowerDNS API returns an error.
 
     ``transport_error`` ist True, wenn die Verbindung nach dem Senden abbrach bzw. in ein
     Timeout lief – das Ergebnis eines schreibenden Aufrufs ist dann unklar.
+
+    ``detail`` ist immer lesbarer Text: steckt der Fehler in einem JSON-Body, steht hier dessen ``error`` samt den
+    Gruenden aus ``errors[]``; der unveraenderte Body liegt in ``raw_detail``. Fuer HTTP-Antworten
+    :func:`pdns_http_error` bzw. :attr:`user_message` verwenden.
     """
 
     def __init__(self, status_code: int, detail: str, server: str = "unknown", *, transport_error: bool = False):
+        messages = _pdns_error_messages(detail)
         self.status_code = status_code
-        self.detail = detail
+        self.raw_detail = detail
+        self.messages: list[str] = messages or [str(detail).strip()]
+        self.detail = _join_messages(messages) if messages else detail
         self.server = server
         self.transport_error = bool(transport_error)
-        super().__init__(f"[{server}] PowerDNS API Error {status_code}: {detail}")
+        super().__init__(f"[{server}] PowerDNS API Error {status_code}: {self.detail}")
 
     @property
     def pdns_message(self) -> str:
-        """Lesbarer Fehlertext: ``{"error": "..."}`` aus dem PowerDNS-Body, sonst der Rohtext (max. 500 Zeichen)."""
-        raw = self.detail if isinstance(self.detail, str) else str(self.detail)
-        try:
-            data = json.loads(raw)
-            if isinstance(data, dict) and isinstance(data.get("error"), str):
-                return data["error"][:500]
-        except (ValueError, TypeError):
-            pass
-        return (raw or "").strip()[:500]
+        """Lesbarer Fehlertext von PowerDNS (je Grund max. 500 Zeichen)."""
+        return _join_messages(self.messages, PDNS_MESSAGE_MAX)
+
+    @property
+    def unreadable_record(self) -> Optional[str]:
+        """Name des Records, den PowerDNS 5.1 nicht auswerten kann (``Ill-formed record contents found for ...``)."""
+        m = _ILL_FORMED_RE.match(self.messages[0]) if self.status_code == 422 else None
+        return m.group(1) if m else None
+
+    @property
+    def code(self) -> Optional[str]:
+        """Maschinenlesbarer Code oder ``None`` (kein Fehler mit eigener Behandlung)."""
+        if self.status_code == 422:
+            if any(_is_lua_refusal(m) for m in self.messages):
+                return CODE_LUA_UPDATES_DISABLED
+            if self.unreadable_record:
+                return CODE_RECORD_UNREADABLE
+        return None
+
+    @property
+    def user_message(self) -> str:
+        """Text fuer den Nutzer: bei bekannten Ursachen deutsch mit Abhilfe, sonst ``pdns_message``."""
+        code = self.code
+        if code == CODE_LUA_UPDATES_DISABLED:
+            others = [m[:PDNS_MESSAGE_MAX] for m in self.messages[1:] if not _is_lua_refusal(m)][:PDNS_ERRORS_MAX]
+            text = lua_updates_disabled_text(self.server)
+            return f"{text} Weitere Meldungen: {'; '.join(others)}" if others else text
+        if code == CODE_RECORD_UNREADABLE:
+            reason = self.pdns_message.partition(": ")[2] or self.pdns_message
+            return (
+                f"PowerDNS auf Server '{self.server}' kann einen gespeicherten Record nicht auswerten: "
+                f"{self.unreadable_record} ({reason}). Solange er so in der Datenbank steht, liefert PowerDNS die "
+                "ganze Zone nicht aus. Lösche den Record oder ersetze ihn durch eine gültige Schreibweise."
+            )
+        return self.pdns_message
+
+
+class NameEscapeError(PowerDNSAPIError):
+    """Nicht gesendet: PowerDNS >= 5.1 wuerde die Maskierung in einem Namen verlieren und den Wert veraendern (P6)."""
+
+    def __init__(self, server: str, rrset_name: str, rtype: str, value: str):
+        super().__init__(
+            422,
+            f"{rrset_name} {rtype}: '{value}' enthält einen maskierten Punkt oder ein maskiertes Leerzeichen. "
+            f"PowerDNS auf Server '{server}' (ab Version 5.1) entfernt die Maskierung beim Speichern und würde den Namen "
+            "damit verändern. Es wurde nichts geschrieben.",
+            server,
+        )
+
+    @property
+    def code(self) -> Optional[str]:
+        return CODE_NAME_ESCAPE
+
+
+def lua_updates_disabled_text(server: str) -> str:
+    """Hinweis zu ``enable-lua-record-updates`` (Einstellung ab PowerDNS 5.1, Standard ``no``)."""
+    return (
+        f"PowerDNS auf Server '{server}' lehnt Änderungen an LUA-Records ab. Trage dort in der pdns.conf "
+        "enable-lua-record-updates=yes ein (nur ab PowerDNS 5.1, ältere Versionen starten mit dieser Zeile nicht) und "
+        "starte PowerDNS neu."
+    )
 
 
 def pdns_error_text(exc: PowerDNSAPIError) -> str:
     """Einheitlicher Fehlertext fuer Antworten: ``PowerDNS (<server>): <meldung>``."""
+    if exc.code is not None:
+        return exc.user_message  # nennt den Server selbst
     return f"PowerDNS ({getattr(exc, 'server', 'unknown')}): {exc.pdns_message}"
+
+
+def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
+    """PowerDNS-Fehler als HTTP-Antwort: lesbarer Text, bei bekannten Ursachen ein Objekt mit ``code``.
+
+    ``lua_updates_disabled`` -> 409, sonst der Status von PowerDNS (ohne Status 502). ``extra`` ergaenzt das Objekt.
+    """
+    code = exc.code
+    status = exc.status_code or 502
+    if code is None:
+        return HTTPException(status_code=status, detail=exc.user_message)
+    detail: dict[str, Any] = {"message": exc.user_message, "code": code, "server": exc.server}
+    if code == CODE_LUA_UPDATES_DISABLED:
+        status = 409
+    if exc.unreadable_record:
+        detail["record"] = exc.unreadable_record
+    detail.update({k: v for k, v in extra.items() if v is not None})
+    return HTTPException(status_code=status, detail=detail)
+
+
+async def zone_read_error(client: PowerDNSClient, zone_id: str, exc: PowerDNSAPIError) -> HTTPException:
+    """Wie :func:`pdns_http_error` fuer das Lesen einer Zone; nennt beim unlesbaren Record auch dessen Typ."""
+    if exc.code != CODE_RECORD_UNREADABLE:
+        return pdns_http_error(exc)
+    return pdns_http_error(exc, type=await client.find_unreadable_type(zone_id, exc.unreadable_record or zone_id))
+
+
+def http_detail_text(detail: Any) -> str:
+    """Lesbarer Text eines ``HTTPException.detail`` (Text oder Objekt mit ``message``), z. B. fuer das Audit-Log."""
+    if isinstance(detail, dict):
+        return str(detail.get("message") or detail.get("code") or detail)
+    return str(detail)
+
+
+def parse_version(value: Any) -> Optional[Version]:
+    """``"5.1.8"``, ``"4.9.4-1+deb12"`` -> Tupel; nicht erkennbar (Eigenbau, ``None``) -> ``None``."""
+    m = re.match(r"\s*(\d+)\.(\d+)(?:\.(\d+))?", str(value or ""))
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)) if m else None
+
+
+def _select_rrsets(zone: Any, name: str, rtype: Optional[str]) -> list[dict]:
+    """RRsets von ``name`` (und ``rtype``) aus einer Zonenantwort, Gross-/Kleinschreibung egal."""
+    rrsets = (zone.get("rrsets") or []) if isinstance(zone, dict) else []
+    return [
+        rr for rr in rrsets
+        if _abs_name(str(rr.get("name", ""))) == name and (rtype is None or str(rr.get("type", "")).upper() == rtype)
+    ]
 
 
 def _abs_name(name: str) -> str:
