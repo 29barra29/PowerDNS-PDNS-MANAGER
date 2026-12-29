@@ -36,7 +36,7 @@ from app.core.timeutil import iso_utc, to_naive_utc
 from app.i18n import M
 from app.models.models import AuditLog, User
 from app.services.audit import ZONE_SCOPED_RESOURCE_TYPES, public_details, public_error_message
-from app.services.rrsets import find_value, norm_name, rrset_snapshot, snapshot_fingerprint
+from app.services.rrsets import find_value, norm_name, rrset_snapshot, rrset_snapshots, snapshot_fingerprint
 from app.services.webhook_events import MAX_CHANGES_IN_PAYLOAD, compact_rrset
 
 logger = logging.getLogger(__name__)
@@ -104,7 +104,7 @@ def snapshot_rrset(zone: Any, name: str, rtype: str) -> Optional[dict]:
 
 
 def snapshot_many(zone: Any, keys: Iterable[RRKey]) -> dict[RRKey, Optional[dict]]:
-    return {k: rrset_snapshot(zone, k[0], k[1]) for k in keys}
+    return rrset_snapshots(zone, keys)
 
 
 def _sorted_records(records: Iterable[Any]) -> list[dict]:
@@ -324,15 +324,15 @@ def plan_rollback(log: Any, current_zone: Any, *, origin: Optional[str] = None) 
     zone = origin if origin is not None else (details.get("zone") or getattr(log, "zone_name", "") or "")
     plan: list[RollbackItem] = []
     skipped: list[dict] = []
-    for change in details.get("changes") or []:
-        if not isinstance(change, dict):
-            continue
+    changes = [c for c in details.get("changes") or [] if isinstance(c, dict)]
+    state = snapshot_many(current_zone, [rr_key(c.get("name", ""), c.get("type", "")) for c in changes])
+    for change in changes:
         name, rtype = rr_key(change.get("name", ""), change.get("type", ""))
         reason = exclusion_reason(name, rtype)
         if reason:
             skipped.append({"name": name, "type": rtype, "reason": reason})
             continue
-        current = rrset_snapshot(current_zone, name, rtype)
+        current = state[(name, rtype)]
         expected = change.get("after")
         target = change.get("before")
         noop = snapshots_equivalent(current, target, rtype, include_comments=False, origin=zone)
@@ -408,11 +408,7 @@ class PrimaryCapture:
 
     def __init__(self, primary: str, keys: Iterable[RRKey]):
         self.primary = primary
-        self.keys: list[RRKey] = []
-        for k in keys:
-            k = rr_key(k[0], k[1])
-            if k not in self.keys:
-                self.keys.append(k)
+        self.keys: list[RRKey] = list(dict.fromkeys(rr_key(k[0], k[1]) for k in keys))
         self.before: Optional[dict[RRKey, Optional[dict]]] = None
         self.zone_json: Any = None
 

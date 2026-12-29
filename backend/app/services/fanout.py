@@ -44,7 +44,7 @@ from app.services.rrsets import (
     ValueIndex,
     find_value,
     norm_name,
-    rrset_snapshot,
+    rrset_snapshots,
     snapshot_fingerprint,
     snapshot_from_rrset_payload,
 )
@@ -297,20 +297,15 @@ class FanoutResult:
 # Nachpruefung nach Transportfehler [D3]
 # =============================================================================
 def _keys_of(rrsets: Iterable[dict]) -> list[tuple[str, str]]:
-    keys: list[tuple[str, str]] = []
-    for r in rrsets:
-        k = (norm_name(r.get("name", "")), str(r.get("type", "")).upper())
-        if k not in keys:
-            keys.append(k)
-    return keys
+    return list(dict.fromkeys((norm_name(r.get("name", "")), str(r.get("type", "")).upper()) for r in rrsets))
 
 
 async def _read_current(client: PowerDNSClient, zone_id: str, keys: list[tuple[str, str]]) -> dict:
     if len(keys) > REREAD_ZONE_THRESHOLD:
         zone = await client.get_zone(zone_id, timeout=REREAD_TIMEOUT)
-        return {k: rrset_snapshot(zone, k[0], k[1]) for k in keys}
+        return rrset_snapshots(zone, keys)
     rrsets = await client.get_rrsets_for_keys(zone_id, keys, timeout=REREAD_TIMEOUT)
-    return {k: rrset_snapshot(rrsets, k[0], k[1]) for k in keys}
+    return rrset_snapshots(rrsets, keys)
 
 
 async def verify_after_transport_error(
@@ -513,7 +508,7 @@ async def _apply_one(
                 res.primary_success = True
                 res.primary_outcome = "ok"
             return
-        before = {k: rrset_snapshot(zone_json, k[0], k[1]) for k in _keys_of(payload)}
+        before = rrset_snapshots(zone_json, _keys_of(payload))
     else:
         payload = list(rrsets or [])
     await _write(payload, before)

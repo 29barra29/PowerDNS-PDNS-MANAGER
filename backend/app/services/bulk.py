@@ -72,7 +72,7 @@ from app.services.rrsets import (
     content_key,
     index_rrsets,
     norm_name,
-    rrset_snapshot,
+    rrset_snapshots,
     snapshot_fingerprint,
 )
 
@@ -797,8 +797,9 @@ class _ApplyState:
     def _primary(self, zone_json: dict) -> list[dict]:
         ops = self.ops
         conflicts = []
+        state = rrset_snapshots(zone_json, [_key(x.name, x.type) for x in ops.expected])
         for x in ops.expected:
-            fp = snapshot_fingerprint(rrset_snapshot(zone_json, x.name, x.type), x.type, self.zone_norm)
+            fp = snapshot_fingerprint(state[_key(x.name, x.type)], x.type, self.zone_norm)
             if fp != x.fingerprint:
                 conflicts.append({"name": norm_name(x.name), "type": x.type.upper()})
         plan = build_plan(self.zone_norm, zone_json, ops, strict=True, lua_allowed=self.lua.allowed,

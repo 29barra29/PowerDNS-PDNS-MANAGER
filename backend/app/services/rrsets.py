@@ -174,6 +174,23 @@ def rrset_snapshot(zone_json: Optional[dict], name: str, rtype: str) -> Optional
     return None
 
 
+def rrset_snapshots(zone_json, keys: Iterable[RRKey]) -> dict[RRKey, Optional[dict]]:
+    """``{key: rrset_snapshot(…)}`` in einem Durchlauf.
+
+    Einzeln gesucht waechst der Aufwand mit ``Schluessel x RRsets der Zone``: eine Bulk-Aenderung an 1000 von 20.000
+    RRsets hielt das Panel ueber 20 s an.
+    """
+    out: dict[RRKey, Optional[dict]] = dict.fromkeys(keys)
+    wanted: dict[RRKey, list[RRKey]] = {}
+    for k in out:
+        wanted.setdefault((norm_name(k[0]), (k[1] or "").strip().upper()), []).append(k)
+    rrsets = zone_json if isinstance(zone_json, list) else ((zone_json or {}).get("rrsets") or [])
+    for rr in rrsets:
+        for k in wanted.pop((norm_name(str(rr.get("name", ""))), str(rr.get("type", "")).upper()), ()):
+            out[k] = _snapshot_from_rr(rr)
+    return out
+
+
 def index_rrsets(zone_json: Optional[dict]) -> dict[RRKey, dict]:
     """``{(name, TYPE): snapshot}`` fuer alle RRsets mit mindestens einem Record."""
     out: dict[RRKey, dict] = {}

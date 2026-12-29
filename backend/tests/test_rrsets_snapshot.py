@@ -10,6 +10,7 @@ from app.services.rrsets import (
     content_key,
     index_rrsets,
     rrset_snapshot,
+    rrset_snapshots,
     snapshot_fingerprint,
     snapshot_from_rrset_payload,
     zone_fingerprint,
@@ -74,6 +75,43 @@ def test_rrset_snapshot_missing_or_empty_is_none():
 def test_rrset_snapshot_accepts_rrset_list():
     lst = [_rr("a.example.com.", "TXT", ['"x"'])]
     assert rrset_snapshot(lst, "a.example.com.", "TXT")["records"][0]["content"] == '"x"'
+
+
+def test_rrset_snapshots_like_single_lookup():
+    z = _zone(_rr("WWW.example.com.", "a", ["192.0.2.1"]), _rr("leer.example.com.", "A", []),
+              _rr("www.example.com.", "TXT", ['"x"']))
+    keys = [("www.example.com.", "A"), ("WWW.example.com", "a"), ("leer.example.com.", "A"), ("weg.example.com.", "A")]
+    for source in (z, z["rrsets"]):
+        assert rrset_snapshots(source, keys) == {k: rrset_snapshot(source, *k) for k in keys}
+    assert rrset_snapshots(None, keys) == dict.fromkeys(keys)
+    assert rrset_snapshots(z, []) == {}
+
+
+def test_many_changed_rrsets_read_the_zone_once():
+    """Bulk, Verlauf und Fan-out suchen viele RRsets: ein Durchlauf statt einer je RRset (sonst steht das Panel)."""
+    from types import SimpleNamespace
+
+    from app.services import record_history
+
+    class Counting(list):
+        passes = 0
+
+        def __iter__(self):
+            self.passes += 1
+            return super().__iter__()
+
+    names = [f"h{i}.example.com." for i in range(50)]
+    zone_rrsets = Counting(_rr(n, "A", ["192.0.2.1"]) for n in names)
+    zone = {"name": "example.com.", "rrsets": zone_rrsets}
+    capture = record_history.PrimaryCapture("ns1", [(n, "A") for n in names])
+    capture.record(zone)
+    assert len(capture.before) == 50 and all(capture.before.values())
+    log = SimpleNamespace(zone_name="example.com.", details={"changes": [
+        {"name": n, "type": "A", "before": None, "after": rrset_snapshot(zone, n, "A")} for n in names]})
+    zone_rrsets.passes = 0
+    plan, _ = record_history.plan_rollback(log, zone)
+    assert len(plan) == 50 and not any(i.conflict for i in plan)
+    assert zone_rrsets.passes == 1
 
 
 def test_index_rrsets():

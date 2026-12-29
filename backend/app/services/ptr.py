@@ -49,7 +49,7 @@ from app.services.record_history import (
     simulate_patch,
     webhook_changes,
 )
-from app.services.rrsets import norm_name, rrset_snapshot
+from app.services.rrsets import norm_name, rrset_snapshot, rrset_snapshots
 from app.services.system_settings import get_bool_setting
 
 logger = logging.getLogger(__name__)
@@ -434,9 +434,10 @@ async def _sync_zone(db, zone: str, servers: tuple[str, ...], idxs: list[int], o
         return
 
     # CNAME am PTR-Namen = RFC-2317-Delegation in der Elternzone
+    state = rrset_snapshots(current, [(n, t) for n in names for t in ("CNAME", "PTR")])
     cname_zone: dict[str, Optional[str]] = {}
     for n in names:
-        snap = rrset_snapshot(current, n, "CNAME")
+        snap = state[(n, "CNAME")]
         if snap:
             cname_zone[n] = _classless_zone_of_cname(snap["records"][0]["content"])
     before_snap: dict[str, Optional[dict]] = {}
@@ -444,7 +445,7 @@ async def _sync_zone(db, zone: str, servers: tuple[str, ...], idxs: list[int], o
     for n in names:
         if n in cname_zone:
             continue
-        snap = rrset_snapshot(current, n, "PTR")
+        snap = state[(n, "PTR")]
         before_snap[n] = snap
         working[n] = [{"content": normalize_zone_name(r["content"]), "disabled": bool(r["disabled"])}
                       for r in (snap or {}).get("records") or []]
