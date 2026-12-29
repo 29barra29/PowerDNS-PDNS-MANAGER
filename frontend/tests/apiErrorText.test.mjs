@@ -30,12 +30,19 @@ test('zone_record_unreadable: mit und ohne Record', () => {
     assert.equal(apiErrorText(apiError(422, { ...base, record: 'loc.example.com.', type: 'LOC' }), t),
         'zoneDetail.recordUnreadableOpenZone{"server":"ns1","record":"loc.example.com (LOC)"}', 'mit Typ: Loeschen in der Zonenansicht')
     assert.equal(apiErrorText(apiError(502, { ...base, record: null }), t), 'zoneDetail.zoneUnreadable{"server":"ns1"}')
+    // Antworten wie vom Backend: der Grund von PowerDNS bleibt sichtbar (bis 5.0 der einzige Hinweis auf den Record)
+    const reason = "while parsing IP address, expected digits at position 0 in 'kein-ip'"
+    assert.equal(apiErrorText(apiError(422, { ...base, reason }), t), `zoneDetail.zoneUnreadable{"server":"ns1"}\nPowerDNS: ${reason}`)
+    assert.equal(apiErrorText(apiError(422, { ...base, reason, record: 'www.example.com.', type: 'A' }), t),
+        `zoneDetail.recordUnreadableOpenZone{"server":"ns1","record":"www.example.com (A)"}\nPowerDNS: ${reason}`)
 })
 
 test('unreadableRecordOf: nur mit Name und Typ laesst sich der Record loeschen', () => {
     const base = { message: 'x', code: 'zone_record_unreadable', server: 'ns1' }
     const target = unreadableRecordOf(apiError(422, { ...base, record: 'loc.example.com.', type: 'LOC' }))
     assert.deepEqual(target, { server: 'ns1', record: 'loc.example.com.', type: 'LOC' })
+    const withReason = apiError(422, { ...base, record: 'loc.example.com.', type: 'LOC', reason: 'Grund' })
+    assert.deepEqual(unreadableRecordOf(withReason), { server: 'ns1', record: 'loc.example.com.', type: 'LOC', reason: 'Grund' })
     assert.equal(unreadableRecordLabel(target), 'loc.example.com (LOC)')
     assert.equal(unreadableRecordOf(apiError(422, { ...base, record: 'loc.example.com.' })), null)
     assert.equal(unreadableRecordOf(apiError(422, base)), null)
@@ -58,6 +65,16 @@ test('pdns_unreachable: Servername immer, die Adresse nur, wenn das Backend sie 
         payload: { error: 'PowerDNS API Error', server: 'ns2', detail: 'PowerDNS ist nicht erreichbar', code: 'pdns_unreachable' },
     })
     assert.equal(apiErrorText(plain, t), 'apiErrors.pdnsUnreachable{"server":"ns2"}')
+})
+
+test('pdns_unreachable mit 502/504: der Hinweis auf den offenen Ausgang bleibt stehen', () => {
+    // Texte wie vom Backend (pdns_client._request, dnssec_service.public_pdns_error)
+    const aborted = 'Verbindungsfehler zu PowerDNS-Server „ns1“ (ReadError) – Ergebnis unklar, bitte Zone neu laden.'
+    const timeout = 'PowerDNS (ns1): Zeitüberschreitung – Ergebnis unklar, bitte neu laden.'
+    const detail = { code: 'pdns_unreachable', server: 'ns1' }
+    assert.equal(apiErrorText(apiError(502, { ...detail, message: aborted }), t), aborted)
+    assert.equal(apiErrorText(apiError(504, { ...detail, message: timeout }), t), timeout)
+    assert.equal(apiErrorText(apiError(503, { ...detail, message: 'x' }), t), 'apiErrors.pdnsUnreachable{"server":"ns1"}')
 })
 
 test('zone_create_failed: Grund je Server, uebersprungene Server nicht als Fehler', () => {

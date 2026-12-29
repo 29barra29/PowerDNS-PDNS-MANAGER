@@ -208,7 +208,8 @@ def test_known_pdns_errors_keep_code(lab):
         d = r.json()["detail"]
         assert r.status_code == 422 and not GERMAN.search(d["message"]) and "ns1" in d["message"]
         assert {k: v for k, v in d.items() if k != "message"} == {
-            "code": CODE_RECORD_UNREADABLE, "server": "ns1", "record": SIP, "type": "NAPTR"}
+            "code": CODE_RECORD_UNREADABLE, "server": "ns1", "record": SIP, "type": "NAPTR",
+            "reason": german["reason"]}
         assert "DELETE" in d["message"] and "content" in d["message"] and SIP in d["message"]
     # was im Panel geht und was nicht
     assert "weder ändern noch ergänzen" in german["message"] and "direkt auf dem Server" in german["message"]

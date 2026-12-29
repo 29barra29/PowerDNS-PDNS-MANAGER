@@ -722,11 +722,15 @@ class PowerDNSAPIError(Exception):
         return m.group(1) if m else None
 
     @property
+    def parse_error(self) -> str:
+        """Grund von PowerDNS ohne die festen Satzteile (englisch, meist mit dem Wert)."""
+        return re.sub(r"^(?:ill-formed record contents found for \S+ )?parsing record content \(try [^)]*\): ", "",
+                      self.pdns_message, flags=re.I)
+
+    @property
     def unreadable_reason(self) -> str:
-        """``Name (Grund)`` bzw. nur der Grund, ohne die festen Satzteile von PowerDNS."""
-        reason = re.sub(r"^(?:ill-formed record contents found for \S+ )?parsing record content \(try [^)]*\): ", "",
-                        self.pdns_message, flags=re.I)
-        return f"{self.unreadable_record} ({reason})" if self.unreadable_record else reason
+        """``Name (Grund)`` bzw. nur der Grund."""
+        return f"{self.unreadable_record} ({self.parse_error})" if self.unreadable_record else self.parse_error
 
     @property
     def code(self) -> Optional[str]:
@@ -829,6 +833,7 @@ def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
         status = 409
     elif code == CODE_RECORD_UNREADABLE:
         status = 422
+        detail["reason"] = exc.parse_error  # die Oberflaeche zeigt ihren eigenen Satz und haengt den Grund an
     if exc.unreadable_record:
         detail["record"] = exc.unreadable_record
     detail.update({k: v for k, v in extra.items() if v is not None})
