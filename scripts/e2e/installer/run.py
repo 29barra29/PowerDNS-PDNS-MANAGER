@@ -384,6 +384,18 @@ def setup_apostrophe(c):
     compose_env(d, ["DB_PASSWORD"])     # wirft, wenn Docker Compose die .env nicht lesen kann
 
 
+def setup_export_lines(c):
+    """"export KEY=wert" (Compose liest das auch): gilt als eingerichtet, keine neuen Passwoerter daneben"""
+    d = c.project(env="export DB_ROOT_PASSWORD=altes-root-pw\nexport DB_PASSWORD=altes-app-pw\nexport BIND_ADDR=0.0.0.0\n")
+    r = c.run(["./setup.sh", "--lang", c.lang], cwd=d, answers=[
+        (Q_CHANGE, "y"), (Q_NAME, ""), (Q_KEEP, "n"), (Q_PROXY, ""), (Q_CHOICE, "")])
+    text = (d / ".env").read_text()
+    check(r.rc == 0 and text.count("DB_PASSWORD=") == 1 and "export DB_PASSWORD=altes-app-pw\n" in text, text)
+    check("export BIND_ADDR=127.0.0.1\n" in text and text.count("BIND_ADDR=") == 1, text)
+    real = compose_env(d, ["DB_PASSWORD", "BIND_ADDR"])
+    check(real in (None, {"DB_PASSWORD": "altes-app-pw", "BIND_ADDR": "127.0.0.1"}), str(real))
+
+
 def env_of_text(text):
     with tempfile.TemporaryDirectory() as tmp:
         p = pathlib.Path(tmp) / ".env"

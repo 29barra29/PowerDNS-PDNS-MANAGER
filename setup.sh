@@ -70,7 +70,7 @@ env_value() {
     local line v=""
     [ -r "${2:-.env}" ] || return 0
     while IFS= read -r line || [ -n "$line" ]; do
-        case "$line" in "$1="*) v=${line#*=} ;; esac
+        case "$line" in "$1="*|"export $1="*) v=${line#*=} ;; esac
     done < "${2:-.env}"
     v=${v%$'\r'}
     case "$v" in
@@ -211,10 +211,13 @@ command -v openssl >/dev/null 2>&1 || {
 generate_password() { openssl rand -base64 32 | tr -d "=+/" | cut -c1-25; }
 # Wert fuer die .env: einfache Anfuehrungszeichen verhindern, dass Compose $ ersetzt oder bei " #" abschneidet
 quote() { case "$1" in *[!A-Za-z0-9_./:@%+=,-]*) printf "'%s'" "$1" ;; *) printf '%s' "$1" ;; esac; }
-# set_env KEY WERT – in .env.tmp ersetzen (weitere Zeilen desselben Namens entfallen) oder anhaengen
+# set_env KEY WERT – in .env.tmp ersetzen (weitere Zeilen desselben Namens entfallen) oder anhaengen; Compose liest
+# auch "export KEY=wert"
 set_env() {
     K="$1" V="$2" awk 'BEGIN { k = ENVIRON["K"] "=" }
-        index($0, k) == 1 { if (!done) print k ENVIRON["V"]; done = 1; next }
+        index($0, k) == 1 || index($0, "export " k) == 1 {
+            if (!done) print (index($0, k) == 1 ? "" : "export ") k ENVIRON["V"]
+            done = 1; next }
         { print }
         END { if (!done) print k ENVIRON["V"] }' .env.tmp > .env.tmp2
     cat .env.tmp2 > .env.tmp; rm -f .env.tmp2

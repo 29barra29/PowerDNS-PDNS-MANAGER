@@ -98,7 +98,7 @@ Checks fragen die Version nicht aus der Umgebung ab, sondern den Server: `ctx.pd
 ## Installationsskripte
 
 ```bash
-scripts/e2e/installer-test.sh                       # alle Faelle, Deutsch und Englisch (rund 30 s)
+scripts/e2e/installer-test.sh                       # alle Faelle, Deutsch und Englisch (rund 20 s)
 scripts/e2e/installer-test.sh --lang en --only setup_ --verbose
 scripts/e2e/installer-test.sh --list
 ```
@@ -162,7 +162,7 @@ Jeder Workstream mit neuer API liefert **eine eigene Datei** `scripts/e2e/checks
 | `router-order` | 0b | jedes Router-Modul hat `ROUTER_ORDER` oder einen `LEGACY_ROUTER_ORDER`-Eintrag, keine Dopplungen |
 | `route-policy` | 0b | `tests/route_policy/` + `tests/test_route_policy.py` vorhanden (Vollstaendigkeit: pytest) |
 | `dbwrite-test` | 0b | `tests/test_db_dependency_scope.py` vorhanden (Pruefung: pytest) |
-| `locales-json` | sofort | `frontend/src/locales/<lang>.json` nur in Commits mit Betreff `locales:` geaendert (seit `--base`, Default merge-base mit `main`) |
+| `locales-json` | sofort | `frontend/src/locales/<lang>.json` nur in Commits mit Betreff `locales:` geaendert (seit `--base`, Default merge-base mit `main`); eine neue Sprachdatei ist erlaubt |
 | `fragments-empty` | `--wave-end` | keine Locale-Fragmente mehr nach dem Merge |
 
 Vor dem Ende von Welle 0b sind die 0b-Regeln auf dem 2.4.1-Stand erwartungsgemaess rot; mit

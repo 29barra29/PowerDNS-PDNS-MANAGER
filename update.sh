@@ -88,7 +88,7 @@ env_value() {
     local line v=""
     [ -r "${2:-.env}" ] || return 0
     while IFS= read -r line || [ -n "$line" ]; do
-        case "$line" in "$1="*) v=${line#*=} ;; esac
+        case "$line" in "$1="*|"export $1="*) v=${line#*=} ;; esac
     done < "${2:-.env}"
     v=${v%$'\r'}
     case "$v" in
