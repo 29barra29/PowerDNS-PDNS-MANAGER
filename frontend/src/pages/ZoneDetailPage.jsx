@@ -100,14 +100,14 @@ function ZoneDetailBody({ ctx, t, navigate }) {
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {/* Header: Passen Name und Knoepfe nicht nebeneinander, rutschen die Knoepfe in die naechste Zeile */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                     <button onClick={() => navigate('/zones')} className="p-2 rounded-lg hover:bg-bg-hover text-text-muted hover:text-text-primary transition-colors shrink-0">
                         <ArrowLeft className="w-5 h-5" />
                     </button>
                     <div className="min-w-0">
-                        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-text-primary break-all outline-none">{zoneName}</h1>
+                        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-text-primary break-words outline-none">{zoneName}</h1>
                         {/* ohne geladene Zone keine Anzahl: "0 Eintraege" waere falsch */}
                         <p className="text-text-muted text-sm">
                             {zoneLoadSeq > 0 ? t('zoneDetail.recordsCount', { server, count: records.length }) : `${t('audit.server')}: ${server}`}
