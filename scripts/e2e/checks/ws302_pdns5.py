@@ -17,9 +17,15 @@ wo sich PowerDNS unterscheidet, steht das im Schritt.
   die Meldung nennt ihn und er laesst sich loeschen. Ohne den Namen gilt das auch fuer 4.9 und 5.0.
 - E2E_PDNS_LUA_UPDATES=no: 409 ``lua_updates_disabled``, Hinweis in Bulk- und Import-Vorschau, Import scheitert.
 - DNSSEC: Deaktivieren veroeffentlicht einen unveroeffentlichten Schluessel nicht.
+- Doppelt gespeicherte Werte (Import an PDNS Manager vorbei) sperren ein RRset nicht; ein Doppel, das erst durch eine
+  Aenderung entstuende, bleibt ein Fehler.
+- Fehler: unbekannter Server 404, Zone nirgends angelegt ``zone_create_failed``, nicht erreichbarer Server
+  ``pdns_unreachable`` – dessen Adresse sehen nur Admins; Suche neben einem unlesbaren Record nie 500.
+- NOTIFY fuer eine Native-Zone, Zone mit Punycode-TLD.
 """
 from __future__ import annotations
 
+import secrets
 from urllib.parse import quote
 
 NS = "ns1.e2e.test."
@@ -67,9 +73,10 @@ def _add(ctx, zone: str, label: str, rtype: str, content: str, *, disabled=False
         "name": f"{label}.{zone}", "type": rtype, "ttl": 300, "records": [{"content": content, "disabled": disabled}]})
 
 
-def _put(ctx, zone: str, label: str, rtype: str, old: str, new: str, expect=200):
+def _put(ctx, zone: str, label: str, rtype: str, old: str, new: str, expect=200, *, disabled=False):
     return ctx.api("PUT", f"records/ns1/{_z(zone)}", expect=expect, json={
-        "name": f"{label}.{zone}", "type": rtype, "ttl": 300, "old_content": old, "new_content": new})
+        "name": f"{label}.{zone}", "type": rtype, "ttl": 300, "old_content": old, "new_content": new,
+        "disabled": disabled})
 
 
 def _del(ctx, zone: str, label: str, rtype: str, content: str | None = None, expect=200):
@@ -132,6 +139,23 @@ def _check_raw_value(ctx) -> None:
                 ctx.eq(sorted(h["name"] for h in hits), sorted([f"s.{zone}", f"t.{zone2}"]), f"Suche {q!r} ({srv})")
         _done_everywhere(ctx, _del(ctx, zone, "t", "TXT", '"Büro"'), "Rohwert loeschen")
         _all_stored(ctx, zone, "t", "TXT", ['"zwei"', '"drei"'], "nur der Wert ist weg")
+
+
+def _check_duplicates(ctx) -> None:
+    # doppelte Leerzeichen gehen beim Import verloren: danach steht zweimal woertlich dasselbe da
+    zone = _raw_zone(ctx, "ws302-doppelt", 'a 300 IN TXT "abc"  "d"\na 300 IN TXT "abc" "d"\na 300 IN TXT "x"\n'
+                     'b 300 IN TXT "Büro"\nb 300 IN TXT "B\\195\\188ro"\nc 300 IN TXT "a\\;b"\nc 300 IN TXT "a;b"\n')
+    with ctx.step("Doppelt gespeicherte Werte: jede Aenderung geht, der Wert steht danach einmal da"):
+        _done_everywhere(ctx, _add(ctx, zone, "a", "TXT", '"neu"'), "Anlegen neben woertlichem Doppel")
+        _all_stored(ctx, zone, "a", "TXT", ['"abc" "d"', '"neu"', '"x"'], "zusammengefasst")
+        _done_everywhere(ctx, _add(ctx, zone, "b", "TXT", '"neu"'), "Anlegen neben Roh- und \\DDD-Wert")
+        _all_stored(ctx, zone, "b", "TXT", ['"B\\195\\188ro"', '"neu"'], "zusammengefasst")
+        _done_everywhere(ctx, _put(ctx, zone, "c", "TXT", '"a;b"', '"a;b"', disabled=True), "Deaktivieren")
+        _all_stored(ctx, zone, "c", "TXT", [('"a;b"', True)], "alle Exemplare deaktiviert")
+    with ctx.step("Aendern in einen Wert, den es schon gibt, bleibt ein Fehler"):
+        d = _put(ctx, zone, "a", "TXT", '"x"', '"abc" "d"', expect=422).json()["detail"]
+        _no_json(ctx, d if isinstance(d, str) else d["message"])
+        _all_stored(ctx, zone, "a", "TXT", ['"abc" "d"', '"neu"', '"x"'], "nichts geschrieben")
 
 
 def _check_rollback(ctx) -> None:
@@ -307,6 +331,85 @@ def _check_import(ctx) -> None:
         ctx.check(not strict or f"x.{zone}" in r.text, f"Meldung nennt den Record nicht: {r.text}")
 
 
+# --------------------------------------------------------------------------- Fehlerantworten
+def _user(ctx, zone: str):
+    """Eigener Nicht-Admin mit Schreibrecht auf ``zone``."""
+    name, password = ctx.unique("ws302-user"), "Ws302-" + secrets.token_urlsafe(12)
+    created = ctx.admin_session.post("auth/users", expect=(200, 201), json={
+        "username": name, "password": password, "role": "user", "must_change_password": False}).json()
+    uid = created.get("id") or created["user"]["id"]
+    ctx.cleanup(lambda: ctx.admin_session.delete(f"auth/users/{uid}"), f"Benutzer {name} loeschen")
+    ctx.set_user_zones(uid, {zone: "manage"})
+    return ctx.session(name, password)
+
+
+def _check_unknown_server(ctx, zone: str, user) -> None:
+    rec = {"name": f"www.{zone}", "type": "A"}
+    writes = (("POST", "", {**rec, "ttl": 300, "records": [{"content": "192.0.2.1"}]}),
+              ("PUT", "", {**rec, "ttl": 300, "old_content": "192.0.2.1", "new_content": "192.0.2.2"}),
+              ("DELETE", "/delete", rec))
+    with ctx.step("Schreiben auf einen unbekannten Server: 404; ohne Zonenrecht 403 wie bei jedem Server"):
+        for method, path, body in writes:
+            r = user.request(method, f"records/gibtsnicht/{_z(zone)}{path}", json_body=body, expect=404)
+            ctx.check("gibtsnicht" in r.json()["detail"], r.text)
+            answers = {user.request(method, f"records/{srv}/fremd.e2e.test.{path}", expect=403, json_body={
+                **body, "name": "www.fremd.e2e.test."}).text for srv in ("ns1", "gibtsnicht")}
+            ctx.eq(len(answers), 1, f"gleiche Antwort: {answers}")
+
+
+def _check_create_failed(ctx) -> None:
+    zone = _track(ctx, "ws302-neu")
+    with ctx.step("Zone, die kein Server anlegt: Fehlerstatus und Grund je Server"):
+        d = ctx.api("POST", "zones", json={"name": zone, "kind": "Slave", "masters": ["kein-ip"]},
+                    expect=422).json()["detail"]
+        ctx.eq((d["code"], sorted(d["results"])), ("zone_create_failed", ["ns1", "ns2"]), f"Fehlerobjekt: {d}")
+        ctx.check(all(v.startswith("error: ") and "kein-ip" in v for v in d["results"].values()), f"results: {d}")
+        ctx.check(zone in d["message"] and "ns2: " in d["message"], f"Meldung: {d['message']}")
+        _no_json(ctx, d["message"])
+        for srv in ctx.pdns.servers:
+            ctx.check(ctx.pdns.zone(srv, zone) is None, f"Zone auf {srv}")
+
+    zone = f"{ctx.unique('ws302')}.xn--p1ai."
+    ctx.cleanup(lambda: [ctx.pdns.delete_zone(srv, zone) for srv in ctx.pdns.servers], f"Zone {zone} loeschen")
+    with ctx.step("Zone mit Punycode-TLD; NOTIFY nimmt PowerDNS auch fuer Native an"):
+        r = ctx.api("POST", "zones", json={"name": zone, "kind": "Native", "nameservers": [NS]}, expect=200)
+        ctx.eq(r.json()["details"], {srv: "created" for srv in ctx.pdns.servers}, "details")
+        ctx.api("POST", f"zones/ns1/{_z(zone)}/notify", json={}, expect=200)
+        ctx.api("DELETE", f"zones/ns1/{_z(zone)}", expect=200)
+
+
+def _check_search_unreadable(ctx, user) -> None:
+    zone = _track(ctx, "ws302-suche")
+    ctx.pdns.request("ns1", "POST", "/zones", {"name": zone, "kind": "Native", "nameservers": [NS],
+                                               "zone": "geheim 300 IN A kein-ip\n"})
+    with ctx.step("Suche trifft einen unlesbaren Record: kein 500, Nicht-Admins erfahren nicht, welcher es ist"):
+        path = f"search/ns1?q={quote('*' + zone.split('.')[0] + '*')}"
+        r = user.request("GET", path, expect=422)
+        ctx.check(zone not in r.text and "kein-ip" not in r.text, f"Antwort nennt die fremde Zone: {r.text}")
+        ctx.eq(ctx.api("GET", path, expect=422).json()["detail"]["code"], "zone_record_unreadable", "Admin")
+        r = user.request("GET", path.replace("/ns1", ""), expect=200).json()["servers"]["ns1"]
+        ctx.check(r["error"] and zone not in r["error"], f"Suche ueber alle Server: {r}")
+
+
+def _check_unreachable(ctx, zone: str, user) -> None:
+    name, host = ctx.unique("ws302-weg"), "pdns-intern.e2e.test"
+    sid = ctx.admin_session.post("settings/servers", expect=201, json={
+        "name": name, "url": f"http://{host}:8081", "api_key": "x", "allow_writes": False}).json()["id"]
+    ctx.cleanup(lambda: ctx.admin_session.delete(f"settings/servers/{sid}"), "Testserver loeschen")
+    with ctx.step("Nicht erreichbarer Server: 503 mit Code, seine Adresse nur fuer Admins"):
+        for path in (f"servers/{name}", f"zones/{name}", f"records/{name}/{_z(zone)}", f"zones/{name}/{_z(zone)}/detail",
+                     f"zones/{name}/{_z(zone)}/export", f"dnssec/{name}/{_z(zone)}/ds", f"search/{name}?q=x"):
+            r = user.request("GET", path, expect=503)
+            ctx.eq(r.json()["detail"]["code"], "pdns_unreachable", path)
+            ctx.check(host not in r.text and name in r.json()["detail"]["message"], f"{path}: {r.text}")
+        for path in ("servers", "search?q=x", f"zones/ns1/{_z(zone)}/propagation", f"dnssec/ns1/{_z(zone)}/status"):
+            r = user.request("GET", path, expect=200)
+            ctx.check(host not in r.text, f"{path}: {r.text}")
+        r = ctx.admin_session.request("GET", f"records/{name}/{_z(zone)}", expect=503)
+        ctx.check(f"http://{host}:8081" in r.json()["detail"]["message"], f"Admin: {r.text}")
+        ctx.admin_session.delete(f"settings/servers/{sid}", expect=200)
+
+
 # --------------------------------------------------------------------------- LUA-Sperre
 def _check_lua_off(ctx, zone: str, locked: list[str]) -> None:
     lua = "A \"pickrandom({'192.0.2.50'})\""
@@ -362,11 +465,17 @@ def check_fresh(ctx) -> None:
     _check_disabled(ctx, zone)
     _check_rewritten(ctx, zone)
     _check_text_editor(ctx, zone)
+    _check_duplicates(ctx)
     _check_rollback(ctx)
     _check_escaped_dot(ctx, zone)
     _check_unreadable_any(ctx)
     _check_unreadable(ctx)
     _check_import(ctx)
+    user = _user(ctx, zone)
+    _check_unknown_server(ctx, zone, user)
+    _check_create_failed(ctx)
+    _check_search_unreadable(ctx, user)
+    _check_unreachable(ctx, zone, user)
     locked = [s for s in ctx.pdns.servers if not ctx.pdns.lua_updates(s)]
     if locked:
         _check_lua_off(ctx, zone, locked)
