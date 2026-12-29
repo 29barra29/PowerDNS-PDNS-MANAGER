@@ -75,6 +75,23 @@ export function filterLabel(t, filter, categories = DEFAULT_EVENT_CATEGORIES) {
     return eventLabel(t, f)
 }
 
+// Fehlercodes mit Uebersetzung (webhooks.errorCode.<code>; Sync-Test tests/webhookUi.test.mjs)
+export const TRANSLATED_ERROR_CODES = Object.freeze([
+    'http_status', 'redirect', 'gone', 'connect_error', 'timeout', 'total_timeout', 'dns_error', 'ssrf_blocked',
+    'invalid_url', 'webhook_inactive', 'webhook_deleted', 'owner_inactive', 'interrupted', 'secret_unreadable',
+    'url_unreadable', 'internal_error',
+])
+
+// Technisches Detail zu einer Zustellung ('' = keins). `last_error` ist ein deutscher Servertext der Form
+// "<Text> (<Fehlerklasse>): <Meldung>". Bei uebersetzten Codes steht der Text schon in errorLabel; uebrig bleibt nur
+// die sprachneutrale Fehlerklasse mit Meldung (z. B. "ConnectError: All connection attempts failed"). Bei Codes ohne
+// Uebersetzung zeigt errorLabel den Servertext selbst.
+export function technicalErrorDetail(d) {
+    if (!d?.last_error || !TRANSLATED_ERROR_CODES.includes(d.last_error_code)) return ''
+    const m = /\(([A-Z][A-Za-z]*)\)(?::\s*([\s\S]+))?$/.exec(d.last_error)
+    return m ? [m[1], m[2]].filter(Boolean).join(': ') : ''
+}
+
 // Fehlertext einer Zustellung: bekannter Fehlercode -> Uebersetzung (mit HTTP-Code), sonst der deutsche
 // Klartext des Servers (`last_error`), sonst der Rohcode. Ohne Fehler -> ''.
 export function errorLabel(t, d) {

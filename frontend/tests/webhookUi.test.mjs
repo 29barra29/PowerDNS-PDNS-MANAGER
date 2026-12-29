@@ -8,7 +8,7 @@ import {
     errorLabel, eventChips, eventKey, filterLabel, eventLabel, groupEvents, initialWebhookForm, isCoveredEvent, isValidWebhookUrl,
     parseEventFilters, prettyJson, removeLegacyFilter, responseSummary, retryAction, sameEventFilters,
     shouldAutoRefresh, statusLabel, statusStyle, testResultInfo, toggleEventToken, validateWebhookForm,
-    webhookRowState, workerBannerKey,
+    technicalErrorDetail, webhookRowState, workerBannerKey,
 } from '../src/components/webhooks/webhookUi.js'
 
 // Katalog wie backend/app/services/webhook_events.SUBSCRIBABLE_EVENTS
@@ -76,6 +76,18 @@ test('errorLabel: Fehlercode uebersetzt mit HTTP-Code, unbekannter Code -> Serve
     assert.equal(errorLabel(t, { last_error: 'nur Text' }), 'nur Text')
     assert.equal(errorLabel(t, {}), '')
     assert.equal(errorLabel(t, null), '')
+})
+
+test('technicalErrorDetail: nur der sprachneutrale Teil, nichts Deutsches neben dem uebersetzten Text', () => {
+    const detail = (code, text) => technicalErrorDetail({ last_error_code: code, last_error: text })
+    assert.equal(detail('connect_error', 'Verbindung fehlgeschlagen (ConnectError): All connection attempts failed'),
+        'ConnectError: All connection attempts failed')
+    assert.equal(detail('timeout', 'Zeitüberschreitung (ReadTimeout)'), 'ReadTimeout')
+    assert.equal(detail('http_status', 'HTTP 500'), '')
+    assert.equal(detail('total_timeout', 'Gesamtzeit von 15 s überschritten'), '')
+    assert.equal(detail('interrupted', 'Zustellung unterbrochen (Neustart oder Zeitüberschreitung)'), '')
+    assert.equal(detail('neu_im_backend', 'Klartext (FooError)'), '', 'dann zeigt errorLabel den Servertext')
+    assert.equal(technicalErrorDetail(null), '')
 })
 
 test('responseSummary: Erfolg mit Dauer, Fehler, keine Antwort', () => {

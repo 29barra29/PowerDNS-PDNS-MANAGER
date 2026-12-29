@@ -9,7 +9,7 @@ import WebhookStatusBadge from './WebhookStatusBadge'
 import {
     AUTO_REFRESH_MS, DELIVERY_STATUSES, PAGE_SIZE,
     deliveryEventOptions, errorLabel, eventLabel, prettyJson, responseSummary, retryAction, shouldAutoRefresh,
-    statusLabel,
+    statusLabel, technicalErrorDetail,
 } from './webhookUi'
 import ModalPortal from '../common/ModalPortal'
 
@@ -354,8 +354,10 @@ export default function WebhookDeliveriesDrawer({ hook, availableEvents, maxAtte
                                                                             <dt className="text-text-muted">{t('webhooks.lastError')}</dt>
                                                                             <dd className="break-words">
                                                                                 {errorLabel(t, d)}
-                                                                                {d.last_error && d.last_error_code && (
-                                                                                    <span className="block text-text-muted">{d.last_error}</span>
+                                                                                {technicalErrorDetail(d) && (
+                                                                                    <span className="block text-text-muted">
+                                                                                        {t('webhooks.technicalDetail', { detail: technicalErrorDetail(d) })}
+                                                                                    </span>
                                                                                 )}
                                                                             </dd>
                                                                         </>
