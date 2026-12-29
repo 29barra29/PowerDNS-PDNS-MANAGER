@@ -226,10 +226,10 @@ All forms:
 | Form | Where | Example |
 |---|---|---|
 | `detail` as text | most endpoints | `{"detail": "…"}` |
-| `detail` as an object with `message` and `code`, with more fields depending on the cause | known PowerDNS causes (`server`, `record`, `type`), zone import (`results`), DNSSEC safety rules (`force_possible`), rollback (`conflicts`), SOA repair, step-up, captcha failure | `{"detail": {"message": "…", "code": "last_active_key", "force_possible": true}}` |
+| `detail` as an object with `message` and `code`, with more fields depending on the cause | known PowerDNS causes (`server`, `record`, `type`), creating a zone and zone import (`results`), DNSSEC safety rules (`force_possible`), rollback (`conflicts`), SOA repair, step-up, captcha failure | `{"detail": {"message": "…", "code": "last_active_key", "force_possible": true}}` |
 | `detail` as an object with `message` and `issues` or `conflicts` | bulk; the code of each entry is in `issues[].code` | `{"detail": {"message": "…", "issues": [{"code": "cname_conflict", …}]}}` |
 | `detail` as a list | validation errors (422) | `{"detail": [{"loc": ["body", "ttl"], "msg": "…", "type": "…"}]}` |
-| `code` next to `detail` | changed target without a new secret (400, with `fields`), changing your own password (400) | `{"detail": "…", "code": "secret_reentry_required", "fields": ["url"]}` |
+| `code` next to `detail` | changed target without a new secret (400, with `fields`), changing your own password (400), `pdns_unreachable` in the next form | `{"detail": "…", "code": "secret_reentry_required", "fields": ["url"]}` |
 | `error`, `server` and `detail` | PowerDNS error that an endpoint does not handle itself | `{"error": "PowerDNS API Error", "server": "master-fra1", "detail": "…"}` (no PowerDNS internals for 5xx) |
 | only `error` | `GET` on unknown paths under `/api/`, `/metrics` while switched off, unexpected input errors | `{"error": "Not found"}` (404), `{"error": "…"}` (400) |
 | `result` and `detail` | DynDNS (JSON) | `{"result": "badip", "detail": "…"}` |
@@ -273,9 +273,11 @@ curl -sS -H "$H_AUTH" -H "X-UI-Language: en" "$DNSMGR/api/v1/auth/me/totp/status
 
 | `code` | Status | Meaning |
 |---|---|---|
+| `pdns_unreachable` | 503, 504, 502 | PowerDNS not reached (`server`): 503 = no connection, nothing was sent; 504 = no answer in time and 502 = connection lost, for changes the outcome is open (read the zone again). The address of the PowerDNS server is only in answers to admins |
 | `lua_updates_disabled` | 409 | PowerDNS 5.1 or newer does not accept changes to LUA records (`server`), see [LUA records](#powerdns-51-allowing-lua-changes) |
 | `zone_record_unreadable` | 422 | PowerDNS cannot parse a stored record, so the zone cannot be read (`server`; from PowerDNS 5.1 also `record` and, where it can be determined, `type`), see [Records](#records-powerdns-cannot-parse) |
 | `name_escape_unsupported` | 422 | a name in the value contains an escaped dot or an escaped space (`\.`, `\032`); PowerDNS 5.1 or newer would change it, so nothing is written (`server`) |
+| `zone_create_failed` | 4xx or 502 | the zone was not created on any server, reason per server in `results`, see [Zones](#zones) |
 | `zone_import_failed` | 4xx or 502 | the import did not succeed on any server, reason per server in `results`, see [Importing a zone file](#importing-a-zone-file) |
 | `last_active_key`, `last_active_sep`, `last_published_sep`, `parent_ds_present` | 409 | [DNSSEC](#dnssec) safety rule, can be overridden with `force` |
 | `rollback_conflict` | 409 | zone changed since the history entry, can be overridden with `force` |
@@ -320,8 +322,9 @@ five of them are in the text. The status is the one from PowerDNS (usually 422),
 
 If several servers have "Save: Yes" (`allow_writes`) and hold the same zone, the panel writes to all of them:
 
-1. First to the **server in the URL** (the "primary"). If it is set to "Save: No" → 403. If it fails, the other servers
-   are **not** touched and the request ends with the error (missing zone → 404).
+1. First to the **server in the URL** (the "primary"). If it is set to "Save: No" → 403, if it does not exist → 404 (up
+   to 3.0.1: 403 for single records), if it is not loaded → 503. If it fails, the other servers are **not** touched and
+   the request ends with the error (missing zone → 404).
 2. Then to every other writable server, **each based on its own current state**: single-record endpoints read the RRset
    of the respective server and change only the value concerned; values that exist only there are kept. Bulk applies the
    plan as one atomic change per server.
@@ -383,8 +386,8 @@ in `details`.
   (list of results per IP). See [PTR maintenance](#ptr-maintenance).
 - **Deleting:** `content` can have at most 65535 characters (more → 422).
 - **Errors:** zone missing on the server in the URL → 404; value not found → 404 (`Wert '…' nicht im RRset … vorhanden`
-  or `Original record content not found in …`); server "Save: No" → 403; value rejected by PowerDNS, e.g. a CNAME next
-  to other types → 422; not reachable → 503, timeout → 504.
+  or `Original record content not found in …`); unknown server → 404, server "Save: No" → 403; value rejected by
+  PowerDNS, e.g. a CNAME next to other types → 422; not reachable → 503, timeout → 504 (both with `pdns_unreachable`).
 - Every successful change writes an audit entry (`CREATE`, `UPDATE`, `DELETE`, format v2) and the webhook event
   `record.created|updated|deleted`.
 
@@ -423,8 +426,11 @@ curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
   backslashes in the JSON). Values from before 3.0.2 and imported values can still contain plain umlauts; they are
   rewritten the next time the RRset is changed.
 - **Both spellings are the same value:** `old_content` in `PUT`, `content` in `DELETE` and all bulk fields accept both,
-  and adding a value never creates a duplicate. If an RRset already contains both spellings of the same value, PowerDNS
-  rejects every change to it as a duplicate (422) until you have deleted one of them.
+  and adding a value never creates a duplicate.
+- **Values stored twice:** An import or a direct change in the database can leave the same value in an RRset twice;
+  PowerDNS then rejects every change to it as a duplicate. The panel merges such values the next time the RRset is
+  changed. If one copy was active and one disabled, the value stays active. If you disable it with `PUT`, that applies
+  to all copies. A `PUT` to a value that already exists in the RRset is still an error (422).
 - **Long texts:** A string in the DNS can be at most 255 bytes long. If a long text contains umlauts, the panel splits
   it into several strings by itself; plain ASCII texts go to PowerDNS unchanged.
 - **Names and targets** with umlauts must be given in Punycode (`xn--…`), otherwise you get 422.
@@ -458,6 +464,9 @@ def readable(content: str) -> str:
 - **Answer** per server: `count`, `truncated` (more hits than `max_results`) and `results` (`object_type`, `zone`,
   `name`, `type`, `ttl`, `content`, `disabled`). When you search all servers, you find this per server in `servers`; a
   server that does not answer gets an `error` there, and the request still returns 200.
+- **A record that cannot be parsed** among the hits: PowerDNS aborts the search, and `GET /search/{server}` answers with
+  422. Only answers to admins give the reason (`zone_record_unreadable`), because the record can be in someone else's
+  zone.
 
 ```bash
 curl -sS -G -H "$H_AUTH" "$DNSMGR/api/v1/search" --data-urlencode "q=Zürich" -d object_type=record
@@ -558,8 +567,10 @@ curl -sS -H "$H_AUTH" -H "Content-Type: application/json" \
   (like the body of DNSSEC `enable`, invalid → 422). `nameservers` may be empty, and the trailing dot does not matter;
   if you give any, the SOA gets `hostmaster.<zone>` as hostmaster. `details` per server: `created`, `synced` (zone
   already exists, e.g. shared database), `skipped (read-only)`, `error: …`, `created; dnssec-skipped` (DNSSEC only on
-  the first server where the zone was created), `created; dnssec-error: <reason>`. **Careful:** The answer is 200 even
-  if creating the zone failed on every server – always check `details`.
+  the first server where the zone was created), `created; dnssec-error: <reason>`. If creating the zone fails on every
+  server, you get an error with the `code` `zone_create_failed` and the reason per server in `results`: the 4xx status
+  PowerDNS gave everywhere, otherwise 502 (up to 3.0.1: 200 with `error: …` in `details`). Partial successes still only
+  show in `details`.
 - `PUT /zones/{server}/{zone}` – `kind`, `masters`, `account` only for admins; event `zone.updated`.
 - `DELETE /zones/{server}/{zone}` (admin) – deletes on this server; zone permissions and token scopes are removed once
   no other server holds the zone.
@@ -596,9 +607,9 @@ EOF
   dot does not matter. If the file has its own NS records, those apply.
 - **Preview:** comparison with the existing zone (`zone_exists`, `import_rrset_count`, `existing_rrset_count`,
   `unchanged_count`, `would_add`, `would_add_total`, `would_remove`, `would_remove_total`), `parse_error` (file cannot
-  be read; the answer stays 200) and the LUA fields `lua_count`, `lua_issues`, `lua_policy`, `lua_blocked`,
-  `lua_blocked_lines` (at most 50) and `lua_updates_blocked` – names of the target servers that will refuse the file
-  because of its LUA records, otherwise `[]`.
+  be read, e.g. `Zeile 7: …`, "line 7", with the line of your file; the answer stays 200) and the LUA fields
+  `lua_count`, `lua_issues`, `lua_policy`, `lua_blocked`, `lua_blocked_lines` (at most 50) and `lua_updates_blocked` –
+  names of the target servers that will refuse the file because of its LUA records, otherwise `[]`.
 - **Result** per server in `details`: `imported`, `synced` (the zone already existed there and stays unchanged) or
   `error: <reason>`. The suffix ` (rectify fehlgeschlagen)` ("rectify failed") means that the zone is there, but
   PowerDNS could not prepare it for DNSSEC. A server on which the import fails does not keep half a zone.
@@ -1433,8 +1444,7 @@ All 170 routes of the backend (without `HEAD` and the delivery of the web interf
   for example into a file with mode 600 or an environment variable of the script.
 - **Check what a token may do:** `GET /api/v1/auth/me` (block `auth`).
 - **Evaluate the result per server:** With several servers, always check `details` – `error: …` or
-  `skipped (not loaded: …)` shows where a change did not arrive. When you create a zone, this also applies with only one
-  server.
+  `skipped (not loaded: …)` shows where a change did not arrive.
 - **Recognise errors by their code:** Evaluate the status code and [`code`](#machine-readable-codes), and only display
   or log the text. For English logs, send `X-UI-Language: en`.
 - **Comparing values:** PowerDNS may write a value differently from what you sent
