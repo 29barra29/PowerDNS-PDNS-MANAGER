@@ -17,7 +17,12 @@ die als ``str``/``dict``/``Any`` statt ``Text``/``Tree`` deklariert sind (Kontex
 ``Klasse.feld``): Dort ginge die Uebersetzung beim Serialisieren verloren. Aus demselben Grund wird jeder direkte
 Aufruf von ``JSONResponse`` gemeldet (Text ``JSONResponse in <funktion>``) -> ``LocalizedJSONResponse``.
 
-Bekannte Luecke: ein einzelnes Wort als Positionsargument einer eigenen Funktion (``_search(..., "Benutzersuche")``).
+Kontext ``Verkettung``: ``M(...)`` oder eine Meldungskonstante (``MSG_*`` ...) steht in einem f-String, in ``a + b``, in
+``"; ".join(...)`` oder vor ``.replace(...)``. Das Ergebnis ist ein normaler deutscher ``str`` und wird nie uebersetzt
+-> ``N("{a}: {b}", a=..., b=...)``, ``M("... {a}", a=...)`` bzw. ``app.i18n.join``.
+
+Bekannte Luecken: ein einzelnes Wort als Positionsargument einer eigenen Funktion (``_search(..., "Benutzersuche")``)
+und Verkettungen von Variablen (``f"{text}: {detail}"``), denen man die Meldung nicht ansieht.
 
 Nicht gemeldet werden Stellen, die keinen Benutzer erreichen koennen: Docstrings, Logger-Aufrufe, OpenAPI-Angaben
 (``Field``/``Query``/Dekoratoren/``APIRouter``), SQL, regulaere Ausdruecke, Vergleiche, Dict-Schluessel, Metrik-HELP,
@@ -50,6 +55,10 @@ NEUTRAL_CALLS = {
     "ConfigDict", "PlainSerializer",
 }
 NEUTRAL_BASES = {"re", "prom", "os", "op", "sa"}
+# str-Methoden, deren Ergebnis noch derselbe Text ist: f"Fehler {x}".strip()
+TEXT_METHODS = {"strip", "lstrip", "rstrip", "replace", "removeprefix", "removesuffix"}
+# ... und die davon, nach denen Msg nur noch ein normaler str ist (strip() behaelt die Uebersetzung)
+LOSSY_METHODS = TEXT_METHODS - {"strip"}
 EXCEPTION_ARGS = re.compile(r"(Error|Exception|Required|Unavailable|Conflict|Failed|Rejected|Refused|Invalid)$")
 MESSAGE_KEYS = re.compile(
     r"(^|_)(message|messages|msg|detail|error|errors|hint|hints|warning|warnings|reason|note|notes|text|description|"
@@ -59,7 +68,8 @@ SQL = re.compile(r"^\s*(SELECT|INSERT|UPDATE|DELETE|ALTER|CREATE|DROP|SHOW|SET|U
 CODE = re.compile(r"^([a-z0-9][a-z0-9_.:/-]*|[A-Z0-9][A-Z0-9_.-]*)$")
 PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 MODEL_FIELD = re.compile(
-    r"(^|_)(message|messages|error|errors|detail|details|warning|warnings|hint|hints|reason|reasons|note|notes)$")
+    r"(^|_)(message|messages|error|errors|detail|details|warning|warnings|hint|hints|reason|reasons|note|notes|"
+    r"fanout)$")
 
 
 @dataclass(frozen=True)
@@ -139,6 +149,24 @@ def _call_name(call: ast.Call) -> tuple[str, str]:
 
 def _is_wrapper(call: ast.Call) -> bool:
     return _call_name(call) in (("", WRAPPER), ("", NEUTRAL_WRAPPER))
+
+
+def _has_message(n: ast.AST) -> bool:
+    """Enthaelt der Ausdruck ``M(...)``/``N(...)`` oder eine Meldungskonstante?"""
+    for node in ast.walk(n):
+        if isinstance(node, ast.Call) and _is_wrapper(node):
+            return True
+        name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ""
+        if name.isupper() and MESSAGE_CONST.search(name):
+            return True
+    return False
+
+
+def _operands(n: ast.AST) -> list[ast.AST]:
+    """``a + b + c`` -> [a, b, c]"""
+    if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add):
+        return [*_operands(n.left), *_operands(n.right)]
+    return [n]
 
 
 def _is_logger_call(base: str, name: str) -> bool:
@@ -271,6 +299,10 @@ class _Scanner:
             self._expr(n.test, None, constant=constant)
             self._expr(n.body, ctx, constant=constant)
             self._expr(n.orelse, ctx, constant=constant)
+        elif isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add) and ctx != "neutral" and _has_message(n):
+            self._chained(n)
+            for part in _operands(n):
+                self._expr(part, None, constant=constant)
         elif isinstance(n, ast.Lambda):
             self._expr(n.body, ctx, constant=False)
         elif isinstance(n, (ast.List, ast.Tuple, ast.Set, ast.BoolOp, ast.Await, ast.Starred, ast.NamedExpr, ast.BinOp,
@@ -307,7 +339,16 @@ class _Scanner:
             # M(...) kann auch hier stehen (z. B. Field(default=M("..."))); nur die Texte sind neutral.
             for child in [*n.args, *[k.value for k in n.keywords]]:
                 self._expr(child, "neutral", constant=constant)
+            if name == "getattr" and len(n.args) == 3:  # getattr(exc, "detail", "Text, falls es fehlt")
+                self._expr(n.args[2], ctx, constant=constant)
+            elif isinstance(n.func, ast.Attribute) and name in TEXT_METHODS:
+                self._expr(n.func.value, ctx, constant=constant)
+                if name in LOSSY_METHODS and ctx != "neutral" and _has_message(n.func.value):
+                    self._chained(n)
             return
+        if name == "join" and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Constant) \
+                and ctx != "neutral" and any(_has_message(a) for a in n.args):
+            self._chained(n)
         if isinstance(n.func, ast.Attribute):
             inner = n.func.value
             if n.func.attr == "format" and isinstance(inner, ast.Call) and _is_wrapper(inner):
@@ -326,7 +367,7 @@ class _Scanner:
             if ctx != "neutral" and kw.arg and MESSAGE_KEYS.search(kw.arg):
                 kw_ctx = f"{kw.arg}="
             elif ctx != "neutral" and kw.arg:
-                kw_ctx = None
+                kw_ctx = f"Parameter {kw.arg}" if name == "format" else None
             self._expr(kw.value, kw_ctx, constant=constant)
 
     def _wrapped(self, n: ast.Call, *, constant: bool, formatted: bool) -> None:
@@ -337,7 +378,10 @@ class _Scanner:
             keywords=tuple(k.arg for k in n.keywords if k.arg), constant=constant, formatted=formatted,
             dynamic_keywords=any(k.arg is None for k in n.keywords), neutral=_call_name(n)[1] == NEUTRAL_WRAPPER))
         for kw in n.keywords:  # M("{grund}", grund="unbekannter Fehler") -> der Parameter braucht selbst M
-            self._expr(kw.value, None, constant=constant)
+            self._expr(kw.value, f"Parameter {kw.arg}", constant=constant)
+
+    def _chained(self, n: ast.AST) -> None:
+        self.findings.append(Finding(self.rel, n.lineno, ast.unparse(n), "Verkettung"))
 
     def _text(self, n: ast.AST, ctx: Optional[str], *, constant: bool) -> None:
         # Verschachteltes in f-Strings/Verkettungen: M(...) mitzaehlen, eigene Literale dort pruefen
@@ -359,6 +403,8 @@ class _Scanner:
             return
         if _has_words(template) or (ctx is not None and _is_single_word_text(template)):
             self.findings.append(Finding(self.rel, n.lineno, template, ctx or "Text"))
+        elif not isinstance(n, ast.Constant) and _has_message(n):
+            self.findings.append(Finding(self.rel, n.lineno, template, "Verkettung"))
 
 
 def scan_source(source: str, path: Path) -> _Scanner:

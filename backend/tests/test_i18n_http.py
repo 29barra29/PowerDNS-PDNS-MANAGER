@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.routing import APIRoute, iter_route_contexts  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from pydantic import BaseModel, EmailStr, Field, field_validator  # noqa: E402
-from typing import Annotated, Literal, Optional  # noqa: E402
+from typing import Annotated, Any, Literal, Optional, get_args, get_origin  # noqa: E402
 
 import i18n_baseline  # noqa: E402
 import i18n_exceptions  # noqa: E402
@@ -358,9 +358,30 @@ def test_vary_is_merged_not_replaced():
 # =====================================================================================================================
 # Verdrahtung
 # =====================================================================================================================
+def _keeps_messages(annotation) -> bool:
+    """Modelle (auch in ``list[...]``/``Optional[...]``): ja, dort prueft ``i18n_scan`` die Felder; ``str``/``dict``: nein."""
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return True
+    args = get_args(annotation)
+    if get_origin(annotation) is dict:
+        args = args[1:]
+    return all(map(_keeps_messages, args)) if args else annotation in (int, float, bool, type(None))
+
+
+@pytest.mark.parametrize("annotation, expected", [
+    (Out, True), (list[Out], True), (Optional[Out], True), (dict[str, Out], True), (dict[str, int], True),
+    (dict, False), (dict[str, Any], False), (list[str], False), (str, False), (Any, False), (Out | str, False),
+])
+def test_response_types_that_lose_messages(annotation, expected):
+    assert _keeps_messages(annotation) is expected
+
+
 def test_dict_routes_are_localized_and_models_keep_the_fast_path():
     """``response_model``-Endpunkte muessen bei der Standardklasse bleiben (Default-Platzhalter = direkte
-    Serialisierung durch Pydantic); alle anderen API-Endpunkte bekommen ``LocalizedJSONResponse``."""
+    Serialisierung durch Pydantic); alle anderen API-Endpunkte bekommen ``LocalizedJSONResponse``.
+
+    Ein ``response_model`` muss ein Modell sein: Bei ``-> dict`` oder ``response_model=dict[str, Any]`` wandelt Pydantic
+    jede ``Msg`` in einen einfachen ``str`` um, und kein ``Text``/``Tree``-Feld kann die Uebersetzung retten."""
     seen = {"dict": 0, "model": 0}
     for ctx in iter_route_contexts(main.app.routes):
         route = ctx.original_route
@@ -369,6 +390,9 @@ def test_dict_routes_are_localized_and_models_keep_the_fast_path():
         where = f"{ctx.path} ({route.endpoint.__name__})"
         if ctx.response_field is not None:
             assert isinstance(ctx.response_class, DefaultPlaceholder), where
+            returned = ctx.response_field.field_info.annotation
+            assert _keeps_messages(returned), \
+                f"{where}: Rueckgabetyp {returned} verliert Uebersetzungen – Modell mit Text/Tree oder keinen angeben"
             seen["model"] += 1
         elif isinstance(route.response_class, DefaultPlaceholder):
             pytest.fail(f"nicht uebersetzbar: {where}")

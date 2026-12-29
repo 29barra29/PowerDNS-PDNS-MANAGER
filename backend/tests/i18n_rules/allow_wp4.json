@@ -11,7 +11,8 @@
     "api key unreadable": "intern bzw. technischer Wert, erreicht keinen Benutzer",
     "api key empty": "intern bzw. technischer Wert, erreicht keinen Benutzer",
     "API-Key nicht entschluesselbar": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "SMTP-Test fehlgeschlagen": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "SMTP-Test fehlgeschlagen": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "PDNS Manager": "Produktname"
   },
   "app/schemas/dyndns.py": {
     "DynDnsChange.reason": "Maschinen-Code, kein Text"

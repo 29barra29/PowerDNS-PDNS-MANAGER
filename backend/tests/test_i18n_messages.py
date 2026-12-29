@@ -301,6 +301,20 @@ def _find(source: str) -> list[str]:
     ('class A(BaseModel):\n    message: str\n    code: str', ["A.message"]),
     ('class A(BaseModel):\n    details: Optional[dict[str, Any]] = None\n    warnings: list[str]',
      ["A.details", "A.warnings"]),
+    ('class A(BaseModel):\n    fanout: dict[str, str]', ["A.fanout"]),
+    # der Text steckt in einem Aufruf bzw. Parameter
+    ('def f(e):\n    raise HTTPException(400, detail=f"Fehler war {e}".strip())', ["Fehler war {e}"]),
+    ('def f(e):\n    raise HTTPException(400, detail=getattr(e, "detail", "Verboten"))', ["Verboten"]),
+    ('def f(e):\n    raise HTTPException(400, detail=M("Fehler: {r}", r=e or "Unbekannt"))', ["Unbekannt"]),
+    ('def f(e):\n    raise ValueError(MSG_X.format(r=e or "Unbekannt"))', ["Unbekannt"]),
+    # M(...) ist da, geht aber durch die Verkettung verloren -> bliebe in jeder Sprache deutsch
+    ('def f(r):\n    raise HTTPException(400, detail=f"{M(\'Fehler\')}: {r}")', ["{M('Fehler')}: {r}"]),
+    ('def f(e):\n    return f"{e.text or MSG_REJECTED}{_HINTS.get(e.code)}"',
+     ["{e.text or MSG_REJECTED}{_HINTS.get(e.code)}"]),
+    ('def f(x):\n    raise ValueError(x + M("Fehler") + x)', ["x + M('Fehler') + x"]),
+    ('def f(x):\n    return ": " + MSG_X', [": {MSG_X}"]),
+    ('def f(x):\n    raise ValueError("; ".join([M("Fehler"), x]))', ["'; '.join([M('Fehler'), x])"]),
+    ('def f(x):\n    raise ValueError(M("Fehler").replace("a", x))', ["M('Fehler').replace('a', x)"]),
     # in Ordnung
     ('def f():\n    raise HTTPException(404, detail=M("Benutzer nicht gefunden"))', []),
     ('def f(z):\n    raise ValueError(MSG_X.format(z=z))', []),
@@ -310,6 +324,8 @@ def _find(source: str) -> list[str]:
     ('class A(BaseModel):\n    message: Text\n    details: Tree[Optional[dict]] = None\n    error: Optional[Text]\n'
      '    reason: Literal["a"]\n    errors: int', []),
     ('X = Field(default=None, description="Ein Satz fuer OpenAPI")', []),
+    ('def f(x):\n    y = join("; ", [M("Fehler"), x])\n    return N("error: {y}", y=y), M("Fehler").strip()', []),
+    ('def f(x):\n    logger.info(f"{MSG_X}: {x}")\n    return {MSG_X: 1}, x + 1, getattr(x, "a", "b")', []),
     ('def f(db):\n    db.execute(text("SELECT a FROM b WHERE c"))\n    return x == "zwei Worte"', []),
 ])
 def test_scanner(source, expected):

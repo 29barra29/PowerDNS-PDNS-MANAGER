@@ -4,8 +4,12 @@
     "Key size should be": "intern bzw. technischer Wert, erreicht keinen Benutzer",
     "# Initial admin credentials – delete this file after first login!\nusername: admin\npassword: {password}\n": "Inhalt einer Datei fuer den Betreiber"
   },
+  "app/routers/auth.py": {
+    "PDNS Manager": "Produktname"
+  },
   "app/routers/settings_sso.py": {
-    "SSO-Test fehlgeschlagen": "steht nur im Audit-Eintrag, bleibt deutsch"
+    "SSO-Test fehlgeschlagen": "steht nur im Audit-Eintrag, bleibt deutsch",
+    "PDNS Manager": "Produktname"
   },
   "app/routers/sso.py": {
     "OIDC ist deaktiviert": "steht nur im Audit-Eintrag, bleibt deutsch",

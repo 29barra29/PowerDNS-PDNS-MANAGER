@@ -32,7 +32,8 @@ Texte einpacken
   username="{username}")``.
 - ``str(exc)``, ``MSG.format(...)``, ``text[:500]`` und ``text.strip()`` erhalten die Uebersetzbarkeit, wenn nichts
   abgeschnitten wird. Alles andere (``a + b``, laengere f-Strings, ``"; ".join``, ``.replace()``) ergibt einen normalen
-  deutschen ``str``: nicht uebersetzt, aber nie falsch. Dafuer gibt es Parameter und ``join``.
+  deutschen ``str``: nicht uebersetzt, aber nie falsch. Dafuer gibt es Parameter, ``N`` und ``join``; Verkettungen mit
+  ``M(...)`` oder ``MSG_*`` meldet der statische Test.
 - ``raise ValueError(M(...))`` in Validatoren funktioniert: Der Handler fuer 422 nimmt die Meldung des Validators.
 - Statuscodes, Maschinen-Codes und der deutsche Wortlaut bleiben unveraendert (API-Vertrag). Fuer die Oberflaeche
   schoenerer deutscher Text (``ungültig`` statt ``ungueltig``): Eintrag ``"de"`` im Katalog. Er gilt nur, wenn
@@ -45,6 +46,8 @@ Antworten
   verloren. Felder mit Meldungen deshalb als ``Text`` deklarieren (``message: Text``, ``Optional[Text]``,
   ``list[Text]``, ``dict[str, Text]``), freie Strukturen als ``Tree[...]`` (``details: Tree[Optional[dict[str, Any]]]``).
   Im OpenAPI-Schema aendert sich nichts.
+- ``-> dict`` oder ``response_model=dict[...]`` an einem Endpunkt ist nicht erlaubt (gleiches Problem, aber ohne Feld,
+  das man umstellen koennte): Rueckgabetyp weglassen oder ein Modell angeben.
 - Direktes ``JSONResponse(...)`` mit Text -> ``LocalizedJSONResponse(...)``.
 - Wer eine Antwort selbst serialisiert und **speichert** (``model_dump(mode="json")``, ``jsonable_encoder(modell)`` fuer
   Audit, Webhook, Datenbank), macht das in ``with untranslated():``. ``model_dump()`` ohne ``mode="json"`` und
