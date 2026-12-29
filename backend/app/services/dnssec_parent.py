@@ -32,6 +32,7 @@ import dns.rdataclass
 import dns.rdatatype
 
 from app.core.timeutil import iso_utc, utcnow
+from app.i18n import M
 from app.services import dnssec_logic as logic
 from app.services import propagation as prop
 from app.services.dnssec_parse import compute_key_tag, normalize_dnskey, parse_ds_line
@@ -47,14 +48,15 @@ NS_RESOLVE_TIMEOUT = 2.0
 # Obergrenzen je DNSKEY-Pruefung (W3-L2): so viele NS-Namen werden aufgeloest/gefragt, so viele gleichzeitig aufgeloest
 MAX_NS_NAMES = prop.MAX_NS_TARGETS
 NS_RESOLVE_CONCURRENCY = 6
-MSG_TOO_MANY_NS_NAMES = "Nicht geprüft (zu viele Nameserver)"
+MSG_TOO_MANY_NS_NAMES = M("Nicht geprüft (zu viele Nameserver)")
+MSG_TOO_MANY_NS_ADDRESSES = M("Nicht geprüft (zu viele Nameserver-Adressen)")
 DS_DIGESTS = {1: "SHA1", 2: "SHA256", 4: "SHA384"}
 
 PARENT_ERROR_TEXTS = {
-    "timeout": "Zeitüberschreitung",
-    "servfail": "Serverfehler (SERVFAIL)",
-    "network_error": "Netzwerkfehler",
-    "bad_response": "Ungültige DNS-Antwort",
+    "timeout": M("Zeitüberschreitung"),
+    "servfail": M("Serverfehler (SERVFAIL)"),
+    "network_error": M("Netzwerkfehler"),
+    "bad_response": M("Ungültige DNS-Antwort"),
 }
 
 DsTuple = tuple[int, int, int, str]
@@ -150,7 +152,7 @@ def _parent_row(ip: str, ans: Optional[prop.DnsAnswer], skip_reason: Optional[st
     elif rcode == "SERVFAIL":
         row.update(status="servfail", error=PARENT_ERROR_TEXTS["servfail"])
     elif rcode != "NOERROR":
-        row["error"] = f"Antwort {rcode or '?'}"[:200]
+        row["error"] = M("Antwort {rcode}", rcode=rcode or "?")
     elif not ans.values:
         row["status"] = "nodata"
     else:
@@ -262,7 +264,7 @@ def _address_row(ip: Optional[str], ans: Optional[prop.DnsAnswer], skip_reason: 
             row.update(status="ok", key_tags=sorted(set(ans.key_tags or [])))
         return row
     status = {"REFUSED": "refused", "SERVFAIL": "servfail", "NXDOMAIN": "nxdomain"}.get(rcode, "error")
-    row.update(status=status, error=prop.ERROR_TEXTS.get(status) or f"Antwort {rcode or '?'}")
+    row.update(status=status, error=prop.ERROR_TEXTS.get(status) or M("Antwort {rcode}", rcode=rcode or "?"))
     return row
 
 
@@ -338,7 +340,7 @@ async def check_dnskey_on_ns(zone_norm: str, zone_json: dict, expected_tags: Ite
         rows = [_address_row(ip, answers.get(ip) if ip else None, skip) for ip, skip in entries]
         result = _evaluate_ns(rows, expected)
         if not rows and truncated:
-            result["error"] = "Nicht geprüft (zu viele Nameserver-Adressen)"
+            result["error"] = MSG_TOO_MANY_NS_ADDRESSES
         out[ns] = result
     for ns in skipped_names:
         result = _evaluate_ns([], expected)

@@ -43,5 +43,5 @@ async def ptr_lookup(
     try:
         result = await ptr_service.lookup(db, current_user, ip, name, server)
     except ValueError:
-        raise HTTPException(status_code=422, detail="Ungueltige IP-Adresse")
+        raise HTTPException(status_code=422, detail=ptr_service.MSG_INVALID_IP) from None
     return PtrLookupResponse(**result)

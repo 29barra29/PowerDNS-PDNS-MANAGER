@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import effective_zone_filter, has_zone_access
 from app.core.names import normalize_zone_name
 from app.core.request_context import get_token_scope
+from app.i18n import M
 from app.models.models import User, UserZoneAccess
 from app.services import fanout, zone_index
 from app.services.acme import find_matching_zone
@@ -66,9 +67,10 @@ DETAIL_MAX = 300
 # "0/25", "128/25" (Netz/Laenge) bzw. "0-63", "64-127" (Bereich). Reine Ziffern = /32-Zone, KEIN Classless.
 _CLASSLESS_LABEL = re.compile(r"^(\d{1,3})([-/])(\d{1,3})$")
 
-MSG_INTERNAL = "Interner Fehler"
-MSG_INVALID_IP = "Ungueltige IP-Adresse"
-MSG_FORBIDDEN_ZONE = "Keine Berechtigung für diese Reverse-Zone"
+MSG_INTERNAL = M("Interner Fehler")
+MSG_INVALID_IP = M("Ungueltige IP-Adresse")
+MSG_FORBIDDEN_ZONE = M("Keine Berechtigung für diese Reverse-Zone")
+MSG_NO_WRITE_ACCESS = M("Kein Schreibrecht auf die Reverse-Zone {zone}")
 
 Action = Literal["set", "removed", "unchanged", "skipped", "error"]
 
@@ -654,7 +656,7 @@ async def lookup(db: AsyncSession, user: User, ip: str, name: Optional[str], ser
     current = [normalize_zone_name(r["content"]) for r in (snap or {}).get("records") or []]
     out["current"] = current
     if not await has_zone_access(db, user, zone, write=True):
-        out.update(status="forbidden", detail=f"Kein Schreibrecht auf die Reverse-Zone {zone}")
+        out.update(status="forbidden", detail=MSG_NO_WRITE_ACCESS.format(zone=zone))
         return out
     out["status"] = "ok"
     if name and name.strip():

@@ -31,6 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.auth import assert_zone_access, get_current_user
 from app.core.database import DbRead, DbWrite
 from app.core.names import normalize_zone_name
+from app.i18n import M
 from app.models.models import User
 from app.schemas.dns import MessageResponse
 from app.schemas.dnssec import (
@@ -57,12 +58,12 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/dnssec", tags=["DNSSEC"])
 
-DS_INFO = (
+DS_INFO = M(
     "Trage beim Registrar den DS mit Digest-Typ 2 (SHA-256) der Schlüssel mit Status 'current' ein. "
     "Mehrere Zeilen pro Schlüssel sind verschiedene Digest-Typen."
 )
-ENABLE_INFO = "Trage den DS-Record (Digest-Typ 2) beim Registrar ein, um die Vertrauenskette zu schließen."
-DISABLE_WARNING = "Entferne die DS-Records beim Registrar, falls noch nicht geschehen."
+ENABLE_INFO = M("Trage den DS-Record (Digest-Typ 2) beim Registrar ein, um die Vertrauenskette zu schließen.")
+DISABLE_WARNING = M("Entferne die DS-Records beim Registrar, falls noch nicht geschehen.")
 
 
 # =============================================================================================
@@ -95,9 +96,10 @@ def _ensure_not_presigned(ctx: svc.ZoneDnssecContext, zone_norm: str) -> None:
     if ctx.presigned:
         raise HTTPException(
             status_code=409,
-            detail=(
-                f"Die Zone '{zone_norm}' ist vorsigniert (PRESIGNED). DNSSEC-Schlüssel werden für solche Zonen "
-                "nicht im Panel verwaltet."
+            detail=M(
+                "Die Zone '{zone}' ist vorsigniert (PRESIGNED). DNSSEC-Schlüssel werden für solche Zonen "
+                "nicht im Panel verwaltet.",
+                zone=zone_norm,
             ),
         )
 
@@ -130,7 +132,8 @@ def _protection_error(code: str, key_id: int) -> HTTPException:
 def _key_not_found(key_id: int, zone_norm: str, server_name: str) -> HTTPException:
     return HTTPException(
         status_code=404,
-        detail=f"Schlüssel {key_id} existiert in der Zone '{zone_norm}' auf '{server_name}' nicht.",
+        detail=M("Schlüssel {key_id} existiert in der Zone '{zone}' auf '{server}' nicht.", key_id=key_id,
+                 zone=zone_norm, server=server_name),
     )
 
 
@@ -188,7 +191,7 @@ async def _apply_key_change(db, user: User, server_name: str, zone_id: str, key_
     new_published = key.published_eff if published is None else bool(published)
     if (new_active, new_published) == (key.active, key.published_eff):
         return MessageResponse(
-            message=f"Schlüssel {key_id}: keine Änderung",
+            message=M("Schlüssel {key_id}: keine Änderung", key_id=key_id),
             details={"key_id": key_id, "active": key.active, "published": key.published_eff, "unchanged": True,
                      "force": bool(force), "overridden": [], **svc.no_follow_up()},
         )
@@ -227,7 +230,7 @@ async def _apply_key_change(db, user: User, server_name: str, zone_id: str, key_
         audit_log_id=audit.id if audit else None,
     )
     return MessageResponse(
-        message=f"Schlüssel {key_id} geändert",
+        message=M("Schlüssel {key_id} geändert", key_id=key_id),
         details={"key_id": key_id, "active": new_active, "published": new_published, "unchanged": False,
                  "force": bool(force), "overridden": overridden, **follow},
     )
@@ -237,7 +240,7 @@ async def _apply_key_change(db, user: User, server_name: str, zone_id: str, key_
 # Teil B: Hilfen (Einstellungen, Rate-Limit, Elternzonen-Schutzregel)
 # =============================================================================================
 MAX_KEY_TAG_PARAMS = 12
-PARENT_DS_MESSAGE = (
+PARENT_DS_MESSAGE = M(
     "Die Elternzone veröffentlicht laut {resolvers} noch DS-Records für '{zone}'. Entferne sie zuerst beim "
     "Registrar und warte die TTL ab – oder erzwinge mit force=true."
 )
@@ -257,7 +260,7 @@ async def _check_settings(db, *, strict: bool = True) -> prop.PropagationSetting
 def _rate_limited(exc: prop.PropagationRateLimited) -> HTTPException:
     return HTTPException(
         status_code=429,
-        detail=f"Zu viele DNS-Prüfungen – bitte in {exc.retry_after} Sekunden erneut versuchen.",
+        detail=M("Zu viele DNS-Prüfungen – bitte in {seconds} Sekunden erneut versuchen.", seconds=exc.retry_after),
         headers={"Retry-After": str(exc.retry_after)},
     )
 
@@ -418,8 +421,8 @@ async def get_dnskey_check(
     zone_norm = normalize_zone_name(zone_id)
     tags = list(dict.fromkeys(key_tag or []))
     if len(tags) > MAX_KEY_TAG_PARAMS or any(t < 0 or t > 65535 for t in tags):
-        raise HTTPException(status_code=422,
-                            detail=f"key_tag: höchstens {MAX_KEY_TAG_PARAMS} Werte zwischen 0 und 65535.")
+        raise HTTPException(status_code=422, detail=M("key_tag: höchstens {max} Werte zwischen 0 und 65535.",
+                                                      max=MAX_KEY_TAG_PARAMS))
     client = _client_or_404(server_name)
     raw_keys = await _load_keys(client, zone_id)
     expected = tags or dnssec_parent.published_key_tags(raw_keys)
@@ -555,7 +558,7 @@ async def create_cryptokey(
         audit_log_id=audit.id if audit else None,
     )
     return MessageResponse(
-        message=f"Schlüssel {key_id} für Zone '{zone_norm}' angelegt",
+        message=M("Schlüssel {key_id} für Zone '{zone}' angelegt", key_id=key_id, zone=zone_norm),
         details={"key": svc.public_key(created), "warnings": warnings, **follow},
     )
 
@@ -581,16 +584,19 @@ async def enable_dnssec(
                    "step": e.step, "rollback": e.rollback}
         await _audit(db, "DNSSEC_ENABLE", zone_norm, server_name, current_user.id, details, status="error",
                      error_message=pdns_error_text(e.exc))
-        tail = ("Bereits angelegte Schlüssel wurden wieder entfernt." if e.rollback == "ok"
-                else f"Aufräumen fehlgeschlagen ({e.rollback}) – bitte die Schlüssel der Zone prüfen.")
-        raise HTTPException(
-            status_code=e.exc.status_code,
-            detail=f"DNSSEC konnte nicht aktiviert werden ({e.step}): {svc.public_pdns_error(e.exc)}. {tail}",
-        )
+        error = svc.public_pdns_error(e.exc)
+        if e.rollback == "ok":
+            detail = M("DNSSEC konnte nicht aktiviert werden ({step}): {error}. Bereits angelegte Schlüssel wurden "
+                       "wieder entfernt.", step=e.step, error=error)
+        else:
+            detail = M("DNSSEC konnte nicht aktiviert werden ({step}): {error}. Aufräumen fehlgeschlagen "
+                       "(failed: {errors}) – bitte die Schlüssel der Zone prüfen.", step=e.step, error=error,
+                       errors=e.rollback_errors)
+        raise HTTPException(status_code=e.exc.status_code, detail=detail)
     keys_out = [svc.public_key(k) for k in result["raw_keys"]]
     if result["already_enabled"]:
         return MessageResponse(
-            message=f"DNSSEC ist für Zone '{zone_norm}' bereits aktiv – keine Änderung",
+            message=M("DNSSEC ist für Zone '{zone}' bereits aktiv – keine Änderung", zone=zone_norm),
             details={"already_enabled": True, "key": None, "keys": keys_out, "ds_records": result["ds_records"],
                      "nsec3param": result["nsec3param"], "info": ENABLE_INFO, "warnings": [],
                      **svc.no_follow_up()},
@@ -607,7 +613,7 @@ async def enable_dnssec(
         audit_log_id=audit.id if audit else None,
     )
     return MessageResponse(
-        message=f"DNSSEC für Zone '{zone_norm}' auf '{server_name}' aktiviert",
+        message=M("DNSSEC für Zone '{zone}' auf '{server}' aktiviert", zone=zone_norm, server=server_name),
         details={"already_enabled": False, "key": svc.public_key(created[0]) if created else None,
                  "keys": [svc.public_key(k) for k in created], "ds_records": result["ds_records"],
                  "nsec3param": result["nsec3param"], "info": ENABLE_INFO, "warnings": result["warnings"],
@@ -644,12 +650,15 @@ async def disable_dnssec(
         await _audit(db, "DNSSEC_DISABLE", zone_norm, server_name, current_user.id,
                      {**base, "step": "delete_key", "deleted_keys": deleted, "failed_key_id": e.failed.id},
                      status="error", error_message=pdns_error_text(e.exc))
-        ids = ", ".join(str(k["key_id"]) for k in deleted) or "keine"
-        raise HTTPException(
-            status_code=e.exc.status_code,
-            detail=(f"DNSSEC nur teilweise deaktiviert: Schlüssel {ids} gelöscht, Schlüssel {e.failed.id} "
-                    f"fehlgeschlagen: {svc.public_pdns_error(e.exc)}. Bitte erneut versuchen."),
-        )
+        error = svc.public_pdns_error(e.exc)
+        if deleted:
+            detail = M("DNSSEC nur teilweise deaktiviert: Schlüssel {ids} gelöscht, Schlüssel {failed} "
+                       "fehlgeschlagen: {error}. Bitte erneut versuchen.",
+                       ids=", ".join(str(k["key_id"]) for k in deleted), failed=e.failed.id, error=error)
+        else:
+            detail = M("DNSSEC nur teilweise deaktiviert: Schlüssel keine gelöscht, Schlüssel {failed} "
+                       "fehlgeschlagen: {error}. Bitte erneut versuchen.", failed=e.failed.id, error=error)
+        raise HTTPException(status_code=e.exc.status_code, detail=detail)
     except PowerDNSAPIError as e:
         await _audit(db, "DNSSEC_DISABLE", zone_norm, server_name, current_user.id,
                      {**base, "step": "nsec3", "deleted_keys": []}, status="error",
@@ -657,7 +666,8 @@ async def disable_dnssec(
         _raise_pdns(e)
     if result["already_disabled"]:
         return MessageResponse(
-            message=f"DNSSEC für Zone '{zone_norm}' auf '{server_name}' war bereits deaktiviert",
+            message=M("DNSSEC für Zone '{zone}' auf '{server}' war bereits deaktiviert", zone=zone_norm,
+                      server=server_name),
             details={"already_disabled": True, "deleted_keys": [], "warning": DISABLE_WARNING, "rectify_error": None,
                      **svc.no_follow_up()},
         )
@@ -673,7 +683,7 @@ async def disable_dnssec(
         audit_log_id=audit.id if audit else None,
     )
     return MessageResponse(
-        message=f"DNSSEC für Zone '{zone_norm}' auf '{server_name}' deaktiviert",
+        message=M("DNSSEC für Zone '{zone}' auf '{server}' deaktiviert", zone=zone_norm, server=server_name),
         details={"already_disabled": False, "deleted_keys": deleted, "warning": DISABLE_WARNING,
                  "rectify_error": result["rectify_error"], **follow},
     )
@@ -704,17 +714,16 @@ async def update_nsec3(
                      status="error", error_message=pdns_error_text(e.exc))
         raise HTTPException(
             status_code=e.exc.status_code,
-            detail=(f"NSEC/NSEC3-Einstellung gespeichert, aber Rectify fehlgeschlagen: "
-                    f"{svc.public_pdns_error(e.exc)}. Bitte erneut speichern oder "
-                    f"'pdnsutil rectify-zone {zone_norm}' ausführen (ab PowerDNS 5.0 auch: "
-                    f"'pdnsutil zone rectify {zone_norm}')."),
+            detail=M("NSEC/NSEC3-Einstellung gespeichert, aber Rectify fehlgeschlagen: {error}. Bitte erneut speichern "
+                     "oder 'pdnsutil rectify-zone {zone}' ausführen (ab PowerDNS 5.0 auch: "
+                     "'pdnsutil zone rectify {zone}').", error=svc.public_pdns_error(e.exc), zone=zone_norm),
         )
     except PowerDNSAPIError as e:
         await _audit(db, "DNSSEC_NSEC3_UPDATE", zone_norm, server_name, current_user.id,
                      {"zone": zone_norm, "before": before, "after": target, "step": "nsec3"},
                      status="error", error_message=pdns_error_text(e))
         _raise_pdns(e)
-    message = f"NSEC-Einstellungen für Zone '{zone_norm}' gespeichert"
+    message = M("NSEC-Einstellungen für Zone '{zone}' gespeichert", zone=zone_norm)
     if result["unchanged"]:
         return MessageResponse(
             message=message,
@@ -852,6 +861,6 @@ async def delete_cryptokey(
         audit_log_id=audit.id if audit else None,
     )
     return MessageResponse(
-        message=f"Schlüssel {key_id} aus Zone '{zone_norm}' gelöscht",
+        message=M("Schlüssel {key_id} aus Zone '{zone}' gelöscht", key_id=key_id, zone=zone_norm),
         details={"key_id": key_id, "force": bool(force), "overridden": list(violations), **follow},
     )

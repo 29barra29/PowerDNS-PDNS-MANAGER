@@ -41,6 +41,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.names import normalize_zone_name
+from app.i18n import M
 from app.models.models import ServerConfig, ZoneTemplate
 from app.routers.zones import hostmaster_rname
 from app.services import fanout, webhook_outbox
@@ -80,19 +81,19 @@ MAX_BULK_ZONES = 25
 DEFAULT_TTL = 3600
 SOURCE = "soa_repair"
 
-MSG_NOTHING_TO_DO = "Nichts zu tun: Der SOA-Hostmaster der Zone {zone} ist bereits korrekt ({rname})."
-MSG_SOA_CHANGED = ("Der SOA der Zone {zone} wurde zwischenzeitlich geändert (Hostmaster jetzt {rname}). "
-                   "Bitte neu laden und erneut prüfen.")
-MSG_SECONDARY = ("Die Zone {zone} ist auf Server {server} eine Sekundärzone – den SOA bitte auf dem Primary "
-                 "korrigieren.")
-MSG_SOA_UNREADABLE = "Der SOA der Zone {zone} ist nicht lesbar – keine automatische Reparatur möglich."
-MSG_SERVER_UNKNOWN = "Server '{server}' ist nicht konfiguriert."
-MSG_SERVER_NOT_LOADED = "Server '{server}' ist nicht geladen (API-Key fehlt oder ist nicht lesbar)."
-MSG_ZONE_MISSING = "Zone '{zone}' existiert auf Server '{server}' nicht"
-MSG_PDNS_UNAVAILABLE = ("PowerDNS-Server ist derzeit nicht erreichbar. Bitte Server-Konfiguration und Erreichbarkeit "
-                        "prüfen.")
-MSG_NO_TARGET = "Kein schreibbarer Server hat die Änderung übernommen"
-MSG_REPAIRED = "SOA-Hostmaster der Zone {zone} von {old} auf {new} korrigiert."
+MSG_NOTHING_TO_DO = M("Nichts zu tun: Der SOA-Hostmaster der Zone {zone} ist bereits korrekt ({rname}).")
+MSG_SOA_CHANGED = M("Der SOA der Zone {zone} wurde zwischenzeitlich geändert (Hostmaster jetzt {rname}). "
+                    "Bitte neu laden und erneut prüfen.")
+MSG_SECONDARY = M("Die Zone {zone} ist auf Server {server} eine Sekundärzone – den SOA bitte auf dem Primary "
+                  "korrigieren.")
+MSG_SOA_UNREADABLE = M("Der SOA der Zone {zone} ist nicht lesbar – keine automatische Reparatur möglich.")
+MSG_SERVER_UNKNOWN = M("Server '{server}' ist nicht konfiguriert.")
+MSG_SERVER_NOT_LOADED = M("Server '{server}' ist nicht geladen (API-Key fehlt oder ist nicht lesbar).")
+MSG_ZONE_MISSING = M("Zone '{zone}' existiert auf Server '{server}' nicht")
+MSG_PDNS_UNAVAILABLE = M("PowerDNS-Server ist derzeit nicht erreichbar. Bitte Server-Konfiguration und Erreichbarkeit "
+                         "prüfen.")
+MSG_NO_TARGET = M("Kein schreibbarer Server hat die Änderung übernommen")
+MSG_REPAIRED = M("SOA-Hostmaster der Zone {zone} von {old} auf {new} korrigiert.")
 
 
 class SoaRepairError(Exception):

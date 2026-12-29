@@ -1,0 +1,444 @@
+{
+  "Trage beim Registrar den DS mit Digest-Typ 2 (SHA-256) der Schlüssel mit Status 'current' ein. Mehrere Zeilen pro Schlüssel sind verschiedene Digest-Typen.": {
+    "api_only": true,
+    "en": "At your registrar, enter the DS with digest type 2 (SHA-256) of the keys with status 'current'. Several lines per key are different digest types.",
+    "sr": "Kod registrara unesite DS sa digest tipom 2 (SHA-256) za ključeve sa statusom 'current'. Više redova po ključu predstavlja različite digest tipove.",
+    "hr": "Kod registrara unesite DS s vrstom sažetka 2 (SHA-256) za ključeve sa statusom 'current'. Više redaka po ključu predstavlja različite vrste sažetka.",
+    "bs": "Kod registrara unesite DS s tipom sažetka 2 (SHA-256) za ključeve sa statusom 'current'. Više redova po ključu predstavlja različite tipove sažetka.",
+    "hu": "A regisztrátornál a 'current' állapotú kulcsok 2-es digest-típusú (SHA-256) DS-ét add meg. Kulcsonként több sor különböző digest-típusokat jelent."
+  },
+  "Trage den DS-Record (Digest-Typ 2) beim Registrar ein, um die Vertrauenskette zu schließen.": {
+    "api_only": true,
+    "en": "Enter the DS record (digest type 2) at your registrar to complete the chain of trust.",
+    "sr": "Unesite DS zapis (digest tip 2) kod registrara da biste zatvorili lanac poverenja.",
+    "hr": "Unesite DS zapis (vrsta sažetka 2) kod registrara kako biste zatvorili lanac povjerenja.",
+    "bs": "Unesite DS zapis (tip sažetka 2) kod registrara da biste zatvorili lanac povjerenja.",
+    "hu": "Add meg a DS-rekordot (2-es digest-típus) a regisztrátornál, hogy teljes legyen a bizalmi lánc."
+  },
+  "Entferne die DS-Records beim Registrar, falls noch nicht geschehen.": {
+    "api_only": true,
+    "en": "Remove the DS records at your registrar if you have not done so yet.",
+    "sr": "Uklonite DS zapise kod registrara ako to još niste učinili.",
+    "hr": "Uklonite DS zapise kod registrara ako to još niste učinili.",
+    "bs": "Uklonite DS zapise kod registrara ako to još niste uradili.",
+    "hu": "Távolítsd el a DS-rekordokat a regisztrátornál, ha még nem tetted meg."
+  },
+  "Die Zone '{zone}' ist vorsigniert (PRESIGNED). DNSSEC-Schlüssel werden für solche Zonen nicht im Panel verwaltet.": {
+    "en": "Zone “{zone}” is presigned (PRESIGNED). DNSSEC keys of such zones are not managed in the panel.",
+    "sr": "Zona „{zone}“ je unapred potpisana (PRESIGNED). DNSSEC ključevima takvih zona ne upravlja se u panelu.",
+    "hr": "Zona „{zone}” unaprijed je potpisana (PRESIGNED). DNSSEC ključevima takvih zona ne upravlja se u panelu.",
+    "bs": "Zona „{zone}“ je unaprijed potpisana (PRESIGNED). DNSSEC ključevima takvih zona ne upravlja se u panelu.",
+    "hu": "A(z) „{zone}” zóna előre aláírt (PRESIGNED). Az ilyen zónák DNSSEC-kulcsait nem a panel kezeli."
+  },
+  "Schlüssel {key_id} existiert in der Zone '{zone}' auf '{server}' nicht.": {
+    "en": "Key {key_id} does not exist in zone “{zone}” on “{server}”.",
+    "sr": "Ključ {key_id} ne postoji u zoni „{zone}“ na „{server}“.",
+    "hr": "Ključ {key_id} ne postoji u zoni „{zone}” na „{server}”.",
+    "bs": "Ključ {key_id} ne postoji u zoni „{zone}“ na „{server}“.",
+    "hu": "A(z) {key_id}. kulcs nem létezik a(z) „{zone}” zónában ezen a szerveren: „{server}”."
+  },
+  "Schlüssel {key_id}: keine Änderung": {
+    "en": "Key {key_id}: no change",
+    "sr": "Ključ {key_id}: bez izmene",
+    "hr": "Ključ {key_id}: bez promjene",
+    "bs": "Ključ {key_id}: bez izmjene",
+    "hu": "{key_id}. kulcs: nincs változás"
+  },
+  "Schlüssel {key_id} geändert": {
+    "en": "Key {key_id} changed",
+    "sr": "Ključ {key_id} je izmenjen",
+    "hr": "Ključ {key_id} je promijenjen",
+    "bs": "Ključ {key_id} je izmijenjen",
+    "hu": "A(z) {key_id}. kulcs módosítva"
+  },
+  "Die Elternzone veröffentlicht laut {resolvers} noch DS-Records für '{zone}'. Entferne sie zuerst beim Registrar und warte die TTL ab – oder erzwinge mit force=true.": {
+    "en": "According to {resolvers}, the parent zone still publishes DS records for “{zone}”. Remove them at the registrar first and wait for the TTL – or force it with force=true.",
+    "sr": "Prema {resolvers}, roditeljska zona još objavljuje DS zapise za „{zone}“. Prvo ih uklonite kod registrara i sačekajte TTL – ili prisilno nastavite sa force=true.",
+    "hr": "Prema {resolvers}, nadređena zona još objavljuje DS zapise za „{zone}”. Najprije ih uklonite kod registrara i pričekajte TTL – ili prisilno nastavite s force=true.",
+    "bs": "Prema {resolvers}, roditeljska zona još objavljuje DS zapise za „{zone}“. Prvo ih uklonite kod registrara i sačekajte TTL – ili prisilno nastavite sa force=true.",
+    "hu": "{resolvers} szerint a szülőzóna még közzétesz DS-rekordokat ehhez: „{zone}”. Előbb távolítsd el őket a regisztrátornál, és várd ki a TTL-t – vagy kényszerítsd ki a force=true paraméterrel."
+  },
+  "Zu viele DNS-Prüfungen – bitte in {seconds} Sekunden erneut versuchen.": {
+    "en": "Too many DNS checks – please try again in {seconds} s.",
+    "sr": "Previše DNS provera – pokušajte ponovo za {seconds} s.",
+    "hr": "Previše DNS provjera – pokušajte ponovno za {seconds} s.",
+    "bs": "Previše DNS provjera – pokušajte ponovo za {seconds} s.",
+    "hu": "Túl sok DNS-ellenőrzés – próbáld újra {seconds} mp múlva."
+  },
+  "key_tag: höchstens {max} Werte zwischen 0 und 65535.": {
+    "en": "key_tag: at most {max} values between 0 and 65535.",
+    "sr": "key_tag: najviše {max} vrednosti između 0 i 65535.",
+    "hr": "key_tag: najviše {max} vrijednosti između 0 i 65535.",
+    "bs": "key_tag: najviše {max} vrijednosti između 0 i 65535.",
+    "hu": "key_tag: legfeljebb {max} érték 0 és 65535 között."
+  },
+  "Schlüssel {key_id} für Zone '{zone}' angelegt": {
+    "en": "Key {key_id} created for zone “{zone}”",
+    "sr": "Ključ {key_id} je kreiran za zonu „{zone}“",
+    "hr": "Ključ {key_id} stvoren je za zonu „{zone}”",
+    "bs": "Ključ {key_id} je kreiran za zonu „{zone}“",
+    "hu": "A(z) {key_id}. kulcs létrehozva ehhez a zónához: „{zone}”"
+  },
+  "DNSSEC konnte nicht aktiviert werden ({step}): {error}. Bereits angelegte Schlüssel wurden wieder entfernt.": {
+    "de": "DNSSEC konnte nicht aktiviert werden ({step}). Bereits angelegte Schlüssel wurden wieder entfernt. Fehler: {error}",
+    "en": "DNSSEC could not be enabled ({step}). Keys already created have been removed again. Error: {error}",
+    "sr": "DNSSEC nije moguće omogućiti ({step}). Već kreirani ključevi su ponovo uklonjeni. Greška: {error}",
+    "hr": "DNSSEC nije moguće omogućiti ({step}). Već stvoreni ključevi ponovno su uklonjeni. Pogreška: {error}",
+    "bs": "DNSSEC nije moguće omogućiti ({step}). Već kreirani ključevi su ponovo uklonjeni. Greška: {error}",
+    "hu": "A DNSSEC engedélyezése nem sikerült ({step}). A már létrehozott kulcsokat a panel eltávolította. Hiba: {error}"
+  },
+  "DNSSEC konnte nicht aktiviert werden ({step}): {error}. Aufräumen fehlgeschlagen (failed: {errors}) – bitte die Schlüssel der Zone prüfen.": {
+    "de": "DNSSEC konnte nicht aktiviert werden ({step}), und auch das Aufräumen ist fehlgeschlagen – bitte die Schlüssel der Zone prüfen. Fehler: {error} / Aufräumen: {errors}",
+    "en": "DNSSEC could not be enabled ({step}), and the cleanup failed as well – please check the keys of the zone. Error: {error} / Cleanup: {errors}",
+    "sr": "DNSSEC nije moguće omogućiti ({step}), a ni čišćenje nije uspelo – proverite ključeve zone. Greška: {error} / Čišćenje: {errors}",
+    "hr": "DNSSEC nije moguće omogućiti ({step}), a ni čišćenje nije uspjelo – provjerite ključeve zone. Pogreška: {error} / Čišćenje: {errors}",
+    "bs": "DNSSEC nije moguće omogućiti ({step}), a ni čišćenje nije uspjelo – provjerite ključeve zone. Greška: {error} / Čišćenje: {errors}",
+    "hu": "A DNSSEC engedélyezése nem sikerült ({step}), és a visszaállítás sem – ellenőrizd a zóna kulcsait. Hiba: {error} / Visszaállítás: {errors}"
+  },
+  "DNSSEC ist für Zone '{zone}' bereits aktiv – keine Änderung": {
+    "en": "DNSSEC is already active for zone “{zone}” – no change",
+    "sr": "DNSSEC je za zonu „{zone}“ već aktivan – bez izmene",
+    "hr": "DNSSEC je za zonu „{zone}” već aktivan – bez promjene",
+    "bs": "DNSSEC je za zonu „{zone}“ već aktivan – bez izmjene",
+    "hu": "A DNSSEC már aktív ennél a zónánál: „{zone}” – nincs változás"
+  },
+  "DNSSEC für Zone '{zone}' auf '{server}' aktiviert": {
+    "en": "DNSSEC enabled for zone “{zone}” on “{server}”",
+    "sr": "DNSSEC je omogućen za zonu „{zone}“ na „{server}“",
+    "hr": "DNSSEC je omogućen za zonu „{zone}” na „{server}”",
+    "bs": "DNSSEC je omogućen za zonu „{zone}“ na „{server}“",
+    "hu": "DNSSEC engedélyezve ennél a zónánál: „{zone}” (szerver: „{server}”)"
+  },
+  "DNSSEC nur teilweise deaktiviert: Schlüssel {ids} gelöscht, Schlüssel {failed} fehlgeschlagen: {error}. Bitte erneut versuchen.": {
+    "de": "DNSSEC nur teilweise deaktiviert: gelöschte Schlüssel: {ids}; Schlüssel {failed} konnte nicht gelöscht werden. Bitte erneut versuchen. Fehler: {error}",
+    "en": "DNSSEC was only partially disabled: deleted keys: {ids}; key {failed} could not be deleted. Please try again. Error: {error}",
+    "sr": "DNSSEC je samo delimično onemogućen: obrisani ključevi: {ids}; ključ {failed} nije moguće obrisati. Pokušajte ponovo. Greška: {error}",
+    "hr": "DNSSEC je samo djelomično onemogućen: izbrisani ključevi: {ids}; ključ {failed} nije moguće izbrisati. Pokušajte ponovno. Pogreška: {error}",
+    "bs": "DNSSEC je samo djelimično onemogućen: obrisani ključevi: {ids}; ključ {failed} nije moguće obrisati. Pokušajte ponovo. Greška: {error}",
+    "hu": "A DNSSEC letiltása csak részben sikerült: törölt kulcsok: {ids}; a(z) {failed}. kulcs nem törölhető. Próbáld újra. Hiba: {error}"
+  },
+  "DNSSEC nur teilweise deaktiviert: Schlüssel keine gelöscht, Schlüssel {failed} fehlgeschlagen: {error}. Bitte erneut versuchen.": {
+    "de": "DNSSEC wurde nicht vollständig deaktiviert: Schlüssel {failed} konnte nicht gelöscht werden, bisher wurde kein Schlüssel entfernt. Bitte erneut versuchen. Fehler: {error}",
+    "en": "DNSSEC was not fully disabled: key {failed} could not be deleted, no key has been removed yet. Please try again. Error: {error}",
+    "sr": "DNSSEC nije potpuno onemogućen: ključ {failed} nije moguće obrisati, još nijedan ključ nije uklonjen. Pokušajte ponovo. Greška: {error}",
+    "hr": "DNSSEC nije potpuno onemogućen: ključ {failed} nije moguće izbrisati, još nijedan ključ nije uklonjen. Pokušajte ponovno. Pogreška: {error}",
+    "bs": "DNSSEC nije potpuno onemogućen: ključ {failed} nije moguće obrisati, još nijedan ključ nije uklonjen. Pokušajte ponovo. Greška: {error}",
+    "hu": "A DNSSEC letiltása nem fejeződött be: a(z) {failed}. kulcs nem törölhető, még egyetlen kulcs sem lett eltávolítva. Próbáld újra. Hiba: {error}"
+  },
+  "DNSSEC für Zone '{zone}' auf '{server}' war bereits deaktiviert": {
+    "en": "DNSSEC was already disabled for zone “{zone}” on “{server}”",
+    "sr": "DNSSEC je za zonu „{zone}“ na „{server}“ već bio onemogućen",
+    "hr": "DNSSEC je za zonu „{zone}” na „{server}” već bio onemogućen",
+    "bs": "DNSSEC je za zonu „{zone}“ na „{server}“ već bio onemogućen",
+    "hu": "A DNSSEC már le volt tiltva ennél a zónánál: „{zone}” (szerver: „{server}”)"
+  },
+  "DNSSEC für Zone '{zone}' auf '{server}' deaktiviert": {
+    "en": "DNSSEC disabled for zone “{zone}” on “{server}”",
+    "sr": "DNSSEC je onemogućen za zonu „{zone}“ na „{server}“",
+    "hr": "DNSSEC je onemogućen za zonu „{zone}” na „{server}”",
+    "bs": "DNSSEC je onemogućen za zonu „{zone}“ na „{server}“",
+    "hu": "DNSSEC letiltva ennél a zónánál: „{zone}” (szerver: „{server}”)"
+  },
+  "NSEC/NSEC3-Einstellung gespeichert, aber Rectify fehlgeschlagen: {error}. Bitte erneut speichern oder 'pdnsutil rectify-zone {zone}' ausführen (ab PowerDNS 5.0 auch: 'pdnsutil zone rectify {zone}').": {
+    "de": "NSEC/NSEC3-Einstellung gespeichert, aber Rectify ist fehlgeschlagen. Bitte erneut speichern oder „pdnsutil rectify-zone {zone}“ ausführen (ab PowerDNS 5.0 auch: „pdnsutil zone rectify {zone}“). Fehler: {error}",
+    "en": "NSEC/NSEC3 setting saved, but rectify failed. Please save again or run “pdnsutil rectify-zone {zone}” (from PowerDNS 5.0 also: “pdnsutil zone rectify {zone}”). Error: {error}",
+    "sr": "NSEC/NSEC3 podešavanje je sačuvano, ali rectify nije uspeo. Sačuvajte ponovo ili pokrenite „pdnsutil rectify-zone {zone}“ (od PowerDNS-a 5.0 i: „pdnsutil zone rectify {zone}“). Greška: {error}",
+    "hr": "NSEC/NSEC3 postavka je spremljena, ali rectify nije uspio. Spremite ponovno ili pokrenite „pdnsutil rectify-zone {zone}” (od PowerDNS-a 5.0 i: „pdnsutil zone rectify {zone}”). Pogreška: {error}",
+    "bs": "NSEC/NSEC3 postavka je sačuvana, ali rectify nije uspio. Sačuvajte ponovo ili pokrenite „pdnsutil rectify-zone {zone}“ (od PowerDNS-a 5.0 i: „pdnsutil zone rectify {zone}“). Greška: {error}",
+    "hu": "Az NSEC/NSEC3-beállítás mentve, de a rectify nem sikerült. Mentsd el újra, vagy futtasd ezt: „pdnsutil rectify-zone {zone}” (PowerDNS 5.0-tól ez is használható: „pdnsutil zone rectify {zone}”). Hiba: {error}"
+  },
+  "NSEC-Einstellungen für Zone '{zone}' gespeichert": {
+    "en": "NSEC settings saved for zone “{zone}”",
+    "sr": "NSEC podešavanja za zonu „{zone}“ su sačuvana",
+    "hr": "NSEC postavke za zonu „{zone}” su spremljene",
+    "bs": "NSEC postavke za zonu „{zone}“ su sačuvane",
+    "hu": "NSEC-beállítások mentve ehhez a zónához: „{zone}”"
+  },
+  "Schlüssel {key_id} aus Zone '{zone}' gelöscht": {
+    "en": "Key {key_id} deleted from zone “{zone}”",
+    "sr": "Ključ {key_id} je obrisan iz zone „{zone}“",
+    "hr": "Ključ {key_id} izbrisan je iz zone „{zone}”",
+    "bs": "Ključ {key_id} je obrisan iz zone „{zone}“",
+    "hu": "A(z) {key_id}. kulcs törölve ebből a zónából: „{zone}”"
+  },
+  "nsec_mode muss nsec oder nsec3 sein.": {
+    "en": "nsec_mode must be nsec or nsec3.",
+    "sr": "nsec_mode mora biti nsec ili nsec3.",
+    "hr": "nsec_mode mora biti nsec ili nsec3.",
+    "bs": "nsec_mode mora biti nsec ili nsec3.",
+    "hu": "Az nsec_mode értéke csak nsec vagy nsec3 lehet."
+  },
+  "key_model muss csk oder ksk_zsk sein.": {
+    "en": "key_model must be csk or ksk_zsk.",
+    "sr": "key_model mora biti csk ili ksk_zsk.",
+    "hr": "key_model mora biti csk ili ksk_zsk.",
+    "bs": "key_model mora biti csk ili ksk_zsk.",
+    "hu": "A key_model értéke csak csk vagy ksk_zsk lehet."
+  },
+  "keytype muss csk, ksk oder zsk sein.": {
+    "en": "keytype must be csk, ksk or zsk.",
+    "sr": "keytype mora biti csk, ksk ili zsk.",
+    "hr": "keytype mora biti csk, ksk ili zsk.",
+    "bs": "keytype mora biti csk, ksk ili zsk.",
+    "hu": "A keytype értéke csak csk, ksk vagy zsk lehet."
+  },
+  "Bitte active und/oder published angeben.": {
+    "en": "Please specify active and/or published.",
+    "sr": "Navedite active i/ili published.",
+    "hr": "Navedite active i/ili published.",
+    "bs": "Navedite active i/ili published.",
+    "hu": "Add meg az active és/vagy a published mezőt."
+  },
+  "Algorithmus '{v}' wird nicht unterstützt. Erlaubt: ECDSAP256SHA256, ECDSAP384SHA384, ED25519, ED448, RSASHA256, RSASHA512.": {
+    "en": "Algorithm “{v}” is not supported. Allowed: ECDSAP256SHA256, ECDSAP384SHA384, ED25519, ED448, RSASHA256, RSASHA512.",
+    "sr": "Algoritam „{v}“ nije podržan. Dozvoljeni su: ECDSAP256SHA256, ECDSAP384SHA384, ED25519, ED448, RSASHA256, RSASHA512.",
+    "hr": "Algoritam „{v}” nije podržan. Dopušteni su: ECDSAP256SHA256, ECDSAP384SHA384, ED25519, ED448, RSASHA256, RSASHA512.",
+    "bs": "Algoritam „{v}“ nije podržan. Dozvoljeni su: ECDSAP256SHA256, ECDSAP384SHA384, ED25519, ED448, RSASHA256, RSASHA512.",
+    "hu": "A(z) „{v}” algoritmus nem támogatott. Engedélyezett: ECDSAP256SHA256, ECDSAP384SHA384, ED25519, ED448, RSASHA256, RSASHA512."
+  },
+  "Für RSA sind 2048, 3072 oder 4096 Bit erlaubt.": {
+    "en": "RSA keys may have 2048, 3072 or 4096 bits.",
+    "sr": "Za RSA je dozvoljeno 2048, 3072 ili 4096 bita.",
+    "hr": "Za RSA je dopušteno 2048, 3072 ili 4096 bitova.",
+    "bs": "Za RSA je dozvoljeno 2048, 3072 ili 4096 bita.",
+    "hu": "RSA esetén 2048, 3072 vagy 4096 bit engedélyezett."
+  },
+  "bits ist nur bei RSA-Algorithmen erlaubt.": {
+    "en": "bits is only allowed for RSA algorithms.",
+    "sr": "bits je dozvoljeno navesti samo za RSA algoritme.",
+    "hr": "bits je dopušteno navesti samo za RSA algoritme.",
+    "bs": "bits je dozvoljeno navesti samo za RSA algoritme.",
+    "hu": "A bits csak RSA-algoritmusnál adható meg."
+  },
+  "Salt muss leer bzw. '-' sein oder aus Hex-Zeichen in gerader Anzahl bestehen (max. 255 Byte).": {
+    "en": "The salt must be empty or “-”, or consist of an even number of hex characters (max. 255 bytes).",
+    "sr": "Salt mora biti prazan odnosno „-“ ili se sastojati od parnog broja heksadecimalnih znakova (najviše 255 bajtova).",
+    "hr": "Salt mora biti prazan odnosno „-” ili se sastojati od parnog broja heksadecimalnih znakova (najviše 255 bajtova).",
+    "bs": "Salt mora biti prazan odnosno „-“ ili se sastojati od parnog broja heksadecimalnih znakova (najviše 255 bajtova).",
+    "hu": "A salt legyen üres, illetve „-”, vagy álljon páros számú hexadecimális karakterből (legfeljebb 255 bájt)."
+  },
+  "NSEC3-Iterationen müssen zwischen 0 und 50 liegen (empfohlen: 0).": {
+    "en": "NSEC3 iterations must be between 0 and 50 (recommended: 0).",
+    "sr": "Broj NSEC3 iteracija mora biti između 0 i 50 (preporučeno: 0).",
+    "hr": "Broj NSEC3 iteracija mora biti između 0 i 50 (preporučeno: 0).",
+    "bs": "Broj NSEC3 iteracija mora biti između 0 i 50 (preporučeno: 0).",
+    "hu": "Az NSEC3-iterációk száma 0 és 50 között lehet (ajánlott: 0)."
+  },
+  "nsec3param muss das Format 'Algorithmus Flags Iterationen Salt' haben, z. B. '1 0 0 -'.": {
+    "en": "nsec3param must have the format “algorithm flags iterations salt”, e.g. “1 0 0 -”.",
+    "sr": "nsec3param mora imati format „algoritam flags iteracije salt“, npr. „1 0 0 -“.",
+    "hr": "nsec3param mora imati format „algoritam flags iteracije salt”, npr. „1 0 0 -”.",
+    "bs": "nsec3param mora imati format „algoritam flags iteracije salt“, npr. „1 0 0 -“.",
+    "hu": "Az nsec3param formátuma: „algoritmus flags iterációk salt”, pl. „1 0 0 -”."
+  },
+  "NSEC3-Hash-Algorithmus muss 1 (SHA-1) sein.": {
+    "en": "The NSEC3 hash algorithm must be 1 (SHA-1).",
+    "sr": "NSEC3 hash algoritam mora biti 1 (SHA-1).",
+    "hr": "NSEC3 hash algoritam mora biti 1 (SHA-1).",
+    "bs": "NSEC3 hash algoritam mora biti 1 (SHA-1).",
+    "hu": "Az NSEC3 hash-algoritmusa csak 1 (SHA-1) lehet."
+  },
+  "NSEC3-Flags müssen 0 oder 1 (Opt-Out) sein.": {
+    "en": "NSEC3 flags must be 0 or 1 (opt-out).",
+    "sr": "NSEC3 flags mora biti 0 ili 1 (opt-out).",
+    "hr": "NSEC3 flags mora biti 0 ili 1 (opt-out).",
+    "bs": "NSEC3 flags mora biti 0 ili 1 (opt-out).",
+    "hu": "Az NSEC3 flags értéke csak 0 vagy 1 (opt-out) lehet."
+  },
+  "Algorithmus ({number})": {
+    "en": "Algorithm ({number})",
+    "sr": "Algoritam ({number})",
+    "hr": "Algoritam ({number})",
+    "bs": "Algoritam ({number})",
+    "hu": "Algoritmus ({number})"
+  },
+  "SOA-Inhalt nicht lesbar: {content!r}": {
+    "en": "SOA content cannot be read: {content!r}",
+    "sr": "Sadržaj SOA zapisa nije čitljiv: {content!r}",
+    "hr": "Sadržaj SOA zapisa nije čitljiv: {content!r}",
+    "bs": "Sadržaj SOA zapisa nije čitljiv: {content!r}",
+    "hu": "Az SOA tartalma nem olvasható: {content!r}"
+  },
+  "Schlüssel {key_id} ist der letzte aktive Schlüssel der Zone. Ohne aktiven Schlüssel ist die Zone nicht mehr signiert – solange beim Registrar ein DS steht, liefern validierende Resolver SERVFAIL. Zum Abschalten „DNSSEC deaktivieren“ verwenden (DS vorher beim Registrar entfernen) oder mit force=true erzwingen.": {
+    "en": "Key {key_id} is the last active key of the zone. Without an active key the zone is no longer signed – as long as a DS exists at the registrar, validating resolvers return SERVFAIL. To switch off, use “Disable DNSSEC” (remove the DS at the registrar first) or force it with force=true.",
+    "sr": "Ključ {key_id} je poslednji aktivni ključ zone. Bez aktivnog ključa zona više nije potpisana – dok god kod registrara postoji DS, validirajući resolveri vraćaju SERVFAIL. Za isključivanje koristite „Onemogući DNSSEC“ (prethodno uklonite DS kod registrara) ili izmenu prisilno izvršite sa force=true.",
+    "hr": "Ključ {key_id} posljednji je aktivni ključ zone. Bez aktivnog ključa zona više nije potpisana – dok god kod registrara postoji DS, validirajući resolveri vraćaju SERVFAIL. Za isključivanje koristite „Onemogući DNSSEC” (prethodno uklonite DS kod registrara) ili promjenu prisilno provedite s force=true.",
+    "bs": "Ključ {key_id} je posljednji aktivni ključ zone. Bez aktivnog ključa zona više nije potpisana – dok god kod registrara postoji DS, validirajući resolveri vraćaju SERVFAIL. Za isključivanje koristite „Onemogući DNSSEC“ (prethodno uklonite DS kod registrara) ili izmjenu prisilno izvršite sa force=true.",
+    "hu": "A(z) {key_id}. kulcs a zóna utolsó aktív kulcsa. Aktív kulcs nélkül a zóna már nincs aláírva – amíg a regisztrátornál van DS, a validáló resolverek SERVFAIL választ adnak. A kikapcsoláshoz használd a „DNSSEC letiltása” funkciót (előbb távolítsd el a DS-t a regisztrátornál), vagy kényszerítsd ki a force=true paraméterrel."
+  },
+  "Schlüssel {key_id} ist der letzte aktive KSK/CSK. Der DS beim Registrar zeigt auf einen solchen Schlüssel – ohne ihn schlägt die Validierung fehl. Erst einen neuen KSK/CSK aktivieren (Rollover) oder mit force=true erzwingen.": {
+    "en": "Key {key_id} is the last active KSK/CSK. The DS at the registrar points to such a key – without it validation fails. Activate a new KSK/CSK first (rollover) or force it with force=true.",
+    "sr": "Ključ {key_id} je poslednji aktivni KSK/CSK. DS kod registrara pokazuje na takav ključ – bez njega validacija ne uspeva. Prvo aktivirajte novi KSK/CSK (rollover) ili izmenu prisilno izvršite sa force=true.",
+    "hr": "Ključ {key_id} posljednji je aktivni KSK/CSK. DS kod registrara pokazuje na takav ključ – bez njega validacija ne uspijeva. Najprije aktivirajte novi KSK/CSK (rollover) ili promjenu prisilno provedite s force=true.",
+    "bs": "Ključ {key_id} je posljednji aktivni KSK/CSK. DS kod registrara pokazuje na takav ključ – bez njega validacija ne uspijeva. Prvo aktivirajte novi KSK/CSK (rollover) ili izmjenu prisilno izvršite sa force=true.",
+    "hu": "A(z) {key_id}. kulcs az utolsó aktív KSK/CSK. A regisztrátornál lévő DS egy ilyen kulcsra mutat – nélküle a validálás sikertelen. Előbb aktiválj egy új KSK/CSK-t (rollover), vagy kényszerítsd ki a force=true paraméterrel."
+  },
+  "Schlüssel {key_id} ist der letzte veröffentlichte aktive KSK/CSK. Ohne ihn im DNSKEY-RRset schlägt die Validierung fehl. Erst einen Ersatz veröffentlichen oder mit force=true erzwingen.": {
+    "en": "Key {key_id} is the last published active KSK/CSK. Without it in the DNSKEY RRset validation fails. Publish a replacement first or force it with force=true.",
+    "sr": "Ključ {key_id} je poslednji objavljeni aktivni KSK/CSK. Bez njega u DNSKEY RRset-u validacija ne uspeva. Prvo objavite zamenu ili izmenu prisilno izvršite sa force=true.",
+    "hr": "Ključ {key_id} posljednji je objavljeni aktivni KSK/CSK. Bez njega u DNSKEY RRsetu validacija ne uspijeva. Najprije objavite zamjenu ili promjenu prisilno provedite s force=true.",
+    "bs": "Ključ {key_id} je posljednji objavljeni aktivni KSK/CSK. Bez njega u DNSKEY RRsetu validacija ne uspijeva. Prvo objavite zamjenu ili izmjenu prisilno izvršite sa force=true.",
+    "hu": "A(z) {key_id}. kulcs az utolsó közzétett aktív KSK/CSK. Nélküle a DNSKEY RRsetben a validálás sikertelen. Előbb tegyél közzé egy helyettesítőt, vagy kényszerítsd ki a force=true paraméterrel."
+  },
+  "RSAMD5 (deprecated)": {
+    "source": "en",
+    "de": "RSAMD5 (veraltet)",
+    "sr": "RSAMD5 (zastarelo)",
+    "hr": "RSAMD5 (zastarjelo)",
+    "bs": "RSAMD5 (zastarjelo)",
+    "hu": "RSAMD5 (elavult)"
+  },
+  "SHA-256 (most registrars)": {
+    "source": "en",
+    "de": "SHA-256 (die meisten Registrare)",
+    "sr": "SHA-256 (većina registrara)",
+    "hr": "SHA-256 (većina registrara)",
+    "bs": "SHA-256 (većina registrara)",
+    "hu": "SHA-256 (a legtöbb regisztrátor)"
+  },
+  "GOST (rare)": {
+    "source": "en",
+    "de": "GOST (selten)",
+    "sr": "GOST (retko)",
+    "hr": "GOST (rijetko)",
+    "bs": "GOST (rijetko)",
+    "hu": "GOST (ritka)"
+  },
+  "Algorithm {number}": {
+    "source": "en",
+    "de": "Algorithmus {number}",
+    "sr": "Algoritam {number}",
+    "hr": "Algoritam {number}",
+    "bs": "Algoritam {number}",
+    "hu": "Algoritmus: {number}"
+  },
+  "Digest-Typ {number}": {
+    "en": "Digest type {number}",
+    "sr": "Digest tip {number}",
+    "hr": "Vrsta sažetka {number}",
+    "bs": "Tip sažetka {number}",
+    "hu": "Digest-típus: {number}"
+  },
+  "Nicht geprüft (zu viele Nameserver)": {
+    "en": "Not checked (too many nameservers)",
+    "sr": "Nije provereno (previše nameservera)",
+    "hr": "Nije provjereno (previše nameservera)",
+    "bs": "Nije provjereno (previše nameservera)",
+    "hu": "Nincs ellenőrizve (túl sok névszerver)"
+  },
+  "Nicht geprüft (zu viele Nameserver-Adressen)": {
+    "en": "Not checked (too many nameserver addresses)",
+    "sr": "Nije provereno (previše adresa nameservera)",
+    "hr": "Nije provjereno (previše adresa nameservera)",
+    "bs": "Nije provjereno (previše adresa nameservera)",
+    "hu": "Nincs ellenőrizve (túl sok névszerver-cím)"
+  },
+  "Antwort {rcode}": {
+    "en": "Response {rcode}",
+    "sr": "Odgovor {rcode}",
+    "hr": "Odgovor {rcode}",
+    "bs": "Odgovor {rcode}",
+    "hu": "Válasz: {rcode}"
+  },
+  "PowerDNS ({server}): Verbindung zum Server fehlgeschlagen.": {
+    "en": "PowerDNS ({server}): connection to the server failed.",
+    "sr": "PowerDNS ({server}): povezivanje sa serverom nije uspelo.",
+    "hr": "PowerDNS ({server}): povezivanje s poslužiteljem nije uspjelo.",
+    "bs": "PowerDNS ({server}): povezivanje sa serverom nije uspjelo.",
+    "hu": "PowerDNS ({server}): nem sikerült kapcsolódni a szerverhez."
+  },
+  "PowerDNS ({server}): Zeitüberschreitung – Ergebnis unklar, bitte neu laden.": {
+    "en": "PowerDNS ({server}): timed out – the result is unclear, please reload.",
+    "sr": "PowerDNS ({server}): isteklo je vreme – ishod nije poznat, osvežite stranicu.",
+    "hr": "PowerDNS ({server}): isteklo je vrijeme – ishod nije poznat, osvježite stranicu.",
+    "bs": "PowerDNS ({server}): isteklo je vrijeme – ishod nije poznat, osvježite stranicu.",
+    "hu": "PowerDNS ({server}): időtúllépés – az eredmény bizonytalan, töltsd újra az oldalt."
+  },
+  "Das Flag „published“ erfordert PowerDNS Authoritative 4.3 oder neuer (Server '{server}' meldet {version}).": {
+    "de": "Das Flag „veröffentlicht“ erfordert PowerDNS Authoritative 4.3 oder neuer (Server „{server}“ meldet {version}).",
+    "en": "The “published” flag requires PowerDNS Authoritative 4.3 or later (server “{server}” reports {version}).",
+    "sr": "Oznaka „objavljen“ zahteva PowerDNS Authoritative 4.3 ili noviji (server „{server}“ prijavljuje: {version}).",
+    "hr": "Oznaka „objavljen” zahtijeva PowerDNS Authoritative 4.3 ili noviji (poslužitelj „{server}” javlja: {version}).",
+    "bs": "Oznaka „objavljen“ zahtijeva PowerDNS Authoritative 4.3 ili noviji (server „{server}“ prijavljuje: {version}).",
+    "hu": "A „közzétéve” jelzőhöz PowerDNS Authoritative 4.3 vagy újabb szükséges (a(z) „{server}” szerver ezt jelenti: {version})."
+  },
+  "eine unbekannte Version": {
+    "en": "an unknown version",
+    "sr": "nepoznata verzija",
+    "hr": "nepoznata verzija",
+    "bs": "nepoznata verzija",
+    "hu": "ismeretlen verzió"
+  },
+  "Schlüssel {key_id}: {error}": {
+    "en": "Key {key_id}: {error}",
+    "sr": "Ključ {key_id}: {error}",
+    "hr": "Ključ {key_id}: {error}",
+    "bs": "Ključ {key_id}: {error}",
+    "hu": "{key_id}. kulcs: {error}"
+  },
+  "Schlüssel ohne ID in der PowerDNS-Antwort": {
+    "en": "Key without ID in the PowerDNS response",
+    "sr": "Ključ bez ID-ja u odgovoru PowerDNS-a",
+    "hr": "Ključ bez ID-a u odgovoru PowerDNS-a",
+    "bs": "Ključ bez ID-a u odgovoru PowerDNS-a",
+    "hu": "Azonosító nélküli kulcs a PowerDNS válaszában"
+  },
+  "Für die Zone '{zone}' existieren bereits {count} Schlüssel, aber keiner ist aktiv. Aktiviere einen vorhandenen Schlüssel oder lösche die Schlüssel, bevor du DNSSEC neu einrichtest.": {
+    "de": "Die Zone „{zone}“ hat bereits Schlüssel ({count}), aber keiner ist aktiv. Aktiviere einen vorhandenen Schlüssel oder lösche die Schlüssel, bevor du DNSSEC neu einrichtest.",
+    "en": "Zone “{zone}” already has keys ({count}), but none of them is active. Activate an existing key, or delete the keys before you set up DNSSEC again.",
+    "sr": "Zona „{zone}“ već ima ključeve ({count}), ali nijedan nije aktivan. Aktivirajte postojeći ključ ili obrišite ključeve pre nego što ponovo podesite DNSSEC.",
+    "hr": "Zona „{zone}” već ima ključeve ({count}), ali nijedan nije aktivan. Aktivirajte postojeći ključ ili izbrišite ključeve prije nego što ponovno postavite DNSSEC.",
+    "bs": "Zona „{zone}“ već ima ključeve ({count}), ali nijedan nije aktivan. Aktivirajte postojeći ključ ili obrišite ključeve prije nego što ponovo podesite DNSSEC.",
+    "hu": "A(z) „{zone}” zónának már vannak kulcsai ({count}), de egyik sem aktív. Aktiválj egy meglévő kulcsot, vagy töröld a kulcsokat, mielőtt újra beállítod a DNSSEC-et."
+  },
+  "DNSSEC ist für die Zone '{zone}' nicht eingerichtet. Bitte zuerst „DNSSEC aktivieren“ verwenden.": {
+    "en": "DNSSEC is not set up for zone “{zone}”. Please use “Enable DNSSEC” first.",
+    "sr": "DNSSEC nije podešen za zonu „{zone}“. Prvo koristite „Omogući DNSSEC“.",
+    "hr": "DNSSEC nije postavljen za zonu „{zone}”. Najprije koristite „Omogući DNSSEC”.",
+    "bs": "DNSSEC nije podešen za zonu „{zone}“. Prvo koristite „Omogući DNSSEC“.",
+    "hu": "A DNSSEC nincs beállítva ennél a zónánál: „{zone}”. Előbb használd a „DNSSEC engedélyezése” funkciót."
+  },
+  "Die Zone '{zone}' hat bereits {count} Schlüssel (Maximum {max}). Lösche zuerst nicht mehr benötigte Schlüssel.": {
+    "en": "Zone “{zone}” has reached the maximum number of keys ({count} of {max}). Delete keys you no longer need first.",
+    "sr": "Zona „{zone}“ je dostigla najveći broj ključeva ({count} od {max}). Prvo obrišite ključeve koji više nisu potrebni.",
+    "hr": "Zona „{zone}” dosegnula je najveći broj ključeva ({count} od {max}). Najprije izbrišite ključeve koji više nisu potrebni.",
+    "bs": "Zona „{zone}“ je dostigla najveći broj ključeva ({count} od {max}). Prvo obrišite ključeve koji više nisu potrebni.",
+    "hu": "A(z) „{zone}” zóna elérte a kulcsok legnagyobb számát ({count}/{max}). Előbb töröld a már nem szükséges kulcsokat."
+  },
+  "Schlüssel anlegen ({keytype})": {
+    "de": "{keytype}-Schlüssel anlegen",
+    "en": "create {keytype} key",
+    "sr": "kreiranje {keytype} ključa",
+    "hr": "stvaranje {keytype} ključa",
+    "bs": "kreiranje {keytype} ključa",
+    "hu": "{keytype} kulcs létrehozása"
+  },
+  "NSEC/NSEC3 setzen": {
+    "en": "set NSEC/NSEC3",
+    "sr": "podešavanje NSEC/NSEC3",
+    "hr": "postavljanje NSEC/NSEC3",
+    "bs": "podešavanje NSEC/NSEC3",
+    "hu": "NSEC/NSEC3 beállítása"
+  },
+  "Für die Zone '{zone}' gibt es keine DNSSEC-Schlüssel – NSEC/NSEC3 kann erst nach dem Aktivieren geändert werden.": {
+    "en": "Zone “{zone}” has no DNSSEC keys – NSEC/NSEC3 can only be changed after enabling DNSSEC.",
+    "sr": "Zona „{zone}“ nema DNSSEC ključeve – NSEC/NSEC3 se može menjati tek nakon omogućavanja DNSSEC-a.",
+    "hr": "Zona „{zone}” nema DNSSEC ključeve – NSEC/NSEC3 može se mijenjati tek nakon omogućavanja DNSSEC-a.",
+    "bs": "Zona „{zone}“ nema DNSSEC ključeve – NSEC/NSEC3 se može mijenjati tek nakon omogućavanja DNSSEC-a.",
+    "hu": "A(z) „{zone}” zónának nincsenek DNSSEC-kulcsai – az NSEC/NSEC3 csak a DNSSEC engedélyezése után módosítható."
+  },
+  "Die Zone nutzt Algorithmus {name} ({number}), der kein NSEC3 unterstützt. Zuerst einen Algorithmuswechsel durchführen.": {
+    "en": "The zone uses algorithm {name} ({number}), which does not support NSEC3. Change the algorithm first.",
+    "sr": "Zona koristi algoritam {name} ({number}), koji ne podržava NSEC3. Prvo promenite algoritam.",
+    "hr": "Zona koristi algoritam {name} ({number}), koji ne podržava NSEC3. Najprije promijenite algoritam.",
+    "bs": "Zona koristi algoritam {name} ({number}), koji ne podržava NSEC3. Prvo promijenite algoritam.",
+    "hu": "A zóna a(z) {name} ({number}) algoritmust használja, amely nem támogatja az NSEC3-at. Előbb válts algoritmust."
+  },
+  "Kein SOA-Record in der Zone gefunden.": {
+    "en": "No SOA record found in the zone.",
+    "sr": "U zoni nije pronađen SOA zapis.",
+    "hr": "U zoni nije pronađen SOA zapis.",
+    "bs": "U zoni nije pronađen SOA zapis.",
+    "hu": "A zónában nem található SOA-rekord."
+  }
+}

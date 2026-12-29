@@ -13,9 +13,11 @@ import dns.rdata
 import dns.rdataclass
 import dns.rdatatype
 
+from app.i18n import M
+
 # IANA DNSSEC algorithm numbers (DNSKEY) — subset + „rest“
 _ALGORITHM_NAMES: dict[int, str] = {
-    1: "RSAMD5 (deprecated)",
+    1: M("RSAMD5 (deprecated)"),
     3: "DSA/SHA-1",
     5: "RSASHA-1",
     6: "DSA-NSEC3-SHA1",
@@ -29,21 +31,21 @@ _ALGORITHM_NAMES: dict[int, str] = {
     16: "ED448",
 }
 
-# Digest types (DS record) — English mnemonics (UI may translate)
+# Digest types (DS record) — englische Kurztexte, uebersetzt ueber den Katalog
 _DIGEST_NAMES: dict[int, str] = {
     1: "SHA-1",
-    2: "SHA-256 (most registrars)",
-    3: "GOST (rare)",
+    2: M("SHA-256 (most registrars)"),
+    3: M("GOST (rare)"),
     4: "SHA-384",
 }
 
 
 def _algorithm_name(n: int) -> str:
-    return _ALGORITHM_NAMES.get(n, f"Algorithm {n}")
+    return _ALGORITHM_NAMES.get(n) or M("Algorithm {number}", number=n)
 
 
 def _digest_type_name(n: int) -> str:
-    return _DIGEST_NAMES.get(n, f"Digest-Typ {n}")
+    return _DIGEST_NAMES.get(n) or M("Digest-Typ {number}", number=n)
 
 
 def parse_ds_line(ds: str) -> dict[str, Any]:

@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.names import normalize_zone_name
 from app.core.timeutil import iso_utc
+from app.i18n import M, N, join
 from app.models.models import AuditLog
 from app.services import dnssec_logic as logic
 from app.services import fanout, webhook_outbox
@@ -70,13 +71,19 @@ class DnssecInputError(ValueError):
 
 
 class DnssecStepError(Exception):
-    """Ein Schritt (Schluessel anlegen, NSEC/NSEC3 setzen, Rectify) scheiterte; ``rollback`` = "ok" | "failed: …" | None."""
+    """Ein Schritt (Schluessel anlegen, NSEC/NSEC3 setzen, Rectify) scheiterte.
 
-    def __init__(self, step: str, exc: PowerDNSAPIError, rollback: Optional[str]):
+    ``rollback`` = "ok" | "failed: …" | None (Audit), ``rollback_errors`` = nur die Fehler hinter ``failed: ``.
+    """
+
+    def __init__(self, step: str, exc: PowerDNSAPIError, rollback_errors: Optional[list[str]]):
         super().__init__(f"{step}: {exc}")
         self.step = step
         self.exc = exc
-        self.rollback = rollback
+        self.rollback_errors = join("; ", rollback_errors or [])
+        self.rollback: Optional[str] = None
+        if rollback_errors is not None:
+            self.rollback = N("failed: {errors}", errors=self.rollback_errors) if rollback_errors else "ok"
 
 
 class DnssecPartialError(Exception):
@@ -97,16 +104,16 @@ def public_pdns_error(exc: PowerDNSAPIError) -> str:
     """
     server = getattr(exc, "server", "unknown")
     if exc.status_code == 503:
-        return f"PowerDNS ({server}): Verbindung zum Server fehlgeschlagen."
+        return M("PowerDNS ({server}): Verbindung zum Server fehlgeschlagen.", server=server)
     if exc.status_code == 504:
-        return f"PowerDNS ({server}): Zeitüberschreitung – Ergebnis unklar, bitte neu laden."
+        return M("PowerDNS ({server}): Zeitüberschreitung – Ergebnis unklar, bitte neu laden.", server=server)
     return pdns_error_text(exc)
 
 
 def published_unsupported_text(server: str, version: Optional[str]) -> str:
-    return (
-        "Das Flag „published“ erfordert PowerDNS Authoritative 4.3 oder neuer "
-        f"(Server '{server}' meldet {version or 'eine unbekannte Version'})."
+    return M(
+        "Das Flag „published“ erfordert PowerDNS Authoritative 4.3 oder neuer (Server '{server}' meldet {version}).",
+        server=server, version=version or M("eine unbekannte Version"),
     )
 
 
@@ -256,20 +263,21 @@ def key_brief(raw: dict) -> dict:
 # =============================================================================================
 # Aktivieren / Deaktivieren
 # =============================================================================================
-async def _rollback_enable(client, zone_id: str, created: list[dict]) -> str:
+async def _rollback_enable(client, zone_id: str, created: list[dict]) -> list[str]:
+    """Angelegte Schluessel und NSEC3 wieder entfernen; Rueckgabe: Fehlertexte (leer = alles aufgeraeumt)."""
     errs = []
     for k in reversed(created):
         try:
             await client.delete_cryptokey(zone_id, k["id"])
         except PowerDNSAPIError as e:
-            errs.append(f"Schlüssel {k.get('id')}: {pdns_error_text(e)}")
+            errs.append(M("Schlüssel {key_id}: {error}", key_id=k.get("id"), error=pdns_error_text(e)))
         except (KeyError, TypeError):
-            errs.append("Schlüssel ohne ID in der PowerDNS-Antwort")
+            errs.append(M("Schlüssel ohne ID in der PowerDNS-Antwort"))
     try:
         await client.set_nsec3(zone_id, "", False)
     except PowerDNSAPIError as e:
-        errs.append(f"NSEC3: {pdns_error_text(e)}")
-    return "ok" if not errs else "failed: " + "; ".join(errs)
+        errs.append(N("{step}: {error}", step="NSEC3", error=pdns_error_text(e)))
+    return errs
 
 
 def _match_created(created: list[dict], raw: list[dict]) -> list[dict]:
@@ -288,21 +296,22 @@ async def enable_dnssec(client, zone_id: str, opts, ctx: ZoneDnssecContext) -> d
             "nsec3narrow": bool(ctx.meta.get("nsec3narrow")), "warnings": [],
         }
     if ctx.keys:
-        raise DnssecConflict(
-            f"Für die Zone '{zone}' existieren bereits {len(ctx.keys)} Schlüssel, aber keiner ist aktiv. "
-            "Aktiviere einen vorhandenen Schlüssel oder lösche die Schlüssel, bevor du DNSSEC neu einrichtest."
-        )
+        raise DnssecConflict(M(
+            "Für die Zone '{zone}' existieren bereits {count} Schlüssel, aber keiner ist aktiv. "
+            "Aktiviere einen vorhandenen Schlüssel oder lösche die Schlüssel, bevor du DNSSEC neu einrichtest.",
+            zone=zone, count=len(ctx.keys),
+        ))
     specs = [{"keytype": "csk"}] if opts.key_model == "csk" else [{"keytype": "ksk"}, {"keytype": "zsk"}]
     created: list[dict] = []
     step = ""
     try:
         for s in specs:
-            step = f"Schlüssel anlegen ({s['keytype'].upper()})"
+            step = M("Schlüssel anlegen ({keytype})", keytype=s["keytype"].upper())
             body = {**s, "active": True, "algorithm": opts.algorithm}
             if opts.bits:
                 body["bits"] = opts.bits
             created.append(strip_private(await client.add_cryptokey(zone_id, body) or {}))
-        step = "NSEC/NSEC3 setzen"
+        step = M("NSEC/NSEC3 setzen")
         await client.set_nsec3(zone_id, opts.effective_nsec3param(), opts.effective_narrow())
         step = "Rectify"
         await client.rectify_zone(zone_id)
@@ -358,14 +367,16 @@ async def create_key(client, zone_id: str, body, ctx: ZoneDnssecContext) -> tupl
     """Schluessel anlegen (Spec 3.8). Rueckgabe ``(cryptokey_ohne_privatekey, warn_codes)``."""
     zone = normalize_zone_name(zone_id)
     if not ctx.keys:
-        raise DnssecConflict(
-            f"DNSSEC ist für die Zone '{zone}' nicht eingerichtet. Bitte zuerst „DNSSEC aktivieren“ verwenden."
-        )
+        raise DnssecConflict(M(
+            "DNSSEC ist für die Zone '{zone}' nicht eingerichtet. Bitte zuerst „DNSSEC aktivieren“ verwenden.",
+            zone=zone,
+        ))
     if len(ctx.keys) >= logic.MAX_KEYS_PER_ZONE:
-        raise DnssecConflict(
-            f"Die Zone '{zone}' hat bereits {len(ctx.keys)} Schlüssel (Maximum {logic.MAX_KEYS_PER_ZONE}). "
-            "Lösche zuerst nicht mehr benötigte Schlüssel."
-        )
+        raise DnssecConflict(M(
+            "Die Zone '{zone}' hat bereits {count} Schlüssel (Maximum {max}). "
+            "Lösche zuerst nicht mehr benötigte Schlüssel.",
+            zone=zone, count=len(ctx.keys), max=logic.MAX_KEYS_PER_ZONE,
+        ))
     if body.published is False and ctx.supports_published is False:
         raise DnssecInputError(published_unsupported_text(getattr(client, "name", "?"), ctx.version))
     payload = {"keytype": body.keytype, "active": bool(body.active), "algorithm": body.algorithm}
@@ -416,10 +427,11 @@ async def set_nsec(client, zone_id: str, opts, ctx: ZoneDnssecContext) -> dict:
     """
     zone = normalize_zone_name(zone_id)
     if not ctx.keys:
-        raise DnssecConflict(
-            f"Für die Zone '{zone}' gibt es keine DNSSEC-Schlüssel – NSEC/NSEC3 kann erst nach dem Aktivieren "
-            "geändert werden."
-        )
+        raise DnssecConflict(M(
+            "Für die Zone '{zone}' gibt es keine DNSSEC-Schlüssel – NSEC/NSEC3 kann erst nach dem Aktivieren "
+            "geändert werden.",
+            zone=zone,
+        ))
     if opts.nsec_mode == "nsec3":
         bad = sorted({k.algorithm_number for k in ctx.keys
                       if k.active and k.algorithm_number in logic.NSEC3_INCAPABLE_ALGORITHM_NUMBERS})
@@ -427,10 +439,11 @@ async def set_nsec(client, zone_id: str, opts, ctx: ZoneDnssecContext) -> dict:
             num = bad[0]
             name = next((str(r.get("algorithm")) for r in ctx.raw_keys
                          if logic.key_view_from_pdns(r).algorithm_number == num and r.get("algorithm")), "?")
-            raise DnssecConflict(
-                f"Die Zone nutzt Algorithmus {name} ({num}), der kein NSEC3 unterstützt. "
-                "Zuerst einen Algorithmuswechsel durchführen."
-            )
+            raise DnssecConflict(M(
+                "Die Zone nutzt Algorithmus {name} ({number}), der kein NSEC3 unterstützt. "
+                "Zuerst einen Algorithmuswechsel durchführen.",
+                name=name, number=num,
+            ))
     before_param = str(ctx.meta.get("nsec3param") or "").strip()
     before = {"nsec3param": before_param, "nsec3narrow": bool(ctx.meta.get("nsec3narrow")),
               "api_rectify": ctx.meta.get("api_rectify")}
@@ -709,7 +722,7 @@ async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: 
         before_rrsets = await client.get_rrsets(zone, zone_norm, "SOA")
         before = rrset_snapshot(before_rrsets, zone_norm, "SOA")
         if not before or not before.get("records"):
-            raise ValueError("Kein SOA-Record in der Zone gefunden.")
+            raise ValueError(M("Kein SOA-Record in der Zone gefunden."))
         record = before["records"][0]
         new_content, old_serial, new_serial = logic.bump_soa_content(record.get("content", ""))
         payload = [{
@@ -735,7 +748,7 @@ async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: 
 
     if not res.primary_success:
         err = res.primary_error
-        text = pdns_error_text(err) if err is not None else str(res.primary_status or "unbekannter Fehler")
+        text = pdns_error_text(err) if err is not None else str(res.primary_status or M("unbekannter Fehler"))
         out["serial_error"] = text
         await write_audit(db, "UPDATE", "record", zone_norm, user_id=user_id, status="error", error_message=text,
                           details={"zone": zone_norm, "type": "SOA", "source": "dnssec", "trigger": trigger,
@@ -839,7 +852,7 @@ async def enable_dnssec_on_new_zone(db: AsyncSession, client, server_name: str, 
                           error_message=e.message, details=base, server_name=server_name, zone_name=zone_norm)
         return e.message
     except DnssecStepError as e:
-        text = f"{e.step}: {pdns_error_text(e.exc)}"
+        text = N("{step}: {error}", step=e.step, error=pdns_error_text(e.exc))
         await write_audit(db, "DNSSEC_ENABLE", "dnssec_key", zone_norm, user_id=user_id, status="error",
                           error_message=pdns_error_text(e.exc),
                           details={**base, "step": e.step, "rollback": e.rollback},

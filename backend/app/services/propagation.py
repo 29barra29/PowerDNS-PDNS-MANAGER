@@ -68,6 +68,7 @@ import dns.rdatatype
 from app.core import metrics as prom
 from app.core.names import normalize_zone_name
 from app.core.timeutil import iso_utc, utcnow
+from app.i18n import M, N
 from app.schemas.propagation import (
     PropagationExternal,
     PropagationRecordInfo,
@@ -116,22 +117,22 @@ COMPARABLE_TYPES = (
 )
 
 ERROR_TEXTS = {
-    "timeout": "Zeitüberschreitung",
-    "deadline": "Gesamtzeit (8 s) überschritten",
-    "unreachable": "Nicht erreichbar",
-    "zone_missing": "Zone auf diesem Server nicht vorhanden",
-    "not_loaded": "Server nicht geladen (API-Key fehlt oder ist nicht lesbar)",
-    "api_error": "PowerDNS-API-Fehler",
-    "refused": "Anfrage abgelehnt (REFUSED) – Server ist für die Zone nicht zuständig",
-    "servfail": "Serverfehler (SERVFAIL)",
-    "nxdomain": "Zone existiert dort nicht (NXDOMAIN)",
-    "not_authoritative": "Antwort nicht autoritativ – möglicherweise Lame Delegation",
-    "no_soa": "Keine SOA-Antwort erhalten",
-    "bad_response": "Ungültige DNS-Antwort",
-    "network_error": "Netzwerkfehler",
-    "ns_unresolvable": "Nameserver-Name nicht auflösbar",
-    "ipv6_disabled": "IPv6-Abfragen deaktiviert",
-    "address_not_allowed": "Adresse wird nicht abgefragt (Loopback/Link-Local/Multicast/reserviert)",
+    "timeout": M("Zeitüberschreitung"),
+    "deadline": M("Gesamtzeit (8 s) überschritten"),
+    "unreachable": M("Nicht erreichbar"),
+    "zone_missing": M("Zone auf diesem Server nicht vorhanden"),
+    "not_loaded": M("Server nicht geladen (API-Key fehlt oder ist nicht lesbar)"),
+    "api_error": M("PowerDNS-API-Fehler"),
+    "refused": M("Anfrage abgelehnt (REFUSED) – Server ist für die Zone nicht zuständig"),
+    "servfail": M("Serverfehler (SERVFAIL)"),
+    "nxdomain": M("Zone existiert dort nicht (NXDOMAIN)"),
+    "not_authoritative": M("Antwort nicht autoritativ – möglicherweise Lame Delegation"),
+    "no_soa": M("Keine SOA-Antwort erhalten"),
+    "bad_response": M("Ungültige DNS-Antwort"),
+    "network_error": M("Netzwerkfehler"),
+    "ns_unresolvable": M("Nameserver-Name nicht auflösbar"),
+    "ipv6_disabled": M("IPv6-Abfragen deaktiviert"),
+    "address_not_allowed": M("Adresse wird nicht abgefragt (Loopback/Link-Local/Multicast/reserviert)"),
 }
 _ERROR_STATUS = {"timeout": "timeout", "deadline": "timeout", "zone_missing": "skipped", "not_loaded": "skipped",
                  "ipv6_disabled": "skipped", "address_not_allowed": "skipped"}
@@ -151,9 +152,10 @@ SETTING_KEYS = (KEY_ENABLED, KEY_AUTH, KEY_IPV6, KEY_RESOLVERS)
 # Backend verschieden) – identisch mit rrsets.zone_fingerprint, damit content_match und Fingerprint uebereinstimmen.
 CONTENT_EXCLUDE = frozenset(rrsets.ZONE_FINGERPRINT_EXCLUDE) | rrsets.DNSSEC_AUTO_TYPES
 
-_MSG_BAD_RESOLVER = "Ungültige Resolver-Adresse: {v} (nur IPv4/IPv6-Adressen erlaubt)."
-_MSG_BLOCKED_RESOLVER = "Loopback-, Multicast-, Link-Local- und unspezifische Adressen sind als Resolver nicht erlaubt: {v}"
-_MSG_TOO_MANY = "Höchstens 10 Resolver erlaubt."
+_MSG_BAD_RESOLVER = M("Ungültige Resolver-Adresse: {v} (nur IPv4/IPv6-Adressen erlaubt).")
+_MSG_BLOCKED_RESOLVER = M(
+    "Loopback-, Multicast-, Link-Local- und unspezifische Adressen sind als Resolver nicht erlaubt: {v}")
+_MSG_TOO_MANY = M("Höchstens 10 Resolver erlaubt.")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -335,11 +337,12 @@ def resolve_record_name(name: str, zone_norm: str) -> str:
         n = f"{n}.{zone_norm}"
     fqdn = n.lower()
     if fqdn != zone_norm and not fqdn.endswith("." + zone_norm):
-        raise ValueError(f"Der Name {fqdn} liegt nicht in der Zone {zone_norm}")  # zone_norm endet mit Punkt
+        # ohne Satzpunkt: zone_norm endet mit Punkt
+        raise ValueError(M("Der Name {name} liegt nicht in der Zone {zone}", name=fqdn, zone=zone_norm))
     try:
         dns.name.from_text(fqdn)
     except dns.exception.DNSException:
-        raise ValueError(f"Der Name {fqdn} ist kein gültiger DNS-Name.") from None
+        raise ValueError(M("Der Name {name} ist kein gültiger DNS-Name.", name=fqdn)) from None
     return fqdn
 
 
@@ -510,7 +513,8 @@ def _classify_pdns_error(exc: PowerDNSAPIError) -> str:
 def _error_text(code: str, *, is_admin: bool = False, exc: Optional[PowerDNSAPIError] = None) -> str:
     text = ERROR_TEXTS.get(code, code)
     if code == "api_error" and is_admin and exc is not None and exc.pdns_message:
-        text = f"{text}: {exc.pdns_message[:200]}"
+        # Oberflaeche trennt am ersten ": " (propagationModel.errorText)
+        return N("{text}: {detail}", text=text, detail=exc.pdns_message[:200])
     return text
 
 

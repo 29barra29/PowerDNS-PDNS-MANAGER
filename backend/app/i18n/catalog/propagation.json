@@ -1,0 +1,314 @@
+{
+  "Bei einem Record-Vergleich sind Name und Typ erforderlich.": {
+    "en": "A record comparison requires both name and type.",
+    "sr": "Za poređenje zapisa potrebni su i naziv i tip.",
+    "hr": "Za usporedbu zapisa potrebni su i naziv i tip.",
+    "bs": "Za poređenje zapisa potrebni su i naziv i tip.",
+    "hu": "Rekord összehasonlításához a név és a típus is szükséges."
+  },
+  "Zone {zone} wurde auf Server {server} nicht gefunden.": {
+    "en": "Zone {zone} was not found on server {server}.",
+    "sr": "Zona {zone} nije pronađena na serveru {server}.",
+    "hr": "Zona {zone} nije pronađena na poslužitelju {server}.",
+    "bs": "Zona {zone} nije pronađena na serveru {server}.",
+    "hu": "A(z) {zone} zóna nem található a(z) {server} szerveren."
+  },
+  "Referenz-Server {server} ist nicht erreichbar.": {
+    "en": "Reference server {server} is unreachable.",
+    "sr": "Referentni server {server} nije dostupan.",
+    "hr": "Referentni poslužitelj {server} nije dostupan.",
+    "bs": "Referentni server {server} nije dostupan.",
+    "hu": "A(z) {server} referenciaszerver nem érhető el."
+  },
+  "Referenz-Server {server} hat nicht rechtzeitig geantwortet.": {
+    "en": "Reference server {server} did not respond in time.",
+    "sr": "Referentni server {server} nije odgovorio na vreme.",
+    "hr": "Referentni poslužitelj {server} nije odgovorio na vrijeme.",
+    "bs": "Referentni server {server} nije odgovorio na vrijeme.",
+    "hu": "A(z) {server} referenciaszerver nem válaszolt időben."
+  },
+  "Referenz-Server {server} meldet einen Fehler: {error}": {
+    "en": "Reference server {server} reports an error: {error}",
+    "sr": "Referentni server {server} prijavljuje grešku: {error}",
+    "hr": "Referentni poslužitelj {server} javlja pogrešku: {error}",
+    "bs": "Referentni server {server} prijavljuje grešku: {error}",
+    "hu": "A(z) {server} referenciaszerver hibát jelez: {error}"
+  },
+  "Referenz-Server {server} meldet einen Fehler.": {
+    "en": "Reference server {server} reports an error.",
+    "sr": "Referentni server {server} prijavljuje grešku.",
+    "hr": "Referentni poslužitelj {server} javlja pogrešku.",
+    "bs": "Referentni server {server} prijavljuje grešku.",
+    "hu": "A(z) {server} referenciaszerver hibát jelez."
+  },
+  "Der Typ {rtype} kann nicht verglichen werden.": {
+    "en": "Type {rtype} cannot be compared.",
+    "sr": "Tip {rtype} nije moguće uporediti.",
+    "hr": "Tip {rtype} nije moguće usporediti.",
+    "bs": "Tip {rtype} nije moguće uporediti.",
+    "hu": "A(z) {rtype} típus nem hasonlítható össze."
+  },
+  "Referenz-Server {server} ist nicht geladen (API-Key fehlt oder ist nicht lesbar).": {
+    "en": "Reference server {server} is not loaded (API key missing or unreadable).",
+    "sr": "Referentni server {server} nije učitan (API ključ nedostaje ili nije čitljiv).",
+    "hr": "Referentni poslužitelj {server} nije učitan (API ključ nedostaje ili nije čitljiv).",
+    "bs": "Referentni server {server} nije učitan (API ključ nedostaje ili nije čitljiv).",
+    "hu": "A(z) {server} referenciaszerver nincs betöltve (az API-kulcs hiányzik vagy nem olvasható)."
+  },
+  "Server '{server}' ist nicht konfiguriert.": {
+    "en": "Server “{server}” is not configured.",
+    "sr": "Server „{server}“ nije podešen.",
+    "hr": "Poslužitelj „{server}” nije konfiguriran.",
+    "bs": "Server „{server}“ nije konfigurisan.",
+    "hu": "A(z) „{server}” szerver nincs beállítva."
+  },
+  "Zu viele Propagations-Prüfungen – bitte in {seconds} Sekunden erneut versuchen.": {
+    "en": "Too many propagation checks – please try again in {seconds} s.",
+    "sr": "Previše provera propagacije – pokušajte ponovo za {seconds} s.",
+    "hr": "Previše provjera propagacije – pokušajte ponovno za {seconds} s.",
+    "bs": "Previše provjera propagacije – pokušajte ponovo za {seconds} s.",
+    "hu": "Túl sok propagáció-ellenőrzés – próbáld újra {seconds} mp múlva."
+  },
+  "Gesamtzeit (8 s) überschritten": {
+    "en": "Overall limit (8 s) exceeded",
+    "sr": "Prekoračeno ukupno vreme (8 s)",
+    "hr": "Prekoračeno ukupno vrijeme (8 s)",
+    "bs": "Prekoračeno ukupno vrijeme (8 s)",
+    "hu": "Túllépte az összesített időt (8 mp)"
+  },
+  "Nicht erreichbar": {
+    "en": "Unreachable",
+    "sr": "Nedostupno",
+    "hr": "Nedostupno",
+    "bs": "Nedostupno",
+    "hu": "Nem elérhető"
+  },
+  "Zone auf diesem Server nicht vorhanden": {
+    "en": "Zone not present on this server",
+    "sr": "Zona ne postoji na ovom serveru",
+    "hr": "Zona ne postoji na ovom poslužitelju",
+    "bs": "Zona ne postoji na ovom serveru",
+    "hu": "A zóna nincs meg ezen a szerveren"
+  },
+  "Server nicht geladen (API-Key fehlt oder ist nicht lesbar)": {
+    "en": "Server not loaded (API key missing or unreadable)",
+    "sr": "Server nije učitan (API ključ nedostaje ili nije čitljiv)",
+    "hr": "Poslužitelj nije učitan (API ključ nedostaje ili nije čitljiv)",
+    "bs": "Server nije učitan (API ključ nedostaje ili nije čitljiv)",
+    "hu": "A szerver nincs betöltve (az API-kulcs hiányzik vagy nem olvasható)"
+  },
+  "PowerDNS-API-Fehler": {
+    "en": "PowerDNS API error",
+    "sr": "Greška PowerDNS API-ja",
+    "hr": "Pogreška PowerDNS API-ja",
+    "bs": "Greška PowerDNS API-ja",
+    "hu": "PowerDNS API-hiba"
+  },
+  "Anfrage abgelehnt (REFUSED) – Server ist für die Zone nicht zuständig": {
+    "en": "Query refused (REFUSED) – server is not responsible for the zone",
+    "sr": "Upit odbijen (REFUSED) – server nije nadležan za zonu",
+    "hr": "Upit odbijen (REFUSED) – poslužitelj nije nadležan za zonu",
+    "bs": "Upit odbijen (REFUSED) – server nije nadležan za zonu",
+    "hu": "Lekérdezés elutasítva (REFUSED) – a szerver nem felelős a zónáért"
+  },
+  "Serverfehler (SERVFAIL)": {
+    "en": "Server failure (SERVFAIL)",
+    "sr": "Greška servera (SERVFAIL)",
+    "hr": "Pogreška poslužitelja (SERVFAIL)",
+    "bs": "Greška servera (SERVFAIL)",
+    "hu": "Szerverhiba (SERVFAIL)"
+  },
+  "Zone existiert dort nicht (NXDOMAIN)": {
+    "en": "Zone does not exist there (NXDOMAIN)",
+    "sr": "Zona tamo ne postoji (NXDOMAIN)",
+    "hr": "Zona tamo ne postoji (NXDOMAIN)",
+    "bs": "Zona tamo ne postoji (NXDOMAIN)",
+    "hu": "A zóna ott nem létezik (NXDOMAIN)"
+  },
+  "Antwort nicht autoritativ – möglicherweise Lame Delegation": {
+    "en": "Answer not authoritative – possibly a lame delegation",
+    "sr": "Odgovor nije autoritativan – moguća neispravna delegacija (lame delegation)",
+    "hr": "Odgovor nije autoritativan – moguća neispravna delegacija (lame delegation)",
+    "bs": "Odgovor nije autoritativan – moguća neispravna delegacija (lame delegation)",
+    "hu": "A válasz nem autoritatív – lehet, hogy hibás a delegálás (lame delegation)"
+  },
+  "Keine SOA-Antwort erhalten": {
+    "en": "No SOA answer received",
+    "sr": "Nije primljen SOA odgovor",
+    "hr": "Nije primljen SOA odgovor",
+    "bs": "Nije primljen SOA odgovor",
+    "hu": "Nem érkezett SOA-válasz"
+  },
+  "Ungültige DNS-Antwort": {
+    "en": "Invalid DNS response",
+    "sr": "Neispravan DNS odgovor",
+    "hr": "Neispravan DNS odgovor",
+    "bs": "Neispravan DNS odgovor",
+    "hu": "Érvénytelen DNS-válasz"
+  },
+  "Netzwerkfehler": {
+    "en": "Network error",
+    "sr": "Mrežna greška",
+    "hr": "Mrežna pogreška",
+    "bs": "Mrežna greška",
+    "hu": "Hálózati hiba"
+  },
+  "Nameserver-Name nicht auflösbar": {
+    "en": "Nameserver hostname cannot be resolved",
+    "sr": "Ime nameservera se ne može razrešiti",
+    "hr": "Ime nameservera ne može se razriješiti",
+    "bs": "Ime nameservera se ne može razriješiti",
+    "hu": "A névszerver neve nem oldható fel"
+  },
+  "IPv6-Abfragen deaktiviert": {
+    "en": "IPv6 queries disabled",
+    "sr": "IPv6 upiti su isključeni",
+    "hr": "IPv6 upiti su isključeni",
+    "bs": "IPv6 upiti su isključeni",
+    "hu": "Az IPv6-lekérdezések ki vannak kapcsolva"
+  },
+  "Adresse wird nicht abgefragt (Loopback/Link-Local/Multicast/reserviert)": {
+    "en": "Address is not queried (loopback/link-local/multicast/reserved)",
+    "sr": "Adresa se ne proverava (loopback/link-local/multicast/rezervisana)",
+    "hr": "Adresa se ne provjerava (loopback/link-local/multicast/rezervirana)",
+    "bs": "Adresa se ne provjerava (loopback/link-local/multicast/rezervisana)",
+    "hu": "A cím nem kerül lekérdezésre (loopback/link-local/multicast/fenntartott)"
+  },
+  "Ungültige Resolver-Adresse: {v} (nur IPv4/IPv6-Adressen erlaubt).": {
+    "en": "Invalid resolver address: {v} (only IPv4/IPv6 addresses are allowed).",
+    "sr": "Neispravna adresa resolvera: {v} (dozvoljene su samo IPv4/IPv6 adrese).",
+    "hr": "Neispravna adresa resolvera: {v} (dopuštene su samo IPv4/IPv6 adrese).",
+    "bs": "Neispravna adresa resolvera: {v} (dozvoljene su samo IPv4/IPv6 adrese).",
+    "hu": "Érvénytelen resolver-cím: {v} (csak IPv4/IPv6-címek engedélyezettek)."
+  },
+  "Loopback-, Multicast-, Link-Local- und unspezifische Adressen sind als Resolver nicht erlaubt: {v}": {
+    "en": "Loopback, multicast, link-local and unspecified addresses are not allowed as resolvers: {v}",
+    "sr": "Loopback, multicast, link-local i nespecifikovane adrese nisu dozvoljene kao resolveri: {v}",
+    "hr": "Loopback, multicast, link-local i nespecificirane adrese nisu dopuštene kao resolveri: {v}",
+    "bs": "Loopback, multicast, link-local i nespecificirane adrese nisu dozvoljene kao resolveri: {v}",
+    "hu": "Loopback, multicast, link-local és nem meghatározott (unspecified) cím nem adható meg resolverként: {v}"
+  },
+  "Höchstens 10 Resolver erlaubt.": {
+    "en": "At most 10 resolvers are allowed.",
+    "sr": "Dozvoljeno je najviše 10 resolvera.",
+    "hr": "Dopušteno je najviše 10 resolvera.",
+    "bs": "Dozvoljeno je najviše 10 resolvera.",
+    "hu": "Legfeljebb 10 resolver engedélyezett."
+  },
+  "Der Name {name} liegt nicht in der Zone {zone}": {
+    "en": "The name {name} is not in the zone {zone}",
+    "sr": "Naziv {name} nije u zoni {zone}",
+    "hr": "Naziv {name} nije u zoni {zone}",
+    "bs": "Naziv {name} nije u zoni {zone}",
+    "hu": "A(z) {name} név nem ebben a zónában van: {zone}"
+  },
+  "Der Name {name} ist kein gültiger DNS-Name.": {
+    "en": "The name {name} is not a valid DNS name.",
+    "sr": "Naziv {name} nije ispravan DNS naziv.",
+    "hr": "Naziv {name} nije ispravan DNS naziv.",
+    "bs": "Naziv {name} nije ispravan DNS naziv.",
+    "hu": "A(z) {name} név nem érvényes DNS-név."
+  },
+  "zu viele haengende Abfragen": {
+    "de": "zu viele hängende Abfragen",
+    "en": "too many pending queries",
+    "sr": "previše upita na čekanju",
+    "hr": "previše upita na čekanju",
+    "bs": "previše upita na čekanju",
+    "hu": "túl sok függőben lévő lekérdezés"
+  },
+  "keine Antwort innerhalb von {seconds:g} s": {
+    "en": "no response within {seconds:g} s",
+    "sr": "nema odgovora u roku od {seconds:g} s",
+    "hr": "nema odgovora u roku od {seconds:g} s",
+    "bs": "nema odgovora u roku od {seconds:g} s",
+    "hu": "nem érkezett válasz {seconds:g} mp-en belül"
+  },
+  "Interner Fehler": {
+    "en": "Internal error",
+    "sr": "Interna greška",
+    "hr": "Interna pogreška",
+    "bs": "Interna greška",
+    "hu": "Belső hiba"
+  },
+  "Ungueltige IP-Adresse": {
+    "de": "Ungültige IP-Adresse",
+    "en": "Invalid IP address",
+    "sr": "Neispravna IP adresa",
+    "hr": "Neispravna IP adresa",
+    "bs": "Neispravna IP adresa",
+    "hu": "Érvénytelen IP-cím"
+  },
+  "Keine Berechtigung für diese Reverse-Zone": {
+    "en": "No permission for this reverse zone",
+    "sr": "Nemate dozvolu za ovu reverznu zonu",
+    "hr": "Nemate dopuštenje za ovu reverznu zonu",
+    "bs": "Nemate dozvolu za ovu reverznu zonu",
+    "hu": "Nincs jogosultságod ehhez a reverse zónához"
+  },
+  "Kein Schreibrecht auf die Reverse-Zone {zone}": {
+    "en": "No write access to reverse zone {zone}",
+    "sr": "Nema prava pisanja na reverznu zonu {zone}",
+    "hr": "Nema prava pisanja na reverznu zonu {zone}",
+    "bs": "Nema prava pisanja na reverznu zonu {zone}",
+    "hu": "Nincs írási jog a(z) {zone} reverse zónához"
+  },
+  "Nichts zu tun: Der SOA-Hostmaster der Zone {zone} ist bereits korrekt ({rname}).": {
+    "en": "Nothing to do: the SOA hostmaster of zone {zone} is already correct ({rname}).",
+    "sr": "Nema šta da se popravi: SOA hostmaster zone {zone} je već ispravan ({rname}).",
+    "hr": "Nema se što popraviti: SOA hostmaster zone {zone} već je ispravan ({rname}).",
+    "bs": "Nema šta popraviti: SOA hostmaster zone {zone} je već ispravan ({rname}).",
+    "hu": "Nincs teendő: a(z) {zone} zóna SOA hostmastere már helyes ({rname})."
+  },
+  "Der SOA der Zone {zone} wurde zwischenzeitlich geändert (Hostmaster jetzt {rname}). Bitte neu laden und erneut prüfen.": {
+    "en": "The SOA of zone {zone} has changed in the meantime (hostmaster is now {rname}). Please reload and check again.",
+    "sr": "SOA zone {zone} je u međuvremenu promenjen (hostmaster je sada {rname}). Osvežite stranicu i proverite ponovo.",
+    "hr": "SOA zone {zone} u međuvremenu je promijenjen (hostmaster je sada {rname}). Osvježite stranicu i ponovno provjerite.",
+    "bs": "SOA zone {zone} je u međuvremenu promijenjen (hostmaster je sada {rname}). Osvježite stranicu i provjerite ponovo.",
+    "hu": "A(z) {zone} zóna SOA-rekordja időközben megváltozott (a hostmaster most: {rname}). Töltsd újra az oldalt, és ellenőrizd újra."
+  },
+  "Die Zone {zone} ist auf Server {server} eine Sekundärzone – den SOA bitte auf dem Primary korrigieren.": {
+    "de": "Die Zone {zone} ist auf Server {server} eine Secondary-Zone – den SOA bitte auf dem Primary korrigieren.",
+    "en": "Zone {zone} is a secondary zone on server {server} – please correct the SOA on the primary.",
+    "sr": "Zona {zone} je na serveru {server} sekundarna zona – SOA ispravite na primarnom serveru.",
+    "hr": "Zona {zone} na poslužitelju {server} sekundarna je zona – SOA ispravite na primarnom poslužitelju.",
+    "bs": "Zona {zone} je na serveru {server} sekundarna zona – SOA ispravite na primarnom serveru.",
+    "hu": "A(z) {zone} zóna a(z) {server} szerveren másodlagos zóna – az SOA-t az elsődleges szerveren javítsd."
+  },
+  "Der SOA der Zone {zone} ist nicht lesbar – keine automatische Reparatur möglich.": {
+    "de": "Der SOA der Zone {zone} fehlt oder ist nicht lesbar – keine automatische Reparatur möglich.",
+    "en": "The SOA of zone {zone} is missing or unreadable – automatic repair is not possible.",
+    "sr": "SOA zone {zone} nedostaje ili nije čitljiv – automatska popravka nije moguća.",
+    "hr": "SOA zone {zone} nedostaje ili nije čitljiv – automatski popravak nije moguć.",
+    "bs": "SOA zone {zone} nedostaje ili nije čitljiv – automatska popravka nije moguća.",
+    "hu": "A(z) {zone} zóna SOA-rekordja hiányzik vagy nem olvasható – automatikus javítás nem lehetséges."
+  },
+  "Server '{server}' ist nicht geladen (API-Key fehlt oder ist nicht lesbar).": {
+    "en": "Server “{server}” is not loaded (API key missing or unreadable).",
+    "sr": "Server „{server}“ nije učitan (API ključ nedostaje ili nije čitljiv).",
+    "hr": "Poslužitelj „{server}” nije učitan (API ključ nedostaje ili nije čitljiv).",
+    "bs": "Server „{server}“ nije učitan (API ključ nedostaje ili nije čitljiv).",
+    "hu": "A(z) „{server}” szerver nincs betöltve (az API-kulcs hiányzik vagy nem olvasható)."
+  },
+  "Zone '{zone}' existiert auf Server '{server}' nicht": {
+    "en": "Zone “{zone}” does not exist on server “{server}”",
+    "sr": "Zona „{zone}“ ne postoji na serveru „{server}“",
+    "hr": "Zona „{zone}” ne postoji na poslužitelju „{server}”",
+    "bs": "Zona „{zone}“ ne postoji na serveru „{server}“",
+    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren"
+  },
+  "SOA-Hostmaster der Zone {zone} von {old} auf {new} korrigiert.": {
+    "en": "SOA hostmaster of zone {zone} corrected: {old} → {new}",
+    "sr": "SOA hostmaster zone {zone} je ispravljen: {old} → {new}",
+    "hr": "SOA hostmaster zone {zone} ispravljen je: {old} → {new}",
+    "bs": "SOA hostmaster zone {zone} je ispravljen: {old} → {new}",
+    "hu": "A(z) {zone} zóna SOA hostmastere javítva: {old} → {new}"
+  },
+  "Interner Fehler bei der Reparatur – Details im Server-Log.": {
+    "en": "Internal error during the repair – see the server log for details.",
+    "sr": "Interna greška pri popravci – detalji su u logu servera.",
+    "hr": "Interna pogreška pri popravku – pojedinosti su u zapisniku poslužitelja.",
+    "bs": "Interna greška pri popravci – detalji su u logu servera.",
+    "hu": "Belső hiba a javítás során – a részletek a szervernaplóban találhatók."
+  }
+}

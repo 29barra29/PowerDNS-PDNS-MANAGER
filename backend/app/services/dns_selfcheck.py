@@ -39,6 +39,7 @@ from urllib.request import getproxies_environment, proxy_bypass_environment
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.timeutil import iso_utc, utcnow
+from app.i18n import M
 
 logger = logging.getLogger(__name__)
 
@@ -256,12 +257,12 @@ async def _resolve(host: str) -> HostResult:
     fut = _inflight.get(host)
     if fut is None or fut.done():
         if len(_inflight) >= MAX_INFLIGHT:
-            return HostResult(host, False, ERR_TIMEOUT, "zu viele haengende Abfragen", checked_mono=_now())
+            return HostResult(host, False, ERR_TIMEOUT, M("zu viele haengende Abfragen"), checked_mono=_now())
         fut = _start_lookup(host)
     try:
         await asyncio.wait_for(asyncio.shield(asyncio.wrap_future(fut)), timeout=HOST_TIMEOUT)
     except asyncio.TimeoutError:
-        code, error = ERR_TIMEOUT, f"keine Antwort innerhalb von {HOST_TIMEOUT:g} s"
+        code, error = ERR_TIMEOUT, M("keine Antwort innerhalb von {seconds:g} s", seconds=HOST_TIMEOUT)
     except Exception as exc:  # noqa: BLE001 - gaierror, OSError, UnicodeError ...
         code, error = _classify(exc)
     else:
