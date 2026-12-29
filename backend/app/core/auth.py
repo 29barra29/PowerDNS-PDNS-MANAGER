@@ -53,6 +53,7 @@ from app.core.request_context import (  # noqa: F401
     reset_request_context,
 )
 from app.core.timeutil import to_naive_utc, utcnow
+from app.i18n import M
 from app.models.models import User, UserZoneAccess, PanelToken
 
 logger = logging.getLogger(__name__)
@@ -83,21 +84,21 @@ MIN_PASSWORD_LENGTH = 8
 # --- Texte und Regeln der Token-Durchsetzung (F14 2.8) -----------------------------------------
 # Methoden, die ein Lese-Token ausfuehren darf (alles andere -> 403 vor jeder Endpunktlogik).
 _TOKEN_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-TOKEN_INVALID_DETAIL = "Ungültiger API-Token"
-TOKEN_PAUSED_DETAIL = "API-Token ist deaktiviert"
-TOKEN_EXPIRED_DETAIL = "API-Token ist abgelaufen"
-TOKEN_READ_ONLY_DETAIL = "Dieser API-Token hat nur Leserechte"
-TOKEN_NO_ADMIN_DETAIL = (
+TOKEN_INVALID_DETAIL = M("Ungültiger API-Token")
+TOKEN_PAUSED_DETAIL = M("API-Token ist deaktiviert")
+TOKEN_EXPIRED_DETAIL = M("API-Token ist abgelaufen")
+TOKEN_READ_ONLY_DETAIL = M("Dieser API-Token hat nur Leserechte")
+TOKEN_NO_ADMIN_DETAIL = M(
     "Dieser API-Token hat keine Admin-Rechte – Token mit „Admin-Funktionen erlauben“ "
     "anlegen oder im Browser anmelden"
 )
-SESSION_REQUIRED_DETAIL = "Diese Aktion ist mit einem API-Token nicht erlaubt – bitte im Browser anmelden"
-ADMIN_ONLY_DETAIL = "Nur Administratoren haben Zugriff"
+SESSION_REQUIRED_DETAIL = M("Diese Aktion ist mit einem API-Token nicht erlaubt – bitte im Browser anmelden")
+ADMIN_ONLY_DETAIL = M("Nur Administratoren haben Zugriff")
 
 # --- Gate "Passwortwechsel erforderlich" (F2/F3 3.2.11, 5.6) ------------------------------------
 # Gilt nur fuer Browser-Sessions; Panel-Tokens sind ausgenommen (F3 E7).
-SESSION_EXPIRED_DETAIL = "Sitzung abgelaufen – bitte erneut anmelden"
-PASSWORD_CHANGE_REQUIRED_DETAIL = "Passwortänderung erforderlich – bitte zuerst ein neues Passwort festlegen"
+SESSION_EXPIRED_DETAIL = M("Sitzung abgelaufen – bitte erneut anmelden")
+PASSWORD_CHANGE_REQUIRED_DETAIL = M("Passwortänderung erforderlich – bitte zuerst ein neues Passwort festlegen")
 PASSWORD_CHANGE_HEADER = "X-Password-Change-Required"
 _PASSWORD_CHANGE_ALLOWED = frozenset({
     ("GET", "/api/v1/auth/me"),
@@ -229,7 +230,9 @@ def _jwt_algorithm() -> str:
     """``settings.JWT_ALGORITHM`` – nur HMAC (``none`` oder asymmetrische Verfahren nie zulassen)."""
     alg = settings.JWT_ALGORITHM
     if alg not in JWT_HMAC_ALGORITHMS:
-        raise ValueError(f"JWT_ALGORITHM {alg!r} wird nicht unterstuetzt (erlaubt: {', '.join(JWT_HMAC_ALGORITHMS)})")
+        # erreicht den Benutzer: Anmeldung antwortet darauf mit 400 (value_error_handler)
+        raise ValueError(M("JWT_ALGORITHM {alg} wird nicht unterstuetzt (erlaubt: {allowed})", alg=repr(alg),
+                           allowed=", ".join(JWT_HMAC_ALGORITHMS)))
     return alg
 
 
@@ -548,7 +551,7 @@ def assert_token_scope(zone_id: str, *, write: bool = False) -> None:
         logger.info("Panel-Token %s: Zone %s ausserhalb des Scopes", scope.token_prefix, zone_name or "-")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Dieser API-Token ist für die Zone „{zone_name}“ nicht freigegeben",
+            detail=M("Dieser API-Token ist für die Zone „{zone}“ nicht freigegeben", zone=zone_name),
         )
 
 
@@ -654,7 +657,7 @@ async def get_current_user(
     if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Nicht angemeldet",
+            detail=M("Nicht angemeldet"),
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -666,7 +669,7 @@ async def get_current_user(
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Ungültiger Token",
+            detail=M("Ungültiger Token"),
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -675,7 +678,7 @@ async def get_current_user(
     if typ != TOKEN_TYPE_ACCESS:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Ungültiger Token-Typ",
+            detail=M("Ungültiger Token-Typ"),
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -683,13 +686,13 @@ async def get_current_user(
     if not user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Ungültiger Token",
+            detail=M("Ungültiger Token"),
         )
 
     try:
         uid_int = int(user_id)
     except (TypeError, ValueError):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Ungültiger Token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=M("Ungültiger Token"))
 
     result = await db.execute(select(User).where(User.id == uid_int))
     user = result.scalar_one_or_none()
@@ -697,7 +700,7 @@ async def get_current_user(
     if not user or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Benutzer nicht gefunden oder deaktiviert",
+            detail=M("Benutzer nicht gefunden oder deaktiviert"),
         )
 
     # Session an den Passwort-Hash gebunden: nach Passwortaenderung/-reset sind alle
@@ -743,7 +746,7 @@ async def get_admin_session_user(
 ) -> User:
     """Admin UND echte Browser-Session (kein Token) – Benutzer-, Credential- und Settings-Verwaltung."""
     if current_user.role != "admin":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin-Rechte erforderlich")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=M("Admin-Rechte erforderlich"))
     return current_user
 
 
@@ -752,17 +755,17 @@ async def get_admin_session_user(
 # ---------------------------------------------------------------------------------------------
 STEP_UP_MAX_AGE_SECONDS = 600          # externe Konten: Anmeldung hoechstens 10 min alt
 STEP_UP_HEADER = "X-Step-Up-Required"
-STEP_UP_REQUIRED_DETAIL = "Bitte zur Bestätigung das aktuelle Passwort eingeben"
-STEP_UP_TOTP_REQUIRED_DETAIL = "Bitte zur Bestätigung das aktuelle Passwort und den 2FA-Code eingeben"
-STEP_UP_FAILED_DETAIL = "Bestätigung fehlgeschlagen – Passwort oder 2FA-Code ist falsch"
-STEP_UP_TOTP_UNREADABLE_DETAIL = (
+STEP_UP_REQUIRED_DETAIL = M("Bitte zur Bestätigung das aktuelle Passwort eingeben")
+STEP_UP_TOTP_REQUIRED_DETAIL = M("Bitte zur Bestätigung das aktuelle Passwort und den 2FA-Code eingeben")
+STEP_UP_FAILED_DETAIL = M("Bestätigung fehlgeschlagen – Passwort oder 2FA-Code ist falsch")
+STEP_UP_TOTP_UNREADABLE_DETAIL = M(
     "Bestätigung nicht möglich: das 2FA-Geheimnis kann nicht entschlüsselt werden – bitte einen anderen Admin "
     "bitten, die 2FA zurückzusetzen"
 )
-STEP_UP_REAUTH_DETAIL = (
+STEP_UP_REAUTH_DETAIL = M(
     "Bitte zur Bestätigung abmelden und erneut anmelden – die Anmeldung ist älter als 10 Minuten"
 )
-STEP_UP_RATE_LIMIT_DETAIL = "Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen."
+STEP_UP_RATE_LIMIT_DETAIL = M("Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen.")
 
 
 class StepUpBody(BaseModel):
@@ -888,7 +891,7 @@ async def assert_zone_access(
         return
     zone_name = _normalize_zone_name(zone_id)
     if not zone_name:
-        raise HTTPException(status_code=400, detail="Zone-Name fehlt")
+        raise HTTPException(status_code=400, detail=M("Zone-Name fehlt"))
     result = await db.execute(
         select(UserZoneAccess.permission).where(
             UserZoneAccess.user_id == user.id,
@@ -899,7 +902,7 @@ async def assert_zone_access(
     if perm is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Keine Berechtigung für diese Zone",
+            detail=M("Keine Berechtigung für diese Zone"),
         )
     if not write:
         return
@@ -907,7 +910,7 @@ async def assert_zone_access(
     if p == "read":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Nur Lese-Zugriff auf diese Zone",
+            detail=M("Nur Lese-Zugriff auf diese Zone"),
         )
 
 

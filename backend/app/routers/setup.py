@@ -11,6 +11,7 @@ from pydantic import BaseModel, EmailStr, Field
 
 from app.core.database import DbRead, DbWrite
 from app.core.auth import hash_password, MIN_PASSWORD_LENGTH
+from app.i18n import M
 from app.models.models import User, SystemSetting
 from app.core.config import settings
 from app.services.login_session import complete_login
@@ -65,14 +66,14 @@ async def register_first_user(
     if not settings.ENABLE_REGISTRATION:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Registrierung ist deaktiviert",
+            detail=M("Registrierung ist deaktiviert"),
         )
 
     user_count = await db.scalar(select(func.count(User.id)))
     if user_count and user_count > 0:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Registrierung nicht mehr möglich – Admin existiert bereits",
+            detail=M("Registrierung nicht mehr möglich – Admin existiert bereits"),
         )
 
     new_user = User(
@@ -91,7 +92,7 @@ async def register_first_user(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Benutzername oder E-Mail bereits vergeben",
+            detail=M("Benutzername oder E-Mail bereits vergeben"),
         )
 
     # Doppelt-Prüfung gegen TOCTOU-Lücke (zwischen count() und INSERT könnten zwei Requests durchgerutscht sein):
@@ -103,7 +104,7 @@ async def register_first_user(
         await db.commit()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Registrierung nicht mehr möglich – Admin existiert bereits",
+            detail=M("Registrierung nicht mehr möglich – Admin existiert bereits"),
         )
 
     await db.commit()
@@ -132,5 +133,5 @@ async def register_first_user(
     # vollstaendiges User-Objekt (auth_source, must_change_password, ...). Antwortform bleibt {"message", "user"}.
     return await complete_login(
         db, new_user, request, method="setup", status_code=201,
-        body_extra={"message": "Administrator-Account erfolgreich erstellt!"},
+        body_extra={"message": M("Administrator-Account erfolgreich erstellt!")},
     )

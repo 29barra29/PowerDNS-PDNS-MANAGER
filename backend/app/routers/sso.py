@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from app.core import metrics as prom
@@ -53,6 +53,7 @@ from app.core.client_ip import get_client_ip
 from app.core.database import DbRead, DbWrite
 from app.core.login_rate_limit import is_login_rate_limited, record_failed_login
 from app.core.rate_limit import SlidingWindowLimiter, ip_key
+from app.i18n import LocalizedJSONResponse, M
 from app.models.models import User
 from app.schemas.sso import LdapLinkRequest, SsoLinkStart
 from app.services import sso_ldap, sso_oidc, sso_settings, user_guard
@@ -92,23 +93,23 @@ SSO_2FA_URL = "/login?sso_2fa=1"
 LINK_SUCCESS_URL = "/settings?tab=integrations&sso_linked=oidc"
 
 # Texte der Verknuepfung (F10 3.1.4/3.1.5)
-RATE_LIMIT_DETAIL = "Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen."
-ALREADY_LINKED_DETAIL = "Dieses Konto ist bereits mit einem Anmeldedienst verknüpft"
-OIDC_LINK_DISABLED_DETAIL = "Die Verknüpfung mit OIDC ist nicht aktiviert"
-LDAP_LINK_DISABLED_DETAIL = "Die Verknüpfung mit LDAP ist nicht aktiviert"
-CURRENT_PASSWORD_WRONG = "Aktuelles Passwort ist falsch"
-TOTP_WRONG = "Falscher TOTP-Code"
-TOTP_UNREADABLE_LINK = (
+RATE_LIMIT_DETAIL = M("Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen.")
+ALREADY_LINKED_DETAIL = M("Dieses Konto ist bereits mit einem Anmeldedienst verknüpft")
+OIDC_LINK_DISABLED_DETAIL = M("Die Verknüpfung mit OIDC ist nicht aktiviert")
+LDAP_LINK_DISABLED_DETAIL = M("Die Verknüpfung mit LDAP ist nicht aktiviert")
+CURRENT_PASSWORD_WRONG = M("Aktuelles Passwort ist falsch")
+TOTP_WRONG = M("Falscher TOTP-Code")
+TOTP_UNREADABLE_LINK = M(
     "2FA-Geheimnis kann nicht entschlüsselt werden – die Verknüpfung ist erst möglich, nachdem ein Admin die 2FA "
     "zurückgesetzt hat."
 )
-IDP_UNREACHABLE_DETAIL = "Der Anmeldedienst ist nicht erreichbar – bitte später erneut versuchen"
-LDAP_UNAVAILABLE_DETAIL = "Der Anmeldedienst (LDAP) ist nicht erreichbar. Bitte später erneut versuchen."
-LDAP_CONFIG_DETAIL = "Die LDAP-Anmeldung ist fehlerhaft konfiguriert – bitte den Administrator informieren."
-LDAP_LINK_BAD_CREDENTIALS = "LDAP-Anmeldung fehlgeschlagen – Benutzername oder Passwort falsch"
-LDAP_LINK_NOT_ALLOWED = "Dein Verzeichnis-Konto ist nicht für dieses Panel freigegeben"
-LDAP_LINK_CONFLICT = "Dieses Verzeichnis-Konto ist bereits mit einem anderen Panel-Konto verknüpft"
-LDAP_LINKED_MESSAGE = "Konto mit LDAP verknüpft"
+IDP_UNREACHABLE_DETAIL = M("Der Anmeldedienst ist nicht erreichbar – bitte später erneut versuchen")
+LDAP_UNAVAILABLE_DETAIL = M("Der Anmeldedienst (LDAP) ist nicht erreichbar. Bitte später erneut versuchen.")
+LDAP_CONFIG_DETAIL = M("Die LDAP-Anmeldung ist fehlerhaft konfiguriert – bitte den Administrator informieren.")
+LDAP_LINK_BAD_CREDENTIALS = M("LDAP-Anmeldung fehlgeschlagen – Benutzername oder Passwort falsch")
+LDAP_LINK_NOT_ALLOWED = M("Dein Verzeichnis-Konto ist nicht für dieses Panel freigegeben")
+LDAP_LINK_CONFLICT = M("Dieses Verzeichnis-Konto ist bereits mit einem anderen Panel-Konto verknüpft")
+LDAP_LINKED_MESSAGE = M("Konto mit LDAP verknüpft")
 
 
 # Drosselung der oeffentlichen OIDC-Fehlerpfade (Review Welle 2): Fehlschlaege je IP-Schluessel
@@ -220,7 +221,7 @@ async def sso_providers(db: DbRead):
     Keine Discovery (die Login-Seite wartet nicht auf den IdP), keine Secrets, kein Issuer.
     """
     cfg = await sso_settings.load_sso_config(db)
-    return _no_store(JSONResponse(sso_settings.public_providers(cfg)))
+    return _no_store(LocalizedJSONResponse(sso_settings.public_providers(cfg)))
 
 
 @router.get("/oidc/start", include_in_schema=False)
@@ -261,7 +262,8 @@ async def oidc_start(request: Request, db: DbRead):
 # Oeffentlich: OIDC-Callback (F10 3.1.3, 3.1.6, 5.7)
 # ---------------------------------------------------------------------------------------------
 class _CallbackFail(Exception):
-    """Abbruch des Callbacks mit Redirect-Code; ``log`` landet (gekuerzt) als ``error_message`` im Audit.
+    """Abbruch des Callbacks mit Redirect-Code; ``log`` landet (gekuerzt) als ``error_message`` im Audit und bleibt
+    deutsch – der Browser bekommt nur den Code.
 
     ``audit=False`` nur fuer Schritt 1 (Fehler meldet der Anbieter selbst, z. B. Abbruch durch den Nutzer).
     """
@@ -507,7 +509,7 @@ async def oidc_link_start(
     except OidcError as exc:
         logger.warning("OIDC-Verknuepfung: Anbieter nicht erreichbar (%s)", exc.log_detail)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=IDP_UNREACHABLE_DETAIL) from None
-    resp = JSONResponse({"authorization_url": url})
+    resp = LocalizedJSONResponse({"authorization_url": url})
     set_transient_cookie(resp, OIDC_STATE_COOKIE, cookie, path=OIDC_STATE_COOKIE_PATH,
                          max_age=sso_oidc.STATE_TTL_SECONDS, secure=transient_cookie_secure(cfg.base_url))
     return _no_store(resp)
@@ -569,5 +571,5 @@ async def ldap_link(
                  "role_changed": info["role_changed"]},
     )
     token = create_access_token(data={"sub": str(current_user.id), "role": current_user.role}, user=current_user)
-    resp = JSONResponse({"message": LDAP_LINKED_MESSAGE, "user": await user_to_dict(current_user, db)})
+    resp = LocalizedJSONResponse({"message": LDAP_LINKED_MESSAGE, "user": await user_to_dict(current_user, db)})
     return set_session_cookie(resp, token)

@@ -10,7 +10,6 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import Request, Response
-from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +20,7 @@ from app.core.config import settings
 from app.core.login_rate_limit import clear_login_fails
 from app.core.request_context import actor_username_ctx, client_ip_ctx
 from app.core.timeutil import iso_utc
+from app.i18n import LocalizedJSONResponse
 from app.models.models import User, UserZoneAccess
 from app.services.audit import write_audit
 
@@ -138,7 +138,7 @@ async def complete_login(
     ``last_login`` setzen, Benutzer-Fehlzaehler des Paars (IP, Benutzername) loeschen,
     Audit ``LOGIN`` (``details.ip``, ``details.method`` + ``audit_extra``), Metrik
     ``login_attempts{result="success"}``, Session-Cookie setzen. Ohne ``response`` wird
-    eine JSONResponse ``{**body_extra, "user": user_to_dict(...)}`` erzeugt; eine
+    eine LocalizedJSONResponse ``{**body_extra, "user": user_to_dict(...)}`` erzeugt; eine
     uebergebene Response (z. B. RedirectResponse) wird durchgereicht.
     """
     client_ip = get_client_ip(request) or "unknown"
@@ -156,7 +156,7 @@ async def complete_login(
     prom.record_login(login_metric_method(method), "success")
     token = create_access_token(data={"sub": str(user.id), "role": user.role}, user=user)
     if response is None:
-        response = JSONResponse(
+        response = LocalizedJSONResponse(
             status_code=status_code,
             content={**(body_extra or {}), "user": await user_to_dict(user, db)},
         )

@@ -21,14 +21,15 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.i18n import M
 from app.models.models import User
 
-EMAIL_TAKEN_DETAIL = "E-Mail wird bereits verwendet"
-USERNAME_OR_EMAIL_TAKEN_DETAIL = "Benutzername oder E-Mail wird bereits verwendet"
-LAST_ADMIN_DEMOTE_DETAIL = "Letzter aktiver Admin kann nicht herabgestuft werden"
-LAST_ADMIN_DEACTIVATE_DETAIL = "Der letzte aktive Admin kann nicht deaktiviert werden"
-LAST_LOCAL_ADMIN_DETAIL = "Mindestens ein aktiver lokaler Admin muss als Notfallzugang bestehen bleiben"
-EXTERNAL_ACCOUNT_DETAIL = (
+EMAIL_TAKEN_DETAIL = M("E-Mail wird bereits verwendet")
+USERNAME_OR_EMAIL_TAKEN_DETAIL = M("Benutzername oder E-Mail wird bereits verwendet")
+LAST_ADMIN_DEMOTE_DETAIL = M("Letzter aktiver Admin kann nicht herabgestuft werden")
+LAST_ADMIN_DEACTIVATE_DETAIL = M("Der letzte aktive Admin kann nicht deaktiviert werden")
+LAST_LOCAL_ADMIN_DETAIL = M("Mindestens ein aktiver lokaler Admin muss als Notfallzugang bestehen bleiben")
+EXTERNAL_ACCOUNT_DETAIL = M(
     "Für extern angemeldete Konten (SSO/LDAP) wird das Passwort beim Identitätsanbieter verwaltet"
 )
 

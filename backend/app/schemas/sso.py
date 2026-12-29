@@ -1,6 +1,6 @@
 """Pydantic-Schemas fuer SSO (OIDC/LDAP): Einstellungen, Test, Anbieterliste, Verknuepfung (F10 3.1/3.3).
 
-Feldvalidierung nach F10 3.3.2 (422 mit deutschem Text, Strings vorher getrimmt – Secrets nie) plus Plan-Regeln:
+Feldvalidierung nach F10 3.3.2 (422 mit eigenem Text, Strings vorher getrimmt – Secrets nie) plus Plan-Regeln:
 
 - LDAP-Gruppenlisten (``allowed_groups``, ``admin_groups``) nur als vollstaendige DN [S1].
 - OIDC ``allowed_email_domains`` (neu, Plan A.7) – Domains klein, ohne ``@``, IDN als Punycode.
@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.config import settings
+from app.i18n import M, Text, Tree
 
 TOKEN_AUTH_METHODS = ("client_secret_basic", "client_secret_post", "none")
 OIDC_PROMPTS = ("", "login", "select_account", "consent")
@@ -63,17 +64,17 @@ def validate_issuer(v: str) -> str:
     if not v:
         return ""
     if any(c.isspace() for c in v):
-        raise ValueError("Ungültige Issuer-URL")
+        raise ValueError(M("Ungültige Issuer-URL"))
     try:
         parts = urlsplit(v)
         port = parts.port
     except ValueError:
-        raise ValueError("Ungültige Issuer-URL") from None
+        raise ValueError(M("Ungültige Issuer-URL")) from None
     if parts.scheme.lower() not in ("http", "https") or not parts.hostname or parts.query or parts.fragment \
             or "@" in parts.netloc or v.endswith("?") or "#" in v or (port is not None and not 0 < port < 65536):
-        raise ValueError("Ungültige Issuer-URL")
+        raise ValueError(M("Ungültige Issuer-URL"))
     if parts.scheme.lower() != "https" and not _insecure_allowed():
-        raise ValueError("Die Issuer-URL muss mit https:// beginnen")
+        raise ValueError(M("Die Issuer-URL muss mit https:// beginnen"))
     return v
 
 
@@ -81,12 +82,12 @@ def normalize_scopes(v: str) -> str:
     tokens = [t for t in v.split() if t]
     for t in tokens:
         if not _SCOPE_RE.fullmatch(t):
-            raise ValueError(f"Ungültiger Scope: {_short(t)}")
+            raise ValueError(M("Ungültiger Scope: {scope}", scope=_short(t)))
     if "openid" not in tokens:
         tokens.insert(0, "openid")
     deduped = list(dict.fromkeys(tokens))
     if len(deduped) > MAX_SCOPES:
-        raise ValueError(f"Höchstens {MAX_SCOPES} Scopes erlaubt")
+        raise ValueError(M("Höchstens {n} Scopes erlaubt", n=MAX_SCOPES))
     return " ".join(deduped)
 
 
@@ -94,10 +95,10 @@ def validate_claim(v: str, *, required: bool = False) -> str:
     v = v.strip()
     if not v:
         if required:
-            raise ValueError("Ungültiger Claim-Name: (leer)")
+            raise ValueError(M("Ungültiger Claim-Name: (leer)"))
         return ""
     if not _CLAIM_RE.fullmatch(v):
-        raise ValueError(f"Ungültiger Claim-Name: {_short(v)}")
+        raise ValueError(M("Ungültiger Claim-Name: {name}", name=_short(v)))
     return v
 
 
@@ -112,7 +113,7 @@ def normalize_group_list(values: list[Any]) -> list[str]:
         if not g:
             continue
         if len(g) > MAX_GROUP_LEN:
-            raise ValueError(f"Gruppenname zu lang (max. {MAX_GROUP_LEN} Zeichen): {_short(g)}")
+            raise ValueError(M("Gruppenname zu lang (max. {n} Zeichen): {group}", n=MAX_GROUP_LEN, group=_short(g)))
         key = g.lower()
         if key not in seen:
             seen.add(key)
@@ -129,9 +130,9 @@ def validate_ldap_group_dns(values: list[str]) -> list[str]:
     for g in normalize_group_list(values):
         key = dn_key(g)
         if key is None or len(key) < 2:
-            raise ValueError(
-                f"Ungültiger Gruppen-DN: {_short(g)} – bitte den vollständigen DN angeben, "
-                f"z. B. CN=pdns-admins,OU=Groups,DC=example,DC=com")
+            raise ValueError(M(
+                "Ungültiger Gruppen-DN: {dn} – bitte den vollständigen DN angeben, "
+                "z. B. CN=pdns-admins,OU=Groups,DC=example,DC=com", dn=_short(g)))
         if key not in seen:
             seen.add(key)
             out.append(g)
@@ -149,11 +150,11 @@ def normalize_email_domains(values: list[Any]) -> list[str]:
         try:
             d = d.encode("idna").decode("ascii")
         except UnicodeError:
-            raise ValueError(f"Ungültige E-Mail-Domain: {_short(str(raw).strip())}") from None
+            raise ValueError(M("Ungültige E-Mail-Domain: {domain}", domain=_short(str(raw).strip()))) from None
         labels = d.split(".")
         if len(d) > 253 or len(labels) < 2 or not all(_DOMAIN_LABEL_RE.fullmatch(lab) for lab in labels) \
                 or labels[-1].isdigit():
-            raise ValueError(f"Ungültige E-Mail-Domain: {_short(str(raw).strip())}")
+            raise ValueError(M("Ungültige E-Mail-Domain: {domain}", domain=_short(str(raw).strip())))
         if d not in out:
             out.append(d)
     return out
@@ -163,13 +164,13 @@ def validate_ldap_url(v: str) -> str:
     u = v.strip()
     m = _LDAP_URL_RE.fullmatch(u)
     if not m:
-        raise ValueError(f"Ungültige LDAP-Server-URL: {_short(u)}")
+        raise ValueError(M("Ungültige LDAP-Server-URL: {url}", url=_short(u)))
     try:
         port = urlsplit(u).port
     except ValueError:
-        raise ValueError(f"Ungültige LDAP-Server-URL: {_short(u)}") from None
+        raise ValueError(M("Ungültige LDAP-Server-URL: {url}", url=_short(u))) from None
     if port is not None and not 0 < port < 65536:
-        raise ValueError(f"Ungültige LDAP-Server-URL: {_short(u)}")
+        raise ValueError(M("Ungültige LDAP-Server-URL: {url}", url=_short(u)))
     scheme, rest = u.split("://", 1)
     return f"{scheme.lower()}://{rest.rstrip('/')}"
 
@@ -178,10 +179,10 @@ def validate_ldap_attr(v: str, *, required: bool = False) -> str:
     v = v.strip()
     if not v:
         if required:
-            raise ValueError("Ungültiger Attributname: (leer)")
+            raise ValueError(M("Ungültiger Attributname: (leer)"))
         return ""
     if not _LDAP_ATTR_RE.fullmatch(v):
-        raise ValueError(f"Ungültiger Attributname: {_short(v)}")
+        raise ValueError(M("Ungültiger Attributname: {name}", name=_short(v)))
     return v
 
 
@@ -200,17 +201,18 @@ def _balanced(v: str) -> bool:
 def validate_user_filter(v: str) -> str:
     v = v.strip()
     if not v.startswith("(") or "{username}" not in v or not _balanced(v):
-        raise ValueError(
-            "Der Benutzerfilter muss mit ( beginnen, {username} enthalten und ausgeglichene Klammern haben")
+        raise ValueError(M(
+            "Der Benutzerfilter muss mit ( beginnen, {username} enthalten und ausgeglichene Klammern haben",
+            username="{username}"))
     return v
 
 
 def validate_group_filter(v: str) -> str:
     v = v.strip()
     if not v.startswith("(") or ("{user_dn}" not in v and "{username}" not in v) or not _balanced(v):
-        raise ValueError(
+        raise ValueError(M(
             "Der Gruppenfilter muss mit ( beginnen, {user_dn} (oder {username}) enthalten und ausgeglichene "
-            "Klammern haben")
+            "Klammern haben", user_dn="{user_dn}", username="{username}"))
     return v
 
 
@@ -219,11 +221,11 @@ def validate_ca_cert(v: str) -> str:
     if not v:
         return ""
     if "-----BEGIN CERTIFICATE-----" not in v:
-        raise ValueError("Das CA-Zertifikat muss im PEM-Format vorliegen")
+        raise ValueError(M("Das CA-Zertifikat muss im PEM-Format vorliegen"))
     try:
         ssl.create_default_context(cadata=v)
     except (ssl.SSLError, ValueError):
-        raise ValueError("Das CA-Zertifikat konnte nicht gelesen werden (PEM-Format prüfen)") from None
+        raise ValueError(M("Das CA-Zertifikat konnte nicht gelesen werden (PEM-Format prüfen)")) from None
     return v
 
 
@@ -232,7 +234,7 @@ def _display_name(v: Optional[str]) -> Optional[str]:
         return None
     v = v.strip()
     if not v:
-        raise ValueError("Die Beschriftung darf nicht leer sein")
+        raise ValueError(M("Die Beschriftung darf nicht leer sein"))
     return v
 
 
@@ -290,7 +292,7 @@ class OidcSettingsIn(BaseModel):
             return None
         v = v.strip()
         if any(ord(c) < 32 for c in v):
-            raise ValueError("Ungültige Client-ID")
+            raise ValueError(M("Ungültige Client-ID"))
         return v
 
     @field_validator("scopes")
@@ -378,7 +380,7 @@ class LdapSettingsIn(BaseModel):
             return None
         v = v.strip()
         if any(ord(c) < 32 for c in v):
-            raise ValueError("Ungültiger Bind-Benutzer")
+            raise ValueError(M("Ungültiger Bind-Benutzer"))
         return v
 
     @field_validator("user_base_dn", "group_base_dn")
@@ -391,7 +393,7 @@ class LdapSettingsIn(BaseModel):
             from app.services.sso_provisioning import is_valid_dn  # lazy
 
             if not is_valid_dn(v):
-                raise ValueError(f"Ungültiger DN: {_short(v)}")
+                raise ValueError(M("Ungültiger DN: {dn}", dn=_short(v)))
         return v
 
     @field_validator("user_filter")
@@ -529,17 +531,17 @@ class SsoSettingsOut(BaseModel):
 
 
 class SsoSettingsSaveOut(BaseModel):
-    message: str
+    message: Text
     settings: SsoSettingsOut
-    warnings: list[str] = []
+    warnings: list[Text] = []
 
 
 class SsoTestResult(BaseModel):
     success: bool
-    message: Optional[str] = None
-    error: Optional[str] = None
-    warnings: list[str] = []
-    details: dict[str, Any] = {}
+    message: Optional[Text] = None
+    error: Optional[Text] = None
+    warnings: list[Text] = []
+    details: Tree[dict[str, Any]] = {}
 
 
 class SsoProviderOut(BaseModel):
