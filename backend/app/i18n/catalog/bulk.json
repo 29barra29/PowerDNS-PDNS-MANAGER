@@ -160,14 +160,16 @@
     "sr": "PowerDNS na serveru „{server}“ odbija izmene LUA zapisa (enable-lua-record-updates=no u pdns.conf, od PowerDNS 5.1).",
     "hr": "PowerDNS na poslužitelju „{server}” odbija promjene LUA zapisa (enable-lua-record-updates=no u pdns.conf, od PowerDNS 5.1).",
     "bs": "PowerDNS na serveru „{server}“ odbija izmjene LUA zapisa (enable-lua-record-updates=no u pdns.conf, od PowerDNS 5.1).",
-    "hu": "A(z) „{server}” szerveren futó PowerDNS elutasítja a LUA-rekordok módosítását (enable-lua-record-updates=no a pdns.conf fájlban, a PowerDNS 5.1-es verziójától)."
+    "hu": "A(z) „{server}” szerveren futó PowerDNS elutasítja a LUA-rekordok módosítását (enable-lua-record-updates=no a pdns.conf fájlban, a PowerDNS 5.1-es verziójától).",
+    "de": "PowerDNS auf Server „{server}“ lehnt Änderungen an LUA-Records ab (enable-lua-record-updates=no in der pdns.conf, ab PowerDNS 5.1)."
   },
   "{name} {type}: PowerDNS auf Server '{server}' (ab Version 5.1) würde die Maskierung in '{value}' beim Speichern entfernen und den Namen damit verändern.": {
     "en": "{name} {type}: PowerDNS on server “{server}” (version 5.1 and later) would remove the backslash in “{value}” when saving and change the name.",
     "sr": "{name} {type}: PowerDNS na serveru „{server}“ (od verzije 5.1) pri čuvanju bi uklonio obrnutu kosu crtu u „{value}“ i time promenio ime.",
     "hr": "{name} {type}: PowerDNS na poslužitelju „{server}” (od verzije 5.1) pri spremanju bi uklonio obrnutu kosu crtu u „{value}” i time promijenio ime.",
     "bs": "{name} {type}: PowerDNS na serveru „{server}“ (od verzije 5.1) pri čuvanju bi uklonio obrnutu kosu crtu u „{value}“ i time promijenio ime.",
-    "hu": "{name} {type}: a(z) „{server}” szerveren futó PowerDNS (5.1-es verziótól) mentéskor eltávolítaná a fordított perjelet ebből: „{value}”, és ezzel megváltoztatná a nevet."
+    "hu": "{name} {type}: a(z) „{server}” szerveren futó PowerDNS (5.1-es verziótól) mentéskor eltávolítaná a fordított perjelet ebből: „{value}”, és ezzel megváltoztatná a nevet.",
+    "de": "{name} {type}: PowerDNS auf Server „{server}“ (ab Version 5.1) würde die Maskierung in „{value}“ beim Speichern entfernen und den Namen damit verändern."
   },
   "{name} {type} aus dem geladenen Bereich ist ungültig und wurde ignoriert.": {
     "en": "{name} {type} from the loaded range is invalid and was ignored.",
@@ -181,14 +183,16 @@
     "sr": "TTL „{ttl}“ nije ispravan",
     "hr": "TTL „{ttl}” nije ispravan",
     "bs": "TTL „{ttl}“ nije ispravan",
-    "hu": "A(z) „{ttl}” TTL érvénytelen"
+    "hu": "A(z) „{ttl}” TTL érvénytelen",
+    "de": "TTL „{ttl}“ ist ungültig"
   },
   "Name '{name}' ist ungültig ({error})": {
     "en": "Name “{name}” is invalid ({error})",
     "sr": "Ime „{name}“ nije ispravno ({error})",
     "hr": "Ime „{name}” nije ispravno ({error})",
     "bs": "Ime „{name}“ nije ispravno ({error})",
-    "hu": "A(z) „{name}” név érvénytelen ({error})"
+    "hu": "A(z) „{name}” név érvénytelen ({error})",
+    "de": "Name „{name}“ ist ungültig ({error})"
   },
   "Zonenname ungültig: {error}": {
     "en": "Invalid zone name: {error}",
@@ -202,7 +206,7 @@
     "sr": "{directive} se ne može deaktivirati pomoću ;@disabled.",
     "hr": "{directive} se ne može deaktivirati pomoću ;@disabled.",
     "bs": "{directive} se ne može deaktivirati pomoću ;@disabled.",
-    "hu": "A(z) {directive} nem kapcsolható ki a ;@disabled jelöléssel."
+    "hu": "A(z) {directive} nem tiltható le a ;@disabled jelöléssel."
   },
   "$ORIGIN ohne Namen.": {
     "en": "$ORIGIN without a name.",
@@ -268,7 +272,7 @@
     "hu": "Legalább egy érték (már) nem létezik a szerveren. Töltsd be újra a zónát."
   },
   "Die Zone wurde seit der Vorschau geändert. Bitte Vorschau neu laden.": {
-    "en": "The zone was changed since the preview. Please reload the preview.",
+    "en": "The zone was changed after the preview. Please reload the preview.",
     "sr": "Zona je izmenjena nakon pregleda. Ponovo učitajte pregled.",
     "hr": "Zona je promijenjena nakon pregleda. Ponovno učitajte pregled.",
     "bs": "Zona je izmijenjena nakon pregleda. Ponovo učitajte pregled.",
@@ -286,42 +290,47 @@
     "sr": "Server „{server}“ nije učitan ({reason}).",
     "hr": "Poslužitelj „{server}” nije učitan ({reason}).",
     "bs": "Server „{server}“ nije učitan ({reason}).",
-    "hu": "A(z) „{server}” szerver nincs betöltve ({reason})."
+    "hu": "A(z) „{server}” szerver nincs betöltve ({reason}).",
+    "de": "Server „{server}“ ist nicht geladen ({reason})."
   },
   "Server '{server}' nicht gefunden": {
     "en": "Server “{server}” not found",
     "sr": "Server „{server}“ nije pronađen",
     "hr": "Poslužitelj „{server}” nije pronađen",
     "bs": "Server „{server}“ nije pronađen",
-    "hu": "A(z) „{server}” szerver nem található"
+    "hu": "A(z) „{server}” szerver nem található",
+    "de": "Server „{server}“ nicht gefunden"
   },
   "Zone '{zone}' ist auf Server '{server}' nicht vorhanden": {
     "en": "Zone “{zone}” does not exist on server “{server}”",
     "sr": "Zona „{zone}“ ne postoji na serveru „{server}“",
     "hr": "Zona „{zone}” ne postoji na poslužitelju „{server}”",
     "bs": "Zona „{zone}“ ne postoji na serveru „{server}“",
-    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren"
+    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren",
+    "de": "Zone „{zone}“ ist auf Server „{server}“ nicht vorhanden"
   },
   "Zone '{zone}' ist auf Server '{server}' nicht vorhanden – es wurde nichts geschrieben.": {
     "en": "Zone “{zone}” does not exist on server “{server}” – nothing was written.",
     "sr": "Zona „{zone}“ ne postoji na serveru „{server}“ – ništa nije upisano.",
     "hr": "Zona „{zone}” ne postoji na poslužitelju „{server}” – ništa nije upisano.",
     "bs": "Zona „{zone}“ ne postoji na serveru „{server}“ – ništa nije upisano.",
-    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren – semmi sem lett elmentve."
+    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren – semmi sem lett elmentve.",
+    "de": "Zone „{zone}“ ist auf Server „{server}“ nicht vorhanden – es wurde nichts geschrieben."
   },
   "Server '{server}' hat die Änderung nicht angenommen.": {
     "en": "Server “{server}” did not accept the change.",
     "sr": "Server „{server}“ nije prihvatio izmenu.",
     "hr": "Poslužitelj „{server}” nije prihvatio promjenu.",
     "bs": "Server „{server}“ nije prihvatio izmjenu.",
-    "hu": "A(z) „{server}” szerver nem fogadta el a módosítást."
+    "hu": "A(z) „{server}” szerver nem fogadta el a módosítást.",
+    "de": "Server „{server}“ hat die Änderung nicht angenommen."
   },
   "Bulk-Änderung angewendet: {n} RRsets geändert": {
-    "de": "Sammeländerung gespeichert: {n} RRsets geändert",
-    "en": "Bulk change saved: {n} RRsets changed",
+    "de": "Sammeländerung gespeichert. Geänderte RRsets: {n}",
+    "en": "Bulk change saved. Changed RRsets: {n}",
     "sr": "Grupna izmena sačuvana: izmenjeno RRsetova: {n}",
     "hr": "Skupna promjena spremljena: promijenjeno RRsetova: {n}",
-    "bs": "Grupna izmjena spremljena: izmijenjeno RRsetova: {n}",
+    "bs": "Grupna izmjena sačuvana: izmijenjeno RRsetova: {n}",
     "hu": "Tömeges módosítás mentve: {n} RRset módosult"
   },
   "Zu viele Operationen in einer Anfrage (maximal {max})": {

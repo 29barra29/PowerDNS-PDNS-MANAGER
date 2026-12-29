@@ -772,7 +772,7 @@ async def _assert_lua_import_allowed(db: AsyncSession, import_data: ZoneImport, 
     lines = await asyncio.to_thread(lua_gate_lines, import_data.content)
     if not lines:
         return
-    shown = ", ".join(str(n) for n in lines[:10]) + (" …" if len(lines) > 10 else "")
+    shown = ", ".join(str(n) for n in lines[:10]) + (f" (+{len(lines) - 10})" if len(lines) > 10 else "")
     detail = M("{reason} Betroffene Zeilen: {lines}.", reason=LUA_IMPORT_BLOCKED_DETAIL, lines=shown)
     await _log_action(db, "IMPORT", import_data.name, None,
                       {"lua_count": len(lines), "lines": lines[:MAX_GATE_LINES]}, status="error",

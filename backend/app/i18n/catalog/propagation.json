@@ -2,7 +2,7 @@
   "Bei einem Record-Vergleich sind Name und Typ erforderlich.": {
     "en": "A record comparison requires both name and type.",
     "sr": "Za poređenje zapisa potrebni su i naziv i tip.",
-    "hr": "Za usporedbu zapisa potrebni su i naziv i tip.",
+    "hr": "Za usporedbu zapisa potrebni su i naziv i vrsta.",
     "bs": "Za poređenje zapisa potrebni su i naziv i tip.",
     "hu": "Rekord összehasonlításához a név és a típus is szükséges."
   },
@@ -44,7 +44,7 @@
   "Der Typ {rtype} kann nicht verglichen werden.": {
     "en": "Type {rtype} cannot be compared.",
     "sr": "Tip {rtype} nije moguće uporediti.",
-    "hr": "Tip {rtype} nije moguće usporediti.",
+    "hr": "Vrstu {rtype} nije moguće usporediti.",
     "bs": "Tip {rtype} nije moguće uporediti.",
     "hu": "A(z) {rtype} típus nem hasonlítható össze."
   },
@@ -60,14 +60,16 @@
     "sr": "Server „{server}“ nije podešen.",
     "hr": "Poslužitelj „{server}” nije konfiguriran.",
     "bs": "Server „{server}“ nije konfigurisan.",
-    "hu": "A(z) „{server}” szerver nincs beállítva."
+    "hu": "A(z) „{server}” szerver nincs beállítva.",
+    "de": "Server „{server}“ ist nicht konfiguriert."
   },
   "Zu viele Propagations-Prüfungen – bitte in {seconds} Sekunden erneut versuchen.": {
     "en": "Too many propagation checks – please try again in {seconds} s.",
     "sr": "Previše provera propagacije – pokušajte ponovo za {seconds} s.",
     "hr": "Previše provjera propagacije – pokušajte ponovno za {seconds} s.",
     "bs": "Previše provjera propagacije – pokušajte ponovo za {seconds} s.",
-    "hu": "Túl sok propagáció-ellenőrzés – próbáld újra {seconds} mp múlva."
+    "hu": "Túl sok propagáció-ellenőrzés – próbáld újra {seconds} mp múlva.",
+    "de": "Zu viele Propagations-Prüfungen – bitte in {seconds} s erneut versuchen."
   },
   "Gesamtzeit (8 s) überschritten": {
     "en": "Overall limit (8 s) exceeded",
@@ -288,14 +290,16 @@
     "sr": "Server „{server}“ nije učitan (API ključ nedostaje ili nije čitljiv).",
     "hr": "Poslužitelj „{server}” nije učitan (API ključ nedostaje ili nije čitljiv).",
     "bs": "Server „{server}“ nije učitan (API ključ nedostaje ili nije čitljiv).",
-    "hu": "A(z) „{server}” szerver nincs betöltve (az API-kulcs hiányzik vagy nem olvasható)."
+    "hu": "A(z) „{server}” szerver nincs betöltve (az API-kulcs hiányzik vagy nem olvasható).",
+    "de": "Server „{server}“ ist nicht geladen (API-Key fehlt oder ist nicht lesbar)."
   },
   "Zone '{zone}' existiert auf Server '{server}' nicht": {
     "en": "Zone “{zone}” does not exist on server “{server}”",
     "sr": "Zona „{zone}“ ne postoji na serveru „{server}“",
     "hr": "Zona „{zone}” ne postoji na poslužitelju „{server}”",
     "bs": "Zona „{zone}“ ne postoji na serveru „{server}“",
-    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren"
+    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren",
+    "de": "Zone „{zone}“ existiert auf Server „{server}“ nicht"
   },
   "SOA-Hostmaster der Zone {zone} von {old} auf {new} korrigiert.": {
     "en": "SOA hostmaster of zone {zone} corrected: {old} → {new}",

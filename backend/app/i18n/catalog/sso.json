@@ -42,7 +42,7 @@
     "hu": "Az LDAP-bejelentkezés sikertelen – hibás felhasználónév vagy jelszó"
   },
   "Dein Verzeichnis-Konto ist nicht für dieses Panel freigegeben": {
-    "en": "Your directory account is not authorised for this panel",
+    "en": "Your directory account is not authorized for this panel",
     "sr": "Vaš nalog iz direktorijuma nije odobren za ovaj panel",
     "hr": "Vaš račun iz imenika nije odobren za ovaj panel",
     "bs": "Vaš nalog iz direktorija nije odobren za ovaj panel",

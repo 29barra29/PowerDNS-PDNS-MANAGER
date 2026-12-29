@@ -94,7 +94,7 @@ class ZoneCreate(BaseModel):
         if "." not in v:
             raise ValueError(M(
                 "'{name}' ist kein gültiger Domainname. "
-                "Ein Domainname muss mindestens eine TLD haben (z.B. example.com, test.de)",
+                "Ein Domainname muss mindestens eine TLD haben (z. B. example.com, example.org)",
                 name=v,
             ))
         
@@ -121,7 +121,7 @@ class ZoneCreate(BaseModel):
     def validate_kind(cls, v: str) -> str:
         allowed = ["Native", "Master", "Slave"]
         if v not in allowed:
-            raise ValueError(M("Kind must be one of: {allowed}", allowed=allowed))
+            raise ValueError(M("Kind must be one of: {allowed}", allowed=", ".join(allowed)))
         return v
 
 

@@ -84,8 +84,8 @@ CASES = [
              "code": "lua_updates_disabled", "server": "ns1"}},
          {"error": "PowerDNS API Error", "server": "ns1", "detail": {
              "message": "PowerDNS on server “ns1” refuses changes to LUA records. Add enable-lua-record-updates=yes to "
-                        "pdns.conf there (only from PowerDNS 5.1 on, older versions do not start with this line) and "
-                        "restart PowerDNS.",
+                        "pdns.conf there (PowerDNS 5.1 or later only; older versions fail to start if this line is "
+                        "present) and restart PowerDNS.",
              "code": "lua_updates_disabled", "server": "ns1"}}),
     Case("pdns_record_unreadable", PowerDNSAPIError(422, _UNREADABLE, "ns1"), 422,
          *_unreadable("www.example.com. (kaputt)", record="www.example.com.")),

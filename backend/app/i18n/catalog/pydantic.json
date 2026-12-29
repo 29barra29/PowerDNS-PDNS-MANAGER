@@ -213,7 +213,7 @@
     "sr": "Vrednost mora biti najmanje {ge}",
     "hr": "Vrijednost mora biti najmanje {ge}",
     "bs": "Vrijednost mora biti najmanje {ge}",
-    "hu": "Az értéknek legalább {ge} kell lennie"
+    "hu": "Az érték nem lehet kisebb, mint {ge}"
   },
   "less_than": {
     "de": "Der Wert muss kleiner als {lt} sein",

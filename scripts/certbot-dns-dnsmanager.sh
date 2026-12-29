@@ -76,16 +76,18 @@ URL="${DNSMGR_URL%/}/api/v1/acme/${ENDPOINT}"
 
 echo "[dnsmgr-hook] ${ENDPOINT}: ${CERTBOT_DOMAIN} -> ${URL}"
 
+RESPONSE_FILE=$(mktemp)
+trap 'rm -f "$RESPONSE_FILE"' EXIT
+
 HTTP_CODE=$(curl "${CURL_OPTS[@]}" \
-    -o /tmp/dnsmgr-acme-response.$$ \
+    -o "$RESPONSE_FILE" \
     -w "%{http_code}" \
     -X POST "$URL" \
     -H "Authorization: Bearer ${DNSMGR_TOKEN}" \
     -H "Content-Type: application/json" \
     -d "$JSON" || echo "000")
 
-BODY="$(cat /tmp/dnsmgr-acme-response.$$ 2>/dev/null || true)"
-rm -f /tmp/dnsmgr-acme-response.$$
+BODY="$(cat "$RESPONSE_FILE" 2>/dev/null || true)"
 
 if [[ "$HTTP_CODE" != "200" && "$HTTP_CODE" != "204" ]]; then
     echo "[dnsmgr-hook] ERROR (HTTP $HTTP_CODE): $BODY" >&2

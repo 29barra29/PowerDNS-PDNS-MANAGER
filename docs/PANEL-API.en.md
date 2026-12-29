@@ -6,7 +6,7 @@ The web interface uses the same **REST API** under the path prefix `/api/v1`. Sc
 access it with a **panel API token** (`Authorization: Bearer dnsmgr_usr_…`). Routers have their own DynDNS tokens,
 certbot has ACME tokens, and Prometheus has a scrape token.
 
-This document describes version **3.0.2**: types of access and permissions, error formats, behaviour with several
+This document describes version **3.0.2**: types of access and permissions, error formats, behavior with several
 PowerDNS servers, the most important endpoints with examples, webhooks, DynDNS and metrics. The
 [complete endpoint overview](#endpoint-overview) is at the end. For what changed compared with 2.x, see the
 [releases on GitHub](https://github.com/29barra29/PowerDNS-PDNS-MANAGER/releases).
@@ -54,7 +54,7 @@ PowerDNS servers, the most important endpoints with examples, webhooks, DynDNS a
   export as CSV). Timestamps are ISO 8601 with `+00:00`.
 - **Language:** Unless you ask for something else, error texts and messages are in German. With the header
   `X-UI-Language` you get them in another language, see [Message language](#message-language).
-- **Zone names** in paths end with a dot (`example.com.`); the backend normalises them to lower case with a trailing
+- **Zone names** in paths end with a dot (`example.com.`); the backend normalizes them to lower case with a trailing
   dot. Record names are FQDNs (`www.example.com.`). Give names with umlauts in Punycode (`büro.example.com.` →
   `xn--bro-hoa.example.com.`), otherwise you get 422.
 - **Interactive docs:** `/docs` (Swagger) and `/redoc`, only with `DOCS_ENABLED=true` (off by default). They do not
@@ -82,7 +82,7 @@ versions differ in these points:
 |---|---|---|---|
 | [Changing LUA records](#powerdns-51-allowing-lua-changes) | allowed | allowed | only with `enable-lua-record-updates=yes`, otherwise 409 `lua_updates_disabled` |
 | [Umlauts in values](#umlauts-and-other-special-characters) | `\DDD` | `\DDD` | `\DDD`; PowerDNS rejects raw bytes, the panel converts them |
-| Notation of stored values | mostly as sent | mostly as sent | PowerDNS rewrites some values (`\;` becomes `;`, double spaces become one); the panel recognises both notations as the same value |
+| Notation of stored values | mostly as sent | mostly as sent | PowerDNS rewrites some values (`\;` becomes `;`, double spaces become one); the panel recognizes both notations as the same value |
 | Record that PowerDNS cannot parse | `zone_record_unreadable` without a name | `zone_record_unreadable` without a name | `zone_record_unreadable` with the name of the record |
 | Serial after a DNSSEC key change | only the panel raises it (`bump_serial`) | PowerDNS raises it itself if `soa_edit_api` is set (`serial_auto`) | as with 5.0 |
 
@@ -92,7 +92,7 @@ versions differ in these points:
 
 ### Types of access
 
-| Access | Recognised by | Purpose |
+| Access | Recognized by | Purpose |
 |---|---|---|
 | **Browser session** | HttpOnly cookie `dns_manager_token` (or the same JWT as a bearer token) | web interface; everything the user may do |
 | **Panel API token** | `Authorization: Bearer dnsmgr_usr_…` | scripts; the user's permissions, can be restricted further |
@@ -858,7 +858,7 @@ deleting**. Add this line on every server the panel writes to, and restart Power
 enable-lua-record-updates=yes
 ```
 
-**Only add it from 5.1 on:** PowerDNS 4.9 and 5.0 do not know the setting and do not start with this line. Secondaries
+**Only add it from 5.1 on:** PowerDNS 4.9 and 5.0 do not know the setting and fail to start if it is in `pdns.conf`. Secondaries
 need it as well, otherwise they refuse zones with LUA records during the transfer.
 
 - **Checking:** `record_updates` in `GET /lua/server-status` is `true` (allowed), `false` (blocked) or `null` (server
@@ -981,7 +981,7 @@ All paths are under `/api/v1/auth/me/webhooks`; everything except the list needs
 - **`scope`:** `own` = only changes by the owner; `zones` = also changes by others in zones for which the owner has a
   zone permission (admins: all zones). What counts are the permissions at the time the event is queued.
 - **`events`:** `*`, a category (`record`, `zone`, `dnssec`, `dyndns` or `record.*`) or individual events from the
-  catalogue; at most 30 entries. Unknown names → 400.
+  catalog; at most 30 entries. Unknown names → 400.
 - Target URLs in private or internal networks are refused (checked at every attempt), unless
   `WEBHOOK_ALLOW_PRIVATE_URLS=true` is set. Redirects are not followed.
 
@@ -995,7 +995,7 @@ All paths are under `/api/v1/auth/me/webhooks`; everything except the list needs
 - **At least once, in no fixed order:** Every attempt sends exactly the same body with the same signature. Use the
   header `X-DNS-Manager-Delivery` (or `delivery_id`) to detect duplicate deliveries. One event sent to several webhooks
   has the same `event_id`.
-- Status: `queued`, `in_progress`, `succeeded`, `failed` (waiting for a retry), `dead`, `cancelled` (webhook disabled or
+- Status: `queued`, `in_progress`, `succeeded`, `failed` (waiting for a retry), `dead`, `canceled` (webhook disabled or
   deleted, or access revoked). The log is deleted after 30 days.
 - Error codes: `http_status`, `redirect`, `gone`, `connect_error`, `timeout`, `total_timeout`, `dns_error`,
   `ssrf_blocked`, `invalid_url`, `internal_error`, `webhook_inactive`, `webhook_deleted`, `owner_inactive`,
@@ -1123,7 +1123,7 @@ export function verify(rawBody, signatureHeader) {
 | `pdnsmgr_pdns_zones` | Gauge | `server` |
 | `pdnsmgr_pdns_servers_configured` | Gauge | – |
 | `pdnsmgr_database_up` | Gauge | – |
-| `pdnsmgr_webhook_deliveries_total` | Counter | `status` (`success`, `retry`, `dead`, `cancelled`) |
+| `pdnsmgr_webhook_deliveries_total` | Counter | `status` (`success`, `retry`, `dead`, `canceled`) |
 | `pdnsmgr_webhook_deliveries_pending` | Gauge | – |
 | `pdnsmgr_dyndns_updates_total` | Counter | `result` (`good`, `nochg`, `badauth`, `nohost`, `notfqdn`, `numhost`, `badip`, `abuse`, `dnserr`, `911`, …) |
 | `pdnsmgr_login_attempts_total` | Counter | `method`, `result` |
@@ -1445,7 +1445,7 @@ All 170 routes of the backend (without `HEAD` and the delivery of the web interf
 - **Check what a token may do:** `GET /api/v1/auth/me` (block `auth`).
 - **Evaluate the result per server:** With several servers, always check `details` – `error: …` or
   `skipped (not loaded: …)` shows where a change did not arrive.
-- **Recognise errors by their code:** Evaluate the status code and [`code`](#machine-readable-codes), and only display
+- **Recognize errors by their code:** Evaluate the status code and [`code`](#machine-readable-codes), and only display
   or log the text. For English logs, send `X-UI-Language: en`.
 - **Comparing values:** PowerDNS may write a value differently from what you sent
   ([umlauts](#umlauts-and-other-special-characters), short form of IPv6 addresses). Read the state again after writing

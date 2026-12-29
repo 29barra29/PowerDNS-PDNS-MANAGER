@@ -622,7 +622,7 @@ async def _authenticate_panel_token(request: Request, db: AsyncSession, token: s
     from app.services.panel_token import touch_last_used  # lazy: panel_token importiert dieses Modul
 
     if touch_last_used(pt, client_ip, now):
-        await db.flush()
+        await db.commit()  # Zeilensperre sofort loesen: sonst warten parallele Anfragen mit demselben Token
     set_auth_context(request, "panel_token", scope, pt, username=user.username, client_ip=client_ip, user=user)
     return user
 

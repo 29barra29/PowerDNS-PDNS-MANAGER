@@ -32,7 +32,7 @@ from typing import Callable, Iterable, List, Optional, Tuple
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.i18n import M
+from app.i18n import M, join
 from app.models.models import AcmeToken, ServerConfig
 from app.services.pdns_client import pdns_manager, PowerDNSAPIError
 from app.services.zone_lock import zone_write_lock
@@ -193,7 +193,7 @@ async def verify_token(
     if remote_ip:
         # IP-Spalte ist 64 Zeichen breit, IPv6 + zone passt rein
         row.last_used_ip = remote_ip[:64]
-    await db.flush()
+    await db.commit()  # Zeilensperre vor den PowerDNS-Aufrufen loesen (Domain und Wildcard laufen parallel)
     return row
 
 
@@ -297,7 +297,8 @@ async def present_challenge(
     results = [await _change_txt(name, client, zone, record_name, add) for name, client in clients]
 
     if not any(r["ok"] for r in results):
-        raise RuntimeError(M("ACME-TXT konnte auf keinem Server gesetzt werden: {ergebnisse}", ergebnisse=results))
+        failed = join("; ", [join(": ", [r["server"], r["error"]]) for r in results])
+        raise RuntimeError(M("ACME-TXT konnte auf keinem Server gesetzt werden: {ergebnisse}", ergebnisse=failed))
 
     return {
         "zone": zone,

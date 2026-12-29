@@ -31,7 +31,8 @@
     "sr": "Greška u vezi sa PowerDNS serverom „{server}“ ({kind}) – ishod nije jasan, ponovo učitajte zonu.",
     "hr": "Pogreška u vezi s PowerDNS poslužiteljem „{server}” ({kind}) – ishod nije jasan, ponovno učitajte zonu.",
     "bs": "Greška u vezi s PowerDNS serverom „{server}“ ({kind}) – ishod nije jasan, ponovo učitajte zonu.",
-    "hu": "Kapcsolati hiba a(z) „{server}” PowerDNS-szerverrel ({kind}) – az eredmény bizonytalan, töltsd be újra a zónát."
+    "hu": "Kapcsolati hiba a(z) „{server}” PowerDNS-szerverrel ({kind}) – az eredmény bizonytalan, töltsd be újra a zónát.",
+    "de": "Verbindungsfehler zu PowerDNS-Server „{server}“ ({kind}) – Ergebnis unklar, bitte Zone neu laden."
   },
   "Server '{server}' not found. Available servers: {available}": {
     "source": "en",
@@ -79,9 +80,10 @@
   "Server '{server}' ist auf 'Speichern: Nein' gesetzt. Wechsle in der Zonenliste auf einen Server mit aktivem Speichern, oder aktiviere 'Speichern' für diesen Server in den Einstellungen → DNS-Server.": {
     "en": "Server “{server}” is set to “Save: No”. Switch to a writable server in the zone list, or enable “Save” for this server in Settings → DNS servers.",
     "sr": "Server „{server}“ je podešen na „Pisanje: Ne“. Na listi zona izaberite server na kojem je pisanje uključeno ili uključite „Pisanje“ za ovaj server pod Podešavanja → DNS serveri.",
-    "hr": "Poslužitelj „{server}” postavljen je na „Spremanje: Ne”. Na popisu zona odaberite poslužitelj s aktivnim spremanjem ili u Postavke → DNS poslužitelji uključite „Spremanje” za ovaj poslužitelj.",
-    "bs": "Server „{server}“ je postavljen na „Spremanje: Ne“. Na listi zona izaberite server na kojem je spremanje uključeno ili u Postavke → DNS serveri uključite „Spremanje“ za ovaj server.",
-    "hu": "A(z) „{server}” szerver „Mentés: Nem” beállítású. Válts a zónalistában egy írható szerverre, vagy a Beállítások → DNS-szerverek menüben kapcsold be a „Mentés” opciót ennél a szervernél."
+    "hr": "Poslužitelj „{server}” postavljen je na „Spremanje: Ne”. Na popisu zona odaberite poslužitelj s aktivnim spremanjem ili u izborniku Postavke → DNS poslužitelji uključite „Spremanje” za ovaj poslužitelj.",
+    "bs": "Server „{server}“ je postavljen na „Spremanje: Ne“. Na listi zona izaberite server na kojem je spremanje uključeno ili u meniju Postavke → DNS serveri uključite „Spremanje“ za ovaj server.",
+    "hu": "A(z) „{server}” szerver „Mentés: Nem” beállítású. Válts a zónalistában egy írható szerverre, vagy a Beállítások → DNS-szerverek menüben kapcsold be a „Mentés” opciót ennél a szervernél.",
+    "de": "Server „{server}“ ist auf „Speichern: Nein“ gesetzt. Wechsle in der Zonenliste auf einen Server mit aktivem Speichern, oder aktiviere „Speichern“ für diesen Server in den Einstellungen → DNS-Server."
   },
   "{text} Weitere Meldungen: {others}": {
     "en": "{text} Other messages: {others}",
@@ -91,6 +93,7 @@
     "hu": "{text} További üzenetek: {others}"
   },
   "PowerDNS auf Server '{server}' kann einen gespeicherten Record nicht auswerten: {reason}. Solange er so in der Datenbank steht, gibt PowerDNS die ganze Zone nicht aus. Werte dieses Records lassen sich im Panel weder ändern noch ergänzen. {remedy}": {
+    "de": "PowerDNS auf Server „{server}“ kann einen gespeicherten Record nicht auswerten: {reason}. Solange er so in der Datenbank steht, gibt PowerDNS die ganze Zone nicht aus. Werte dieses Records lassen sich im Panel weder ändern noch ergänzen. {remedy}",
     "en": "PowerDNS on server “{server}” cannot read a stored record: {reason}. As long as the record is in the database like this, PowerDNS does not return the zone at all. In the panel, values of this record can be neither changed nor added. {remedy}",
     "sr": "PowerDNS na serveru „{server}“ ne može da pročita jedan sačuvani zapis: {reason}. Dok je takav u bazi podataka, PowerDNS uopšte ne prikazuje zonu. Vrednosti ovog zapisa u panelu se ne mogu ni menjati ni dodavati. {remedy}",
     "hr": "PowerDNS na poslužitelju „{server}” ne može pročitati jedan spremljeni zapis: {reason}. Dok je takav u bazi podataka, PowerDNS uopće ne prikazuje zonu. Vrijednosti ovog zapisa u panelu se ne mogu ni mijenjati ni dodavati. {remedy}",
@@ -116,14 +119,16 @@
     "sr": "{name} {type}: „{value}“ sadrži tačku ili razmak sa obrnutom kosom crtom ispred. PowerDNS na serveru „{server}“ (od verzije 5.1) pri čuvanju uklanja tu crtu i time bi promenio ime. Ništa nije upisano.",
     "hr": "{name} {type}: „{value}” sadrži točku ili razmak s obrnutom kosom crtom ispred. PowerDNS na poslužitelju „{server}” (od verzije 5.1) pri spremanju uklanja tu crtu i time bi promijenio ime. Ništa nije upisano.",
     "bs": "{name} {type}: „{value}“ sadrži tačku ili razmak s obrnutom kosom crtom ispred. PowerDNS na serveru „{server}“ (od verzije 5.1) pri čuvanju uklanja tu crtu i time bi promijenio ime. Ništa nije upisano.",
-    "hu": "{name} {type}: a(z) „{value}” fordított perjellel jelölt pontot vagy szóközt tartalmaz. A(z) „{server}” szerveren futó PowerDNS (5.1-es verziótól) mentéskor eltávolítja a fordított perjelet, és ezzel megváltoztatná a nevet. Semmi sem lett elmentve."
+    "hu": "{name} {type}: a(z) „{value}” fordított perjellel jelölt pontot vagy szóközt tartalmaz. A(z) „{server}” szerveren futó PowerDNS (5.1-es verziótól) mentéskor eltávolítja a fordított perjelet, és ezzel megváltoztatná a nevet. Semmi sem lett elmentve.",
+    "de": "{name} {type}: „{value}“ enthält einen maskierten Punkt oder ein maskiertes Leerzeichen. PowerDNS auf Server „{server}“ (ab Version 5.1) entfernt die Maskierung beim Speichern und würde den Namen damit verändern. Es wurde nichts geschrieben."
   },
   "PowerDNS auf Server '{server}' lehnt Änderungen an LUA-Records ab. Trage dort in der pdns.conf enable-lua-record-updates=yes ein (nur ab PowerDNS 5.1, ältere Versionen starten mit dieser Zeile nicht) und starte PowerDNS neu.": {
-    "en": "PowerDNS on server “{server}” refuses changes to LUA records. Add enable-lua-record-updates=yes to pdns.conf there (only from PowerDNS 5.1 on, older versions do not start with this line) and restart PowerDNS.",
+    "en": "PowerDNS on server “{server}” refuses changes to LUA records. Add enable-lua-record-updates=yes to pdns.conf there (PowerDNS 5.1 or later only; older versions fail to start if this line is present) and restart PowerDNS.",
     "sr": "PowerDNS na serveru „{server}“ odbija izmene LUA zapisa. U tamošnji pdns.conf upišite enable-lua-record-updates=yes (samo od PowerDNS 5.1, starije verzije se sa ovim redom ne pokreću) i ponovo pokrenite PowerDNS.",
     "hr": "PowerDNS na poslužitelju „{server}” odbija promjene LUA zapisa. U tamošnji pdns.conf upišite enable-lua-record-updates=yes (samo od PowerDNS 5.1, starije se verzije s ovim retkom ne pokreću) i ponovno pokrenite PowerDNS.",
     "bs": "PowerDNS na serveru „{server}“ odbija izmjene LUA zapisa. U tamošnji pdns.conf upišite enable-lua-record-updates=yes (samo od PowerDNS 5.1, starije verzije se s ovim redom ne pokreću) i ponovo pokrenite PowerDNS.",
-    "hu": "A(z) „{server}” szerveren futó PowerDNS elutasítja a LUA-rekordok módosítását. Írd be ott a pdns.conf fájlba: enable-lua-record-updates=yes (csak PowerDNS 5.1-től, a régebbi verziók ezzel a sorral nem indulnak el), majd indítsd újra a PowerDNS-t."
+    "hu": "A(z) „{server}” szerveren futó PowerDNS elutasítja a LUA-rekordok módosítását. Írd be ott a pdns.conf fájlba: enable-lua-record-updates=yes (csak PowerDNS 5.1-től, a régebbi verziók ezzel a sorral nem indulnak el), majd indítsd újra a PowerDNS-t.",
+    "de": "PowerDNS auf Server „{server}“ lehnt Änderungen an LUA-Records ab. Trage dort in der pdns.conf enable-lua-record-updates=yes ein (nur ab PowerDNS 5.1, ältere Versionen starten mit dieser Zeile nicht) und starte PowerDNS neu."
   },
   "No writable server accepted the change": {
     "source": "en",
@@ -138,7 +143,8 @@
     "sr": "Zona „{zone}“ ne postoji na serveru „{server}“",
     "hr": "Zona „{zone}” ne postoji na poslužitelju „{server}”",
     "bs": "Zona „{zone}“ ne postoji na serveru „{server}“",
-    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren"
+    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren",
+    "de": "Zone „{zone}“ existiert auf Server „{server}“ nicht"
   },
   "RRset {name} {type} nicht vorhanden": {
     "en": "RRset {name} {type} does not exist",
@@ -152,7 +158,8 @@
     "sr": "RRset {name} {type} ne sadrži vrednost „{content}“",
     "hr": "RRset {name} {type} ne sadrži vrijednost „{content}”",
     "bs": "RRset {name} {type} ne sadrži vrijednost „{content}“",
-    "hu": "A(z) {name} {type} RRset nem tartalmazza ezt az értéket: „{content}”"
+    "hu": "A(z) {name} {type} RRset nem tartalmazza ezt az értéket: „{content}”",
+    "de": "Wert „{content}“ nicht im RRset {name} {type} vorhanden"
   },
   "Zu löschender Wert nicht vorhanden": {
     "en": "The value to delete does not exist",
@@ -209,22 +216,22 @@
   "Die gewählten Server ({servers}) sind auf „Speichern: Nein“ gesetzt. In Einstellungen → DNS-Server „Auf diesem Server speichern“ aktivieren.": {
     "en": "The selected servers ({servers}) are set to “Save: No”. Enable “Save on this server” in Settings → DNS servers.",
     "sr": "Izabrani serveri ({servers}) su podešeni na „Pisanje: Ne“. Pod Podešavanja → DNS serveri uključite „Dozvoli pisanje na ovom serveru“.",
-    "hr": "Odabrani poslužitelji ({servers}) postavljeni su na „Spremanje: Ne”. U Postavke → DNS poslužitelji uključite „Spremi na ovaj poslužitelj”.",
-    "bs": "Izabrani serveri ({servers}) su postavljeni na „Spremanje: Ne“. U Postavke → DNS serveri uključite „Sačuvaj na ovaj server“.",
+    "hr": "Odabrani poslužitelji ({servers}) postavljeni su na „Spremanje: Ne”. U izborniku Postavke → DNS poslužitelji uključite „Spremi na ovaj poslužitelj”.",
+    "bs": "Izabrani serveri ({servers}) su postavljeni na „Spremanje: Ne“. U meniju Postavke → DNS serveri uključite „Sačuvaj na ovaj server“.",
     "hu": "A kiválasztott szerverek ({servers}) „Mentés: Nem” beállításúak. A Beállítások → DNS-szerverek menüben kapcsold be a „Mentés ezen a szerveren” opciót."
   },
   "Kein DNS-Server mit Schreibrechten. In Einstellungen → DNS-Server bei mindestens einem Server „Auf diesem Server speichern“ aktivieren.": {
     "en": "There is no writable DNS server. Enable “Save on this server” for at least one server in Settings → DNS servers.",
     "sr": "Nema DNS servera sa pravom upisa. Pod Podešavanja → DNS serveri za bar jedan server uključite „Dozvoli pisanje na ovom serveru“.",
-    "hr": "Nema DNS poslužitelja s pravom upisa. U Postavke → DNS poslužitelji za barem jedan poslužitelj uključite „Spremi na ovaj poslužitelj”.",
-    "bs": "Nema DNS servera s pravom upisa. U Postavke → DNS serveri za barem jedan server uključite „Sačuvaj na ovaj server“.",
+    "hr": "Nema DNS poslužitelja s pravom upisa. U izborniku Postavke → DNS poslužitelji za barem jedan poslužitelj uključite „Spremi na ovaj poslužitelj”.",
+    "bs": "Nema DNS servera s pravom upisa. U meniju Postavke → DNS serveri za barem jedan server uključite „Sačuvaj na ovaj server“.",
     "hu": "Nincs írható DNS-szerver. A Beállítások → DNS-szerverek menüben legalább egy szervernél kapcsold be a „Mentés ezen a szerveren” opciót."
   },
   "Kein DNS-Server mit Schreibrechten. In Einstellungen → DNS-Server „Auf diesem Server speichern“ aktivieren.": {
     "en": "There is no writable DNS server. Enable “Save on this server” in Settings → DNS servers.",
     "sr": "Nema DNS servera sa pravom upisa. Pod Podešavanja → DNS serveri uključite „Dozvoli pisanje na ovom serveru“.",
-    "hr": "Nema DNS poslužitelja s pravom upisa. U Postavke → DNS poslužitelji uključite „Spremi na ovaj poslužitelj”.",
-    "bs": "Nema DNS servera s pravom upisa. U Postavke → DNS serveri uključite „Sačuvaj na ovaj server“.",
+    "hr": "Nema DNS poslužitelja s pravom upisa. U izborniku Postavke → DNS poslužitelji uključite „Spremi na ovaj poslužitelj”.",
+    "bs": "Nema DNS servera s pravom upisa. U meniju Postavke → DNS serveri uključite „Sačuvaj na ovaj server“.",
     "hu": "Nincs írható DNS-szerver. A Beállítások → DNS-szerverek menüben kapcsold be a „Mentés ezen a szerveren” opciót."
   },
   "Zone '{zone}' creation completed": {
@@ -290,14 +297,16 @@
     "sr": "Zona „{zone}“ ne postoji na serveru „{server}“",
     "hr": "Zona „{zone}” ne postoji na poslužitelju „{server}”",
     "bs": "Zona „{zone}“ ne postoji na serveru „{server}“",
-    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren"
+    "hu": "A(z) „{zone}” zóna nem létezik a(z) „{server}” szerveren",
+    "de": "Zone „{zone}“ existiert auf „{server}“ nicht"
   },
   "NOTIFY für Zone '{zone}' auf '{server}' ausgelöst": {
     "en": "NOTIFY for zone “{zone}” sent from “{server}”",
     "sr": "NOTIFY za zonu „{zone}“ poslat sa servera „{server}“",
     "hr": "NOTIFY za zonu „{zone}” poslan s poslužitelja „{server}”",
     "bs": "NOTIFY za zonu „{zone}“ poslan sa servera „{server}“",
-    "hu": "NOTIFY elküldve a(z) „{zone}” zónához a(z) „{server}” szerverről"
+    "hu": "NOTIFY elküldve a(z) „{zone}” zónához a(z) „{server}” szerverről",
+    "de": "NOTIFY für Zone „{zone}“ auf „{server}“ ausgelöst"
   },
   "Die Zonendatei enthält LUA-Records, LUA-Records sind in diesem Panel deaktiviert.": {
     "en": "The zone file contains LUA records, but LUA records are disabled in this panel.",
@@ -318,7 +327,7 @@
     "sr": "Datoteka zone sadrži neispravan znak (neupareni UTF-16 surogat) u redu {line}.",
     "hr": "Zonska datoteka sadrži neispravan znak (neupareni UTF-16 surogat) u retku {line}.",
     "bs": "Zonska datoteka sadrži neispravan znak (neupareni UTF-16 surogat) u redu {line}.",
-    "hu": "A zónafájl érvénytelen karaktert (párosítatlan UTF-16 helyettesítő karaktert) tartalmaz, sor: {line}."
+    "hu": "A zónafájl érvénytelen karaktert tartalmaz (párosítatlan UTF-16 surrogate), sor: {line}."
   },
   "Die Zone '{zone}' wurde auf keinem Server angelegt. {reasons}": {
     "en": "Zone “{zone}” was not created on any server. {reasons}",
@@ -341,7 +350,8 @@
     "sr": "Zona „{zone}“ nije importovana ni na jedan server. {reasons}",
     "hr": "Zona „{zone}” nije uvezena ni na jedan poslužitelj. {reasons}",
     "bs": "Zona „{zone}“ nije importovana ni na jedan server. {reasons}",
-    "hu": "A(z) „{zone}” zónát egyetlen szerverre sem sikerült importálni. {reasons}"
+    "hu": "A(z) „{zone}” zónát egyetlen szerverre sem sikerült importálni. {reasons}",
+    "de": "Die Zone „{zone}“ wurde auf keinem Server importiert. {reasons}"
   },
   "PowerDNS kann einen Record der Zonendatei nicht auswerten: {reason}. Korrigiere die Zeile und importiere die Datei erneut.": {
     "en": "PowerDNS cannot read a record in the zone file: {reason}. Correct the line and import the file again.",
@@ -393,19 +403,21 @@
     "bs": "Nepoznat tip zapisa: {type}",
     "hu": "Ismeretlen rekordtípus: {type}"
   },
-  "'{name}' ist kein gültiger Domainname. Ein Domainname muss mindestens eine TLD haben (z.B. example.com, test.de)": {
-    "en": "“{name}” is not a valid domain name. A domain name needs at least a TLD (e.g. example.com, test.org)",
-    "sr": "„{name}“ nije ispravan naziv domena. Naziv domena mora da ima bar TLD (npr. example.com, test.org)",
-    "hr": "„{name}” nije ispravan naziv domene. Naziv domene mora imati barem TLD (npr. example.com, test.org)",
-    "bs": "„{name}“ nije ispravan naziv domene. Naziv domene mora imati barem TLD (npr. example.com, test.org)",
-    "hu": "A(z) „{name}” nem érvényes domainnév. A domainnévnek legalább egy TLD-t tartalmaznia kell (pl. example.com, test.org)"
+  "'{name}' ist kein gültiger Domainname. Ein Domainname muss mindestens eine TLD haben (z. B. example.com, example.org)": {
+    "en": "“{name}” is not a valid domain name. A domain name needs at least a TLD (e.g. example.com, example.org)",
+    "sr": "„{name}“ nije ispravan naziv domena. Naziv domena mora da ima bar TLD (npr. example.com, example.org)",
+    "hr": "„{name}” nije ispravan naziv domene. Naziv domene mora imati barem TLD (npr. example.com, example.org)",
+    "bs": "„{name}“ nije ispravan naziv domene. Naziv domene mora imati barem TLD (npr. example.com, example.org)",
+    "hu": "A(z) „{name}” nem érvényes domainnév. A domainnévnek legalább egy TLD-t tartalmaznia kell (pl. example.com, example.org)",
+    "de": "„{name}“ ist kein gültiger Domainname. Ein Domainname braucht mindestens eine Endung (TLD), z. B. example.com oder example.de"
   },
   "'{name}' enthält ungültige Zeichen oder ist kein gültiger Domainname. Erlaubt sind: Buchstaben (a-z), Zahlen (0-9) und Bindestriche (-)": {
-    "en": "“{name}” contains invalid characters or is not a valid domain name. Allowed are letters (a-z), digits (0-9) and hyphens (-)",
+    "en": "“{name}” contains invalid characters or is not a valid domain name. Only letters (a-z), digits (0-9) and hyphens (-) are allowed",
     "sr": "„{name}“ sadrži neispravne znakove ili nije ispravan naziv domena. Dozvoljena su slova (a-z), cifre (0-9) i crtice (-)",
     "hr": "„{name}” sadrži neispravne znakove ili nije ispravan naziv domene. Dopuštena su slova (a-z), brojke (0-9) i crtice (-)",
     "bs": "„{name}“ sadrži neispravne znakove ili nije ispravan naziv domene. Dozvoljena su slova (a-z), brojke (0-9) i crtice (-)",
-    "hu": "A(z) „{name}” érvénytelen karaktereket tartalmaz, vagy nem érvényes domainnév. Megengedett: betűk (a-z), számok (0-9) és kötőjelek (-)"
+    "hu": "A(z) „{name}” érvénytelen karaktereket tartalmaz, vagy nem érvényes domainnév. Megengedett: betűk (a-z), számok (0-9) és kötőjelek (-)",
+    "de": "„{name}“ enthält ungültige Zeichen oder ist kein gültiger Domainname. Erlaubt sind Buchstaben (a-z), Ziffern (0-9) und Bindestriche (-)"
   },
   "Kind must be one of: {allowed}": {
     "source": "en",
@@ -473,11 +485,12 @@
     "hu": "A(z) {t} céltípus nem megengedett LUA esetén. Megengedett: {allowed}"
   },
   "Der LUA-Code muss in doppelten Anführungszeichen stehen.": {
-    "en": "The LUA code must be enclosed in double quotes.",
+    "en": "The Lua code must be enclosed in double quotes.",
     "sr": "LUA kod mora da stoji u dvostrukim navodnicima.",
     "hr": "LUA kôd mora biti u dvostrukim navodnicima.",
     "bs": "LUA kod mora biti u dvostrukim navodnicima.",
-    "hu": "A LUA-kódnak kettős idézőjelek között kell állnia."
+    "hu": "A LUA-kódnak kettős idézőjelek között kell állnia.",
+    "de": "Der Lua-Code muss in doppelten Anführungszeichen stehen."
   },
   "Anführungszeichen im LUA-Inhalt sind nicht ausgeglichen.": {
     "en": "The quotes in the LUA content are not balanced.",
@@ -487,39 +500,44 @@
     "hu": "Az idézőjelek a LUA-tartalomban nincsenek párban."
   },
   "Doppelte Anführungszeichen im LUA-Code sind nicht erlaubt – bitte einfache (') oder [[…]] verwenden.": {
-    "en": "Double quotes are not allowed in the LUA code – please use single quotes (') or [[…]].",
+    "en": "Double quotes are not allowed in the Lua code – please use single quotes (') or [[…]].",
     "sr": "Dvostruki navodnici nisu dozvoljeni u LUA kodu – koristite jednostruke (') ili [[…]].",
     "hr": "Dvostruki navodnici nisu dopušteni u LUA kôdu – koristite jednostruke (') ili [[…]].",
     "bs": "Dvostruki navodnici nisu dozvoljeni u LUA kodu – koristite jednostruke (') ili [[…]].",
-    "hu": "Kettős idézőjel nem megengedett a LUA-kódban – használj egyszeres idézőjelet (') vagy [[…]] jelölést."
+    "hu": "Kettős idézőjel nem megengedett a LUA-kódban – használj egyszeres idézőjelet (') vagy [[…]] jelölést.",
+    "de": "Doppelte Anführungszeichen im Lua-Code sind nicht erlaubt – bitte einfache (') oder [[…]] verwenden."
   },
   "Der LUA-Code ist leer.": {
-    "en": "The LUA code is empty.",
+    "en": "The Lua code is empty.",
     "sr": "LUA kod je prazan.",
     "hr": "LUA kôd je prazan.",
     "bs": "LUA kod je prazan.",
-    "hu": "A LUA-kód üres."
+    "hu": "A LUA-kód üres.",
+    "de": "Der Lua-Code ist leer."
   },
   "Eine Zeichenkette im LUA-Code ist nicht geschlossen.": {
-    "en": "A string in the LUA code is not closed.",
+    "en": "A string in the Lua code is not closed.",
     "sr": "Niska u LUA kodu nije zatvorena.",
     "hr": "Niz znakova u LUA kôdu nije zatvoren.",
     "bs": "Niz znakova u LUA kodu nije zatvoren.",
-    "hu": "Egy karakterlánc a LUA-kódban nincs lezárva."
+    "hu": "Egy karakterlánc a LUA-kódban nincs lezárva.",
+    "de": "Eine Zeichenkette im Lua-Code ist nicht geschlossen."
   },
   "Ein Block-Kommentar (--[[ … ]]) im LUA-Code ist nicht geschlossen.": {
-    "en": "A block comment (--[[ … ]]) in the LUA code is not closed.",
+    "en": "A block comment (--[[ … ]]) in the Lua code is not closed.",
     "sr": "Blok komentar (--[[ … ]]) u LUA kodu nije zatvoren.",
     "hr": "Blok komentar (--[[ … ]]) u LUA kôdu nije zatvoren.",
     "bs": "Blok komentar (--[[ … ]]) u LUA kodu nije zatvoren.",
-    "hu": "Egy blokkmegjegyzés (--[[ … ]]) a LUA-kódban nincs lezárva."
+    "hu": "Egy blokkmegjegyzés (--[[ … ]]) a LUA-kódban nincs lezárva.",
+    "de": "Ein Block-Kommentar (--[[ … ]]) im Lua-Code ist nicht geschlossen."
   },
   "Klammern im LUA-Code sind nicht ausgeglichen ({pairs}).": {
-    "en": "The brackets in the LUA code are not balanced ({pairs}).",
+    "en": "The brackets in the Lua code are not balanced ({pairs}).",
     "sr": "Zagrade u LUA kodu nisu uravnotežene ({pairs}).",
     "hr": "Zagrade u LUA kôdu nisu uravnotežene ({pairs}).",
     "bs": "Zagrade u LUA kodu nisu uravnotežene ({pairs}).",
-    "hu": "A zárójelek a LUA-kódban nincsenek párban ({pairs})."
+    "hu": "A zárójelek a LUA-kódban nincsenek párban ({pairs}).",
+    "de": "Klammern im Lua-Code sind nicht ausgeglichen ({pairs})."
   },
   "Server nicht erreichbar": {
     "en": "Server unreachable",
@@ -566,8 +584,8 @@
   "Server nicht geladen (API-Key unter Einstellungen → DNS-Server neu eintragen)": {
     "en": "Server not loaded (enter the API key again in Settings → DNS servers)",
     "sr": "Server nije učitan (ponovo unesite API ključ pod Podešavanja → DNS serveri)",
-    "hr": "Poslužitelj nije učitan (ponovno unesite API ključ u Postavke → DNS poslužitelji)",
-    "bs": "Server nije učitan (ponovo unesite API ključ u Postavke → DNS serveri)",
+    "hr": "Poslužitelj nije učitan (ponovno unesite API ključ u izborniku Postavke → DNS poslužitelji)",
+    "bs": "Server nije učitan (ponovo unesite API ključ u meniju Postavke → DNS serveri)",
     "hu": "A szerver nincs betöltve (add meg újra az API-kulcsot a Beállítások → DNS-szerverek menüben)"
   },
   "Der LUA-Status der Server ist nur mit Zugriff auf mindestens eine Zone abrufbar": {

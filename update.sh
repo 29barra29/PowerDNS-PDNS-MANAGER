@@ -227,7 +227,7 @@ key_info_value() {
 backup_secret_key() {
     local mode="$1" info src fp kfile explicit target tmp len
     KEY_BACKUP_FILE=""
-    if [ -f .env ] && grep -qE '^SECRET_ENCRYPTION_KEY=.+' .env; then
+    if [ -f .env ] && grep -qE '^(export[[:space:]]+)?SECRET_ENCRYPTION_KEY=["'\'']?[^"'\''[:space:]#]' .env; then
         say "🔑 Der Schlüssel für gespeicherte Geheimnisse steht in der .env (SECRET_ENCRYPTION_KEY).
    Keine Kopie nötig – die .env getrennt vom DB-Backup sichern." \
             "🔑 The key for the stored secrets is in .env (SECRET_ENCRYPTION_KEY).

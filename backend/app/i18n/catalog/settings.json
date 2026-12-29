@@ -415,7 +415,7 @@
     "de": "{host}: Namensauflösung fehlgeschlagen ({fehler})",
     "en": "{host}: name resolution failed ({fehler})",
     "sr": "{host}: razrešavanje imena nije uspelo ({fehler})",
-    "hr": "{host}: razrješavanje naziva nije uspjelo ({fehler})",
+    "hr": "{host}: razlučivanje imena nije uspjelo ({fehler})",
     "bs": "{host}: razrješavanje imena nije uspjelo ({fehler})",
     "hu": "{host}: a névfeloldás nem sikerült ({fehler})"
   },

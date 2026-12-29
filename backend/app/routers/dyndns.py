@@ -63,7 +63,7 @@ AUTH_HEADER_JSON = 'Basic realm="PDNS Manager DynDNS", charset="UTF-8", Bearer'
 MAX_BODY_BYTES = 16 * 1024
 
 MSG_BADAUTH = M("Ungueltiger oder fehlender DynDNS-Token")
-MSG_TOKEN_IN_QUERY = M("Token im Query-String ist nicht erlaubt (landet in Logs). Ein gueltiger Token wurde deshalb "
+MSG_TOKEN_IN_QUERY = M("Token im Query-String ist nicht erlaubt (landet in Logs). War er gueltig, wurde er deshalb "
                        "deaktiviert – bitte neu erzeugen und per Basic-Auth oder Bearer senden.")
 MSG_CROSS_SITE = M("Browser-Anfragen von fremden Seiten sind nicht erlaubt")
 MSG_DISABLED = M("DynDNS ist vom Administrator deaktiviert")

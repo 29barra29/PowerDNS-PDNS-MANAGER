@@ -234,7 +234,7 @@ def test_fanout_status_per_server(lab):
         if language in FOREIGN:
             assert not GERMAN.search(d["ns2"]), d["ns2"]
         seen[language] = d["ns2"]
-    assert seen[None] == seen["de"] and len(set(seen.values())) == 6
+    assert seen[None] == seen["de"].replace("„", "'").replace("“", "'") and len(set(seen.values())) == 7
     # Audit und Webhook speichern in jeder Sprache dasselbe
     assert len(set(p.stored)) == 2 and all("lehnt Änderungen" in s and "api key unreadable" in s for s in p.stored)
 
@@ -383,7 +383,7 @@ def test_zone_messages(lab):
     p = lab()
     p.add_zone()
     p.check(422, validation, M("'{name}' ist kein gültiger Domainname. Ein Domainname muss mindestens eine TLD haben "
-                               "(z.B. example.com, test.de)", name="ohnepunkt"),
+                               "(z. B. example.com, example.org)", name="ohnepunkt"),
             "POST", "/zones", json={"name": "ohnepunkt", "nameservers": ["ns1.example.com."]})
     p.check(200, message, M("Zone '{zone}' creation completed", zone=NEW), "POST", "/zones",
             json={"name": NEW, "nameservers": ["ns1.example.com."]})

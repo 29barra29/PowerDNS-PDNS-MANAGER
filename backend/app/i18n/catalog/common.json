@@ -60,14 +60,14 @@
     "sr": "Zahtev sadrži neispravan znak (neupareni UTF-16 surogat).",
     "hr": "Zahtjev sadrži neispravan znak (neupareni UTF-16 surogat).",
     "bs": "Zahtjev sadrži neispravan znak (neupareni UTF-16 surogat).",
-    "hu": "A kérés érvénytelen karaktert tartalmaz (párosítatlan UTF-16 helyettesítő karakter)."
+    "hu": "A kérés érvénytelen karaktert tartalmaz (párosítatlan UTF-16 surrogate)."
   },
   "Die Anfrage enthält ein ungültiges Zeichen (z. B. ein einzelnes UTF-16-Surrogat), das nicht gespeichert werden kann.": {
     "en": "The request contains an invalid character (e.g. a lone UTF-16 surrogate) that cannot be stored.",
     "sr": "Zahtev sadrži neispravan znak (npr. neupareni UTF-16 surogat) koji nije moguće sačuvati.",
     "hr": "Zahtjev sadrži neispravan znak (npr. neupareni UTF-16 surogat) koji nije moguće spremiti.",
     "bs": "Zahtjev sadrži neispravan znak (npr. neupareni UTF-16 surogat) koji nije moguće sačuvati.",
-    "hu": "A kérés olyan érvénytelen karaktert tartalmaz (pl. párosítatlan UTF-16 helyettesítő karaktert), amely nem tárolható."
+    "hu": "A kérés olyan érvénytelen karaktert tartalmaz (pl. párosítatlan UTF-16 surrogate), amely nem tárolható."
   },
   "Interner Fehler: Ein Zeichen konnte nicht kodiert werden (z. B. in einer gespeicherten Einstellung). Details im Server-Log.": {
     "en": "Internal error: a character could not be encoded (e.g. in a stored setting). See the server log for details.",

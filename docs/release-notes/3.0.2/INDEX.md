@@ -26,7 +26,7 @@ einmal neu angelegt (wenige Sekunden, die Daten bleiben).
   panel, the "History" tab of the zone still shows that entry.
 - **PowerDNS 4.9, 5.0 and 5.1 are supported and tested,** also combined. 5.1.8 or newer is recommended. PowerDNS 5.1
   refuses changes to LUA records unless `enable-lua-record-updates=yes` is set in `pdns.conf`, on secondaries as well.
-  Add this line only from 5.1 on, older versions do not start with it, and restart PowerDNS afterwards. Before moving to
+  Add this line only from 5.1 on, older versions fail to start if it is set, and restart PowerDNS afterwards. Before moving to
   5.1, see the [checklist](../../../INSTALL.en.md#before-upgrading-powerdns-to-51).
 - **Your language:** server messages and emails now come in all six languages of the interface. `install.sh`,
   `setup.sh` and `update.sh` speak English and German (`--lang en`). There is an English [README](../../../README.en.md)

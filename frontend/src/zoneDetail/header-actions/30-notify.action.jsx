@@ -4,21 +4,14 @@ import { Loader2, Send } from 'lucide-react'
 import api from '../../api'
 import { apiErrorText } from '../../lib/apiErrorText.js'
 
-// Kopf-Aktion "NOTIFY senden" (F2 §2.2): sichtbar fuer alle, aktiv nur mit Schreibrecht auf die Zone und fuer
-// Zonen vom Typ Master/Slave/Producer. "Speichern: Nein" sperrt NOTIFY nicht (F3 E4). Keine Rueckfrage (E5).
-// Fehlen die Zonen-Metadaten (Detail-Load fehlgeschlagen), bleibt der Button aktiv – das Backend meldet den Fehler.
+// Kopf-Aktion "NOTIFY senden" (F2 §2.2): sichtbar fuer alle, aktiv nur mit Schreibrecht auf die Zone. PowerDNS nimmt
+// NOTIFY fuer jeden Zonentyp an, auch Native. "Speichern: Nein" sperrt NOTIFY nicht (F3 E4). Keine Rueckfrage (E5).
 // eslint-disable-next-line react-refresh/only-export-components -- Slot-Metadaten (Plan B.14)
 export const action = { id: 'notify', order: 30 }
 
-const NOTIFY_KINDS = ['master', 'slave', 'producer']
-
 // eslint-disable-next-line react-refresh/only-export-components -- reine Hilfsfunktion (auch fuer Tests)
-export function notifyState({ userCanEdit, zoneMeta }) {
-    const kind = String(zoneMeta?.kind || '')
-    const kindOk = !zoneMeta || NOTIFY_KINDS.includes(kind.toLowerCase())
-    if (!userCanEdit) return { enabled: false, reason: 'permission', kind }
-    if (!kindOk) return { enabled: false, reason: 'kind', kind }
-    return { enabled: true, reason: null, kind }
+export function notifyState({ userCanEdit }) {
+    return userCanEdit ? { enabled: true, reason: null } : { enabled: false, reason: 'permission' }
 }
 
 export default function NotifyAction({ ctx }) {
@@ -28,7 +21,6 @@ export default function NotifyAction({ ctx }) {
 
     let title = t('zoneDetail.notifyTitle', { server: ctx.server })
     if (state.reason === 'permission') title = t('zoneDetail.notifyNoPermission')
-    if (state.reason === 'kind') title = t('zoneDetail.notifyUnsupportedKind', { kind: state.kind })
 
     async function handleNotify() {
         if (notifying || !state.enabled) return

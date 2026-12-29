@@ -385,7 +385,7 @@ def test_acme_server_errors(tapi, monkeypatch):
     r = tapi.call("POST", "/acme/present", user=None, json=body, headers=auth)
     failed = "ACME-TXT konnte auf keinem Server gesetzt werden: "
     assert r.status_code == 502
-    assert r.json()["detail"].startswith(say(failed + "{ergebnisse}", lang, ergebnisse="[{'server': 'ns1', 'ok': False"))
+    assert r.json()["detail"].startswith(say(failed + "{ergebnisse}", lang, ergebnisse="ns1: "))
     assert stored[0] == text.format(zone="example.com.") and stored[1].startswith(failed)
 
 

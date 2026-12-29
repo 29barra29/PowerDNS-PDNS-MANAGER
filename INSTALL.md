@@ -187,10 +187,11 @@ ssh -L 5380:127.0.0.1:5380 <user>@<server>
 
 Das Fenster offen lassen und auf dem eigenen Rechner http://localhost:5380 öffnen.
 
-Hast du die Ersteinrichtung über den Tunnel gemacht, merkt sich das Panel `http://localhost:5380` als öffentliche
-Basis-URL. Sobald es über eine feste Adresse läuft, trage diese unter
-**Einstellungen → Profil → Öffentliche Basis-URL** ein (z. B. `https://dns.example.com`), sonst zeigen Links in E-Mails
-auf `localhost`.
+Nach einer Ersteinrichtung über den Tunnel ist die öffentliche Basis-URL noch leer. Sobald das Panel über eine feste
+Adresse läuft, trage diese unter **Einstellungen → Profil → Öffentliche Basis-URL** ein (z. B.
+`https://dns.example.com`). Ohne sie verschickt das Panel keine E-Mails zum Zurücksetzen des Passworts, und SSO über
+OIDC lässt sich nicht einschalten. Bis 3.0.1 wurde hier `http://localhost:5380` gespeichert; dann steht beim Start eine
+Warnung im Log, und die Adresse gehört ebenfalls berichtigt.
 
 ### Über eine LAN- oder VPN-Adresse
 
@@ -700,7 +701,7 @@ Danach PowerDNS neu starten (`sudo systemctl restart pdns`).
 - Welche Version ein Server hat und ob er Änderungen annimmt, zeigt
   **Einstellungen → DNS-Optionen → LUA-Records**. Dort legst du auch fest, wer LUA-Records anlegen darf (Standard: nur
   Administratoren).
-- LUA-Code am besten als einen Textteil speichern. Besteht er aus mehreren `"…"`-Teilen, fügt PowerDNS 4.9 dazwischen ein
+- Lua-Code am besten als einen Textteil speichern. Besteht er aus mehreren `"…"`-Teilen, fügt PowerDNS 4.9 dazwischen ein
   Leerzeichen ein, ab 5.0 nicht mehr (`lua-records-insert-whitespace`).
 - Für Geo-Funktionen zusätzlich das geoip-Backend mit GeoIP-Datenbank und `edns-subnet-processing=yes`. Anleitung:
   [LUA- & Geo-Records](https://pdns-manager.gemtecgames.com/docs/features/lua-geo/).

@@ -46,9 +46,10 @@ test.describe('Export und NOTIFY', () => {
 
     await page.goto(zonePath(native))
     const nativeNotify = page.getByRole('button', { name: exact(t('zoneDetail.notifyButton')) })
-    await expect(nativeNotify).toBeDisabled()
-    await expect(page.locator('span[title]').filter({ has: nativeNotify }))
-      .toHaveAttribute('title', t('zoneDetail.notifyUnsupportedKind', { kind: 'Native' }))
+    await expect(nativeNotify).toBeEnabled()
+    await nativeNotify.click()
+    await expect(page.getByText(t('zoneDetail.notifySuccess', { zone: bare(native), server: 'ns1' }), { exact: false }))
+      .toBeVisible()
   })
 
   test('Lese-Nutzer: Export erlaubt, NOTIFY gesperrt', async ({ adminApi, openAs }) => {

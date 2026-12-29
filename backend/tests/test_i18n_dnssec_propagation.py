@@ -332,7 +332,8 @@ CASES = [
          "unbekannte Version).", json={"published": False}),
     Case("rate_limit", _rate_limited, "GET", f"{D}/parent-ds", 429, _detail,
          "Zu viele DNS-Prüfungen – bitte in 17 Sekunden erneut versuchen.",
-         "Too many DNS checks – please try again in 17 s."),
+         "Too many DNS checks – please try again in 17 s.",
+         "Zu viele DNS-Prüfungen – bitte in 17 s erneut versuchen."),
     Case("key_tag", _nothing, "GET", f"{D}/dnskey-check", 422, _detail,
          "key_tag: höchstens 12 Werte zwischen 0 und 65535.", "key_tag: at most 12 values between 0 and 65535.",
          params={"key_tag": 70000}),
@@ -394,6 +395,11 @@ CASES = [
 ]
 
 
+def _straight(text):
+    """Die Oberflaeche zeigt eingesetzte Werte in „…“, die API ohne Sprachangabe wie bisher in '…'."""
+    return text.replace("„", "'").replace("“", "'")
+
+
 @pytest.mark.parametrize("case", CASES, ids=[c.name for c in CASES])
 def test_message_in_every_language(env, case):
     texts = {}
@@ -403,7 +409,7 @@ def test_message_in_every_language(env, case):
         assert r.status_code == case.status, r.text
         texts[language] = case.get(r.json())
     assert texts[None] == case.german
-    assert texts["de"] == (case.german_ui or case.german)
+    assert _straight(texts["de"]) == _straight(case.german_ui or case.german)
     assert texts["en"] == case.english
     for language in OTHERS:
         assert texts[language] not in (texts[None], texts["de"], texts["en"]), language
@@ -611,7 +617,7 @@ async def test_zone_create_error_is_translatable(env):
 @needs_message_response
 @pytest.mark.parametrize("language, enabled, unchanged, info", [
     (None, "DNSSEC für Zone 'example.com.' auf 'srv1' aktiviert", "Schlüssel 1: keine Änderung", "Trage den DS-Record"),
-    ("de", "DNSSEC für Zone 'example.com.' auf 'srv1' aktiviert", "Schlüssel 1: keine Änderung", "Trage den DS-Record"),
+    ("de", "DNSSEC für Zone „example.com.“ auf „srv1“ aktiviert", "Schlüssel 1: keine Änderung", "Trage den DS-Record"),
     ("en", "DNSSEC enabled for zone “example.com.” on “srv1”", "Key 1: no change", "Enter the DS record"),
     ("sr", "DNSSEC je omogućen za zonu „example.com.“ na „srv1“", "Ključ 1: bez izmene", "Unesite DS zapis"),
     ("hr", "DNSSEC je omogućen za zonu „example.com.” na „srv1”", "Ključ 1: bez promjene", "Unesite DS zapis"),

@@ -57,7 +57,7 @@
     "hu": "Csak rekordváltozások vonhatók vissza."
   },
   "Der Vorher-Zustand konnte damals nicht vollständig erfasst werden – Zurücksetzen ist nicht möglich.": {
-    "en": "The previous state could not be recorded completely at that time – it cannot be rolled back.",
+    "en": "The previous state could not be recorded completely at that time – this change cannot be rolled back.",
     "sr": "Prethodno stanje tada nije moglo u potpunosti da se zabeleži – poništavanje nije moguće.",
     "hr": "Prethodno stanje tada se nije moglo u potpunosti zabilježiti – poništavanje nije moguće.",
     "bs": "Prethodno stanje se tada nije moglo u potpunosti zabilježiti – poništavanje nije moguće.",
@@ -78,7 +78,7 @@
     "hu": "A bejegyzés csak SOA-, DNSSEC- vagy _acme-challenge-rekordokat érint; ezek nem vonhatók vissza."
   },
   "Die Zone wurde nach dieser Änderung endgültig gelöscht und neu angelegt – Zurücksetzen ist nicht möglich.": {
-    "en": "After this change the zone was permanently deleted and re-created – it cannot be rolled back.",
+    "en": "After this change the zone was permanently deleted and re-created – this change cannot be rolled back.",
     "sr": "Zona je nakon ove promene trajno obrisana i ponovo kreirana – poništavanje nije moguće.",
     "hr": "Zona je nakon ove promjene trajno izbrisana i ponovno stvorena – poništavanje nije moguće.",
     "bs": "Zona je nakon ove promjene trajno obrisana i ponovo kreirana – poništavanje nije moguće.",
@@ -96,7 +96,8 @@
     "sr": "Server je podešen na „Pisanje: Ne“",
     "hr": "Poslužitelj je postavljen na „Spremanje: Ne”",
     "bs": "Server je postavljen na „Spremanje: Ne“",
-    "hu": "A szerver „Mentés: Nem” beállítású"
+    "hu": "A szerver „Mentés: Nem” beállítású",
+    "de": "Der Server ist auf „Speichern: Nein“ gesetzt"
   },
   "Die Zone wurde seit dieser Änderung erneut geändert. Zurücksetzen würde neuere Änderungen überschreiben – mit force=true trotzdem ausführen.": {
     "en": "The zone has been changed again since this change. Rolling back would overwrite newer changes – use force=true to do it anyway.",

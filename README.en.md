@@ -77,7 +77,7 @@ This README gives a quick overview (installation, stack, troubleshooting). Insta
 - No multi-tenancy (no separate "customers"). If you need that, PowerDNS-Admin or a commercial solution is a better fit.
 - No built-in reverse proxy / no TLS – Caddy / nginx / Traefik / Cloudflare Tunnel in front of it does that.
 - No management of the PowerDNS geoip backend (YAML zones cannot be reached through the HTTP API) – geo answers are available through LUA records.
-- No automatic synchronisation between PowerDNS servers with separate databases; the propagation check shows differences.
+- No automatic synchronization between PowerDNS servers with separate databases; the propagation check shows differences.
 
 ---
 
@@ -173,7 +173,7 @@ webserver-allow-from=127.0.0.1,192.0.2.0/24   # address(es) the panel connects f
 Then run `sudo systemctl restart pdns`. Three things that often cost time (details in [INSTALL.en.md → Connecting PowerDNS](INSTALL.en.md#connecting-powerdns)):
 
 - **PowerDNS on the same server:** do not enter `localhost` in the panel but the address of the server, and add the Docker network to `webserver-allow-from` (usually `172.16.0.0/12`).
-- **LUA and geo records:** `enable-lua-records=yes`, from PowerDNS 5.1 on also `enable-lua-record-updates=yes`, on the secondaries as well. Add the second line **only from 5.1 on**, older versions do not start with it. Restart PowerDNS afterwards.
+- **LUA and geo records:** `enable-lua-records=yes`, from PowerDNS 5.1 on also `enable-lua-record-updates=yes`, on the secondaries as well. Add the second line **only from 5.1 on**, older versions fail to start if it is set. Restart PowerDNS afterwards.
 - **Before upgrading to PowerDNS 5.1:** use `sudo pdnsutil check-all-zones` to look for records that PowerDNS cannot read ([checklist](INSTALL.en.md#before-upgrading-powerdns-to-51)).
 
 ---
@@ -295,7 +295,7 @@ New installations can only be reached on the server itself. `./setup.sh --print-
 
 ### Compose reports "DB_PASSWORD fehlt in der .env / is missing in .env – ./setup.sh"
 
-Without passwords the database is not initialised. Solution:
+Without passwords the database is not initialized. Solution:
 
 ```bash
 ./setup.sh                          # creates a complete .env
@@ -388,7 +388,7 @@ Currently included: German, English, Serbian, Croatian, Bosnian, Hungarian. More
 2. Add an entry to `LANGUAGES` in `frontend/src/i18n.js` (code, label, flag emoji) – the file is then loaded automatically.
 3. Add the code to `PROFILE_LANGUAGES` in `backend/app/routers/auth.py` so that the language can be saved in the profile.
 4. For emails, add the code to `SUPPORTED_LANGS` in `backend/app/services/email_templates.py` and an entry to every text table in that file.
-5. For server messages, add the code to `LANGUAGES` in `backend/app/i18n/core.py` and extend the catalogues in `backend/app/i18n/catalog/`. If a translation is missing, the English text appears.
+5. For server messages, add the code to `LANGUAGES` in `backend/app/i18n/core.py` and extend the catalogs in `backend/app/i18n/catalog/`. If a translation is missing, the English text appears.
 6. `cd frontend && npm run check:locales -- --strict` and, in the folder `backend`, `pytest tests/test_i18n_messages.py` have to pass without errors, then open the PR.
 
 ### Maintaining translations

@@ -7,7 +7,7 @@ The [README](README.en.md) gives a quick overview, detailed feature guides are o
 [pdns-manager.gemtecgames.com](https://pdns-manager.gemtecgames.com/en/).
 
 > **Updating from 2.x to 3.0?** Please read the section [Upgrading from 2.x to 3.0](#upgrading-from-2x-to-30) first.
-> On its first start 3.0 encrypts all stored secrets, it changes some API behaviour, and it only allows a downgrade to
+> On its first start 3.0 encrypts all stored secrets, it changes some API behavior, and it only allows a downgrade to
 > 2.4.x with a dump taken beforehand or after `prepare-downgrade`.
 
 ## Contents
@@ -21,7 +21,7 @@ The [README](README.en.md) gives a quick overview, detailed feature guides are o
 - [Security checklist](#security-checklist)
 - [HTTPS with a reverse proxy](#https-with-a-reverse-proxy)
 - [Connecting PowerDNS](#connecting-powerdns)
-- [Customising Docker Compose](#customising-docker-compose)
+- [Customizing Docker Compose](#customizing-docker-compose)
 - [Monitoring](#monitoring)
 - [Updates](#updates)
 - [Upgrading from 2.x to 3.0](#upgrading-from-2x-to-30)
@@ -186,9 +186,11 @@ ssh -L 5380:127.0.0.1:5380 <user>@<server>
 
 Keep the window open and open http://localhost:5380 on your own computer.
 
-If you did the initial setup through the tunnel, the panel remembers `http://localhost:5380` as its public base URL. As
-soon as it runs at a permanent address, enter that address under **Settings → Profile → Public base URL** (e.g.
-`https://dns.example.com`), otherwise links in emails point to `localhost`.
+After an initial setup through the tunnel, the public base URL is still empty. As soon as the panel runs at a permanent
+address, enter that address under **Settings → Profile → Public base URL** (e.g. `https://dns.example.com`). Without it,
+the panel sends no password reset emails, and SSO through OIDC cannot be switched on. Up to 3.0.1,
+`http://localhost:5380` was stored here; in that case the log shows a warning at startup, and the address needs to be
+corrected as well.
 
 ### Through a LAN or VPN address
 
@@ -230,7 +232,7 @@ the server, set up the [shared network](#where-does-the-proxy-run) first.
 You set the variables of the first tables in `.env`; `compose.yaml` passes exactly these on to the containers. Please do
 not edit `compose.yaml` itself – local changes to versioned files make `./update.sh` fail at `git checkout`. Variables
 that `compose.yaml` does not pass on can be set in a `compose.override.yaml` (see
-[Customising Docker Compose](#customising-docker-compose)). After a change to `.env`, `docker compose up -d` is enough.
+[Customizing Docker Compose](#customizing-docker-compose)). After a change to `.env`, `docker compose up -d` is enough.
 
 **Database and ports**
 
@@ -397,7 +399,7 @@ docker compose up -d
 ```
 
 Afterwards: enter the PowerDNS API keys again under **Settings → DNS servers** and compare the zones of these servers
-with the others (the "Propagation" tab of a zone shows differences; there is no automatic synchronisation), set the SMTP
+with the others (the "Propagation" tab of a zone shows differences; there is no automatic synchronization), set the SMTP
 password and the captcha secret again, enter the webhooks again and enable them (they get disabled), set the SSO secrets
 and the Prometheus token again. Affected users set up 2FA again.
 
@@ -680,7 +682,7 @@ secondaries:
 
 ```ini
 enable-lua-records=yes
-enable-lua-record-updates=yes   # ONLY from PowerDNS 5.1 on, older versions do not start with this line
+enable-lua-record-updates=yes   # ONLY from PowerDNS 5.1 on, older versions fail to start if it is set
 ```
 
 Then restart PowerDNS (`sudo systemctl restart pdns`).
@@ -691,7 +693,7 @@ Then restart PowerDNS (`sudo systemctl restart pdns`).
   4.9 and 5.0; there, changes are allowed without it.
 - **Settings → DNS options → LUA records** shows the version of each server and whether it accepts changes. There you
   also decide who may create LUA records (default: administrators only).
-- It is best to store LUA code as one text part. If it consists of several `"…"` parts, PowerDNS 4.9 inserts a space
+- It is best to store Lua code as one text part. If it consists of several `"…"` parts, PowerDNS 4.9 inserts a space
   between them, from 5.0 on it no longer does (`lua-records-insert-whitespace`).
 - Geo functions also need the geoip backend with a GeoIP database and `edns-subnet-processing=yes`. Guide:
   [LUA & geo records](https://pdns-manager.gemtecgames.com/en/docs/features/lua-geo/).
@@ -723,7 +725,7 @@ PowerDNS 5.1 checks records more strictly than earlier versions. Beforehand:
 After the upgrade (to 5.1.8 or newer):
 
 1. If you use LUA records, now add `enable-lua-record-updates=yes` on all servers, including the secondaries (see
-   [LUA records](#lua-records)), and restart PowerDNS. Not earlier: the old version does not start with it.
+   [LUA records](#lua-records)), and restart PowerDNS. Not earlier: the old version fails to start if it is set.
 2. In the panel, run **Settings → DNS servers → Test connection** and open a few zones.
 
 ### Adding a server in the panel
@@ -738,7 +740,7 @@ changes, the API key has to be entered again.
 
 ---
 
-## Customising Docker Compose
+## Customizing Docker Compose
 
 Your own changes belong in a `compose.override.yaml` in the project folder. Docker Compose reads it automatically in
 addition to `compose.yaml`; `./update.sh` leaves it untouched.
