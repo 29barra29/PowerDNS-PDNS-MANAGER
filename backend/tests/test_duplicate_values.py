@@ -116,6 +116,23 @@ def test_changing_one_copy_keeps_the_other(panel):  # noqa: F811
 
 
 @pytest.mark.parametrize("version", [V49, V50, V51])
+@pytest.mark.parametrize("order", [1, -1])
+def test_disabled_copy_does_not_take_the_active_value_with_it(panel, version, order):  # noqa: F811
+    """Derselbe Wert aktiv und deaktiviert (direkt in der Datenbank): das deaktivierte Exemplar loeschen oder aendern."""
+    p = panel(version)
+    values = ["192.0.2.1", ("192.0.2.1", True)][::order]
+    p.add_zone(mixed_rr(WWW, "A", *values))
+    assert delete(p, WWW, "A", "192.0.2.1").status_code == 200
+    assert p.stored(WWW, "A") == [("192.0.2.1", False)]
+    p.add_zone(mixed_rr(WWW, "A", *values))
+    assert update(p, WWW, "A", "192.0.2.1", "192.0.2.2", disabled=True).status_code == 200
+    assert sorted(p.stored(WWW, "A")) == [("192.0.2.1", False), ("192.0.2.2", True)]
+    p.add_zone(mixed_rr(WWW, "A", *values))  # umgekehrt: den aktiven Wert aendern
+    assert update(p, WWW, "A", "192.0.2.1", "192.0.2.2").status_code == 200
+    assert sorted(p.stored(WWW, "A")) == [("192.0.2.1", True), ("192.0.2.2", False)]
+
+
+@pytest.mark.parametrize("version", [V49, V50, V51])
 @pytest.mark.parametrize("disabled", [False, True])
 def test_editing_into_an_existing_value_is_still_refused(panel, version, disabled):  # noqa: F811
     """Ein Doppel, das erst durch die Aenderung entsteht, meldet PowerDNS wie bisher; geschrieben wird nichts."""

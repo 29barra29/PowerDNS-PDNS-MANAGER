@@ -599,6 +599,19 @@ def create_builder(name: str, rtype: str, ttl: int, records: Iterable[Any]) -> R
     return build
 
 
+def _find_copy(records: list[dict], rtype: str, content: str, origin: str, *, disabled: bool) -> Optional[int]:
+    """:func:`find_value`; steht der Wert woertlich zweimal da, das Exemplar mit diesem ``disabled``.
+
+    Die Anfrage kann beide nicht unterscheiden. Traefe sie immer das erste, naehme das Loeschen oder Aendern des
+    deaktivierten Exemplars dem aktiven die Antwort.
+    """
+    hit = find_value(records, rtype, content, origin)
+    if hit is None:
+        return None
+    return next((i for i, r in enumerate(records)
+                 if r["content"] == records[hit]["content"] and r["disabled"] == disabled), hit)
+
+
 def _replace_value(existing: list[dict], hit: int, new_content: str, disabled: bool, name: str,
                    rtype: str) -> list[dict]:
     """Bestand mit ``new_content`` an der Stelle ``hit``; doppelte Werte wie in :func:`update_builder` beschrieben."""
@@ -629,12 +642,12 @@ def update_builder(name: str, rtype: str, old_content: str, new_content: str, tt
 
     Doppelte Werte (``merge_equal_values``): bleibt der Wert selbst gleich (TTL, aktiv/deaktiviert), gilt die Aenderung
     fuer alle seine Exemplare; war das bearbeitete schon deaktiviert, bleibt ein aktives Doppel aktiv. Ein neuer Wert
-    ersetzt nur das bearbeitete Exemplar."""
+    ersetzt nur das bearbeitete Exemplar (:func:`_find_copy`)."""
 
     def build(server_name: str, zone_json: dict) -> Optional[list[dict]]:
         rr = _find_rrset(zone_json, name, rtype)
         existing = [_item(r) for r in ((rr or {}).get("records") or [])]
-        hit = find_value(existing, rtype, old_content, _origin_of(zone_json, name))
+        hit = _find_copy(existing, rtype, old_content, _origin_of(zone_json, name), disabled=bool(disabled))
         found = hit is not None
         updated = _replace_value(existing, hit, new_content, bool(disabled), name, rtype) if found else []
         if (rtype or "").upper() == "SOA" and existing and not found:
@@ -655,6 +668,7 @@ def delete_rrsets(name: str, rtype: str) -> list[dict]:
 def delete_builder(name: str, rtype: str, content: Optional[str] = None) -> RRsetBuilder:
     """Loeschen: mit ``content`` nur diesen Wert entfernen (fehlt er -> ``None``; letzter Wert ->
     DELETE; TTL, disabled-Flags und Kommentare bleiben), ohne ``content`` das ganze RRset (DELETE).
+    Steht der Wert zweimal da, geht ein Exemplar weg, das deaktivierte zuerst (:func:`_find_copy`).
     Aufrufer setzen ``success_status="deleted"``."""
 
     def build(server_name: str, zone_json: dict) -> Optional[list[dict]]:
@@ -663,11 +677,11 @@ def delete_builder(name: str, rtype: str, content: Optional[str] = None) -> RRse
         rr = _find_rrset(zone_json, name, rtype)
         if rr is None:
             return None
-        records = rr.get("records") or []
-        hit = find_value(records, rtype, content, _origin_of(zone_json, name))
+        records = [_item(r) for r in rr.get("records") or []]
+        hit = _find_copy(records, rtype, content, _origin_of(zone_json, name), disabled=True)
         if hit is None:
             return None
-        remaining = merge_equal_values(rtype, [_item(r) for i, r in enumerate(records) if i != hit], name=name)
+        remaining = merge_equal_values(rtype, [r for i, r in enumerate(records) if i != hit], name=name)
         if not remaining:
             return delete_rrsets(name, rtype)
         replace = {
