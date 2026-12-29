@@ -195,6 +195,12 @@ def test_rejected_api_key_does_not_end_the_session(world, method, path, body):
         assert r.status_code in (200, 502, 503), r.text
 
 
+def test_rejected_api_key_is_named(world):
+    world.exc = 401
+    r = call(world.http("user"), "GET", f"/records/ns1/{Z}", None)
+    assert r.status_code == 502 and "hat den API-Key abgelehnt (HTTP 401)" in r.text and HOST not in r.text
+
+
 def test_message_is_translated(world):
     http = world.http("user")
     entry = core.CATALOG["Cannot connect to PowerDNS server '{server}'"]

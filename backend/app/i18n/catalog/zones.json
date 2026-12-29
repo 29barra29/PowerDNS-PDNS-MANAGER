@@ -601,5 +601,13 @@
     "hr": "Statistika poslužitelja nije dostupna s API tokenom koji je ograničen na zone",
     "bs": "Statistika servera nije dostupna s API tokenom koji je ograničen na zone",
     "hu": "A szerverstatisztika nem érhető el zónákra korlátozott API-tokennel"
+  },
+  "PowerDNS auf Server '{server}' hat den API-Key abgelehnt (HTTP {status}). Den Key unter Einstellungen → DNS-Server mit api-key in der pdns.conf vergleichen.": {
+    "de": "PowerDNS auf Server „{server}“ hat den API-Key abgelehnt (HTTP {status}). Den Key unter Einstellungen → DNS-Server mit api-key in der pdns.conf vergleichen.",
+    "en": "PowerDNS on server “{server}” rejected the API key (HTTP {status}). Compare the key under Settings → DNS servers with api-key in pdns.conf.",
+    "sr": "PowerDNS na serveru „{server}“ je odbio API ključ (HTTP {status}). Uporedite ključ u meniju Podešavanja → DNS serveri sa api-key u pdns.conf.",
+    "hr": "PowerDNS na poslužitelju „{server}” odbio je API ključ (HTTP {status}). Usporedite ključ u izborniku Postavke → DNS poslužitelji s api-key u pdns.conf.",
+    "bs": "PowerDNS na serveru „{server}“ je odbio API ključ (HTTP {status}). Uporedite ključ u meniju Postavke → DNS serveri sa api-key u pdns.conf.",
+    "hu": "A(z) „{server}” szerveren futó PowerDNS elutasította az API-kulcsot (HTTP {status}). Vesd össze a Beállítások → DNS-szerverek alatti kulcsot a pdns.conf api-key értékével."
   }
 }

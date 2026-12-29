@@ -503,6 +503,15 @@ async def test_scan_limit_scope_and_errors(many, fake_db, admin, monkeypatch):
     assert [e["server"] for e in res["errors"]] == ["ns2"] and len(res["zones"]) == 2
 
 
+@pytest.mark.parametrize("status, text, answer", [
+    (500, "Parsing record content (try 'pdnsutil check-zone'): unable to parse", 422),  # PowerDNS bis 5.0
+    (500, "irgendetwas", 502), (401, "Unauthorized", 502)])
+def test_read_error_names_the_cause(status, text, answer):
+    err = svc._pdns_read_error(PowerDNSAPIError(status, text, "ns1"), "ns1", Z)
+    assert err.status_code == answer
+    assert (err.message == svc.MSG_PDNS_UNAVAILABLE) is (text == "irgendetwas")
+
+
 async def _failing_list(timeout=30.0):
     raise PowerDNSAPIError(503, "nicht erreichbar", "ns2")
 

@@ -46,7 +46,7 @@ from app.models.models import ServerConfig, ZoneTemplate
 from app.routers.zones import hostmaster_rname
 from app.services import fanout, webhook_outbox
 from app.services.audit import write_audit
-from app.services.pdns_client import PowerDNSAPIError, pdns_error_text, pdns_manager
+from app.services.pdns_client import CODE_RECORD_UNREADABLE, PowerDNSAPIError, pdns_error_text, pdns_manager
 from app.services.record_history import PrimaryCapture, describe_change, rr_key, webhook_changes
 
 logger = logging.getLogger(__name__)
@@ -107,8 +107,8 @@ class SoaRepairError(Exception):
         self.audit_text = audit_text or message
 
 
-def _pdns_failure(exc: PowerDNSAPIError) -> SoaRepairError:
-    return SoaRepairError(exc.http_status, pdns_error_text(exc, caller=True), CODE_PDNS,
+def _pdns_failure(exc: PowerDNSAPIError, status: Optional[int] = None) -> SoaRepairError:
+    return SoaRepairError(status or exc.http_status, pdns_error_text(exc, caller=True), CODE_PDNS,
                           audit_text=pdns_error_text(exc, audit=True))
 
 
@@ -349,6 +349,8 @@ def _client(server_name: str):
 def _pdns_read_error(exc: PowerDNSAPIError, server_name: str, zone_norm: str) -> SoaRepairError:
     if fanout.zone_not_found_for(exc):
         return SoaRepairError(404, MSG_ZONE_MISSING.format(zone=zone_norm, server=server_name), CODE_ZONE_MISSING)
+    if exc.code == CODE_RECORD_UNREADABLE:  # bis 5.0 meldet PowerDNS dafuer 500, erreichbar ist es trotzdem
+        return _pdns_failure(exc, 422)
     if exc.status_code >= 500:
         return SoaRepairError(502, MSG_PDNS_UNAVAILABLE, CODE_PDNS)
     return _pdns_failure(exc)

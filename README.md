@@ -396,7 +396,7 @@ Hier die letzten Releases. Komplette Historie: [GitHub Releases](https://github.
 
 **Datenverlust behoben**
 
-- **Gleichzeitige Änderungen:** Haben zwei Personen, Skripte oder Tokens zur selben Zeit Werte mit demselben Namen und Typ geändert, konnte einer der Werte verloren gehen, obwohl das Panel beide Änderungen bestätigt hat. Das betraf alle PowerDNS-Versionen und auch Let's-Encrypt-Prüfungen für Domain und Wildcard zugleich. Änderungen an derselben Zone laufen jetzt je Server nacheinander.
+- **Gleichzeitige Änderungen:** Haben zwei Personen, Skripte oder Tokens zur selben Zeit Werte mit demselben Namen und Typ geändert, konnte einer der Werte verloren gehen, obwohl das Panel beide Änderungen bestätigt hat. Das betraf alle PowerDNS-Versionen und auch Let's-Encrypt-Prüfungen für Domain und Wildcard zugleich. Änderungen an derselben Zone laufen jetzt je Server nacheinander, auch beim Zurücksetzen aus dem Verlauf, bei der PTR-Pflege und bei DynDNS.
 - **Deaktivierte Werte bei PowerDNS 4.9:** In 3.0.0 und 3.0.1 gingen **deaktivierte Werte** eines Records verloren, wenn man über das Panel oder die API einen anderen Wert mit demselben Namen und Typ angelegt, geändert oder gelöscht hat – aber nur bei PowerDNS 4.9 (ältere Versionen sind nicht geprüft). Grund: 4.9 lässt deaktivierte Werte in der gefilterten Abfrage weg, die das Panel seit 3.0.0 nutzt. Ab 3.0.2 bleiben sie erhalten. PowerDNS 5.0 und 5.1 waren nicht betroffen.
 - Diesen zweiten Verlust hat das Panel nicht bemerkt, er steht deshalb nicht als Löschung im Verlauf. Wurde der Wert im Panel angelegt oder deaktiviert, findest du im Tab **Verlauf** der Zone den Eintrag dazu und kannst ihn danach neu eintragen.
 
@@ -431,6 +431,8 @@ Hier die letzten Releases. Komplette Historie: [GitHub Releases](https://github.
 - **Vorlagen** folgen denselben Regeln wie der Record-Dialog (TXT ohne Anführungszeichen, `mail` wird zu `mail.<Zone>`, MX ohne Priorität bekommt 10). Einträge, die beim Anlegen einer Zone scheitern, werden mit Grund aufgelistet.
 - **Mehrere Server:** Hat ein weiterer Server den bisherigen Wert nicht, erscheint eine Warnung; bisher wurde er still übersprungen.
 - **NOTIFY** geht jetzt auch für Zonen vom Typ Native, und Domains mit Punycode-Endung (z. B. `.xn--p1ai`) werden angenommen.
+- **Falscher API-Key eines PowerDNS-Servers:** Das Panel sprang dabei zur Anmeldung, als wäre die Sitzung abgelaufen. Jetzt nennt es den Server und die Ursache.
+- **Verbindung testen:** Trennt PowerDNS die Verbindung, weil die Adresse des Panels in `webserver-allow-from` fehlt, steht das jetzt in der Meldung statt „Unbekannter Fehler“.
 - **Interne Adressen:** Ist ein PowerDNS-Server nicht erreichbar, sehen nur noch Admins seine Adresse in der Fehlermeldung.
 - **Oberfläche:** Alle Reiter der Einstellungen sind auch auf schmalen Bildschirmen erreichbar, abgeschnittene Felder in allen Sprachen sind behoben, Auswahlfelder und Datumsfelder passen zum dunklen Design, und der Tastaturfokus ist überall sichtbar.
 - **Datenbank-Host:** Hing das Backend in einem gemeinsamen Proxy-Netz mit einem fremden Container namens `mariadb`, konnte es sich mit der falschen Datenbank verbinden.
@@ -441,6 +443,7 @@ Hier die letzten Releases. Komplette Historie: [GitHub Releases](https://github.
 **Bekannte Grenzen**
 
 - Namen mit maskiertem Punkt oder Leerzeichen in Record-Werten (z. B. `max\.muster.example.com.` als SOA-Hostmaster) würde PowerDNS 5.1 beim Speichern verändern. Das Panel lehnt solche Änderungen dort ab, statt den Namen zu beschädigen.
+- Setzt jemand einen Record zurück, während ihn jemand anderes über einen **anderen** Server ändert, können die Server danach unterschiedliche Werte haben. Der Tab **Propagation** zeigt das.
 - Mit PowerDNS 4.9 dauert das Speichern in sehr großen Zonen etwas länger (bei 20.000 Records rund 1 statt 0,3 Sekunden), weil nur die ganze Zone auch deaktivierte Werte zeigt.
 
 **API**
@@ -448,6 +451,7 @@ Hier die letzten Releases. Komplette Historie: [GitHub Releases](https://github.
 - `POST /zones/import` liefert **4xx oder 502** mit `detail.code = zone_import_failed` und den Gründen je Server in `detail.results`, wenn kein Server die Zone importiert oder schon hatte. Teilerfolge bleiben 200. `nameservers` darf leer sein, wenn die Datei NS-Records enthält.
 - `POST /zones` liefert ebenso **4xx oder 502** mit `detail.code = zone_create_failed`, wenn die Zone auf keinem Server angelegt wurde.
 - Unbekannter Server beim Schreiben von Records: **404** (vorher 403). `DELETE` ohne `content` löscht auch einen Record, den PowerDNS nicht lesen kann.
+- Lehnt ein PowerDNS-Server den API-Key ab, antwortet das Panel mit **502** statt 401. Ein 401 heißt damit immer: nicht am Panel angemeldet.
 - Ist ein PowerDNS-Server nicht erreichbar, ist `detail` jetzt ein Objekt mit `message` und `code = pdns_unreachable` (vorher Text).
 - Neuer optionaler Header `X-UI-Language` (`de`, `en`, `sr`, `hr`, `bs`, `hu`) für die Sprache der Meldungen. **Ohne ihn ändert sich für bestehende Skripte nichts.** Fehler bitte weiter über Statuscode und `code` auswerten, nicht über den Text.
 - Neue Codes: `lua_updates_disabled` (409), `zone_record_unreadable`, `name_escape_unsupported`. Der LUA-Status je Server hat die Felder `version` und `record_updates`, die Import-Vorschau `lua_updates_blocked`.

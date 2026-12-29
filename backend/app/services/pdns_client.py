@@ -754,6 +754,10 @@ class PowerDNSAPIError(Exception):
     def user_message(self) -> str:
         """Text fuer den Nutzer: bei bekannten Ursachen deutsch mit Abhilfe, sonst ``pdns_message``."""
         code = self.code
+        if self.status_code in (401, 403):  # PowerDNS schreibt nur "Unauthorized"
+            return M("PowerDNS auf Server '{server}' hat den API-Key abgelehnt (HTTP {status}). Den Key unter "
+                     "Einstellungen → DNS-Server mit api-key in der pdns.conf vergleichen.",
+                     server=self.server, status=self.status_code)
         if code == CODE_LUA_UPDATES_DISABLED:
             others = [m[:PDNS_MESSAGE_MAX] for m in self.messages[1:] if not _is_lua_refusal(m)][:PDNS_ERRORS_MAX]
             text = lua_updates_disabled_text(self.server)
@@ -828,7 +832,8 @@ def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
     """PowerDNS-Fehler als HTTP-Antwort: lesbarer Text, bei bekannten Ursachen ein Objekt mit ``code``.
 
     ``lua_updates_disabled`` -> 409, unlesbarer Record -> 422 (bis 5.0 meldet PowerDNS dafuer 500), sonst der Status von
-    PowerDNS (:attr:`PowerDNSAPIError.http_status`). ``extra`` ergaenzt das Objekt. Die Adresse des Servers steht nur in Antworten an Admins.
+    PowerDNS (:attr:`PowerDNSAPIError.http_status`). ``extra`` ergaenzt das Objekt. Die Adresse des Servers steht nur
+    in Antworten an Admins.
     """
     code = exc.code
     status = exc.http_status

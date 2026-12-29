@@ -44,7 +44,8 @@ einmal neu angelegt (wenige Sekunden, die Daten bleiben).
   or newer, and large bulk changes no longer freeze the panel.
 - **API:** `POST /api/v1/zones` and `POST /api/v1/zones/import` now return an error status (4xx or 502, codes
   `zone_create_failed` and `zone_import_failed`) if it did not work on any server; they used to return 200. An unknown
-  server when writing records gives 404 instead of 403. If a PowerDNS server cannot be reached, `detail` is now an
+  server when writing records gives 404 instead of 403. If a PowerDNS server rejects its API key, the panel answers 502
+  instead of 401. If a PowerDNS server cannot be reached, `detail` is now an
   object with `message` and `code` (`pdns_unreachable`) instead of a text. The new optional header `X-UI-Language`
   selects the language of messages; without it nothing else changes for existing scripts.
 
