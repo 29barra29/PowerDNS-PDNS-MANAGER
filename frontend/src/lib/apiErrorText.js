@@ -46,7 +46,7 @@ export function apiErrorText(err, t) {
     if (typeof err === 'string') return translateLuaDenied(err, t)
     const detail = errorDetail(err)
     const fallback = err.message || String(err)
-    const server = detail.server || err.payload?.server || ''
+    const server = detail.server || err.payload?.server || err.server || ''
     switch (errorCode(err)) {
         case 'lua_updates_disabled':
             return server ? t('lua.updatesDisabledError', { server }) : fallback

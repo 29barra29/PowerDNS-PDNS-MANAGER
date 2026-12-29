@@ -11,6 +11,7 @@ import {
     visibleNoteCodes,
 } from '../propagationModel.js'
 import { apiErrorText } from '../../lib/apiErrorText.js'
+import { decodeRecordContent } from '../../lib/dnsText.js'
 
 // Tab "Propagation" der Zonenansicht (F12 §2.1/§6.5, Plan B.14; Workstream WS-F12F13-FE).
 // Fuer alle, die die Zone sehen (Backend prueft Lesezugriff). Der Tab wird bei jedem Oeffnen neu gemountet
@@ -384,7 +385,7 @@ function RecordValues({ row, t }) {
                 ? <div className="text-xs text-text-muted italic">{t('propagation.recordEmpty')}</div>
                 : (
                     <ul className="font-mono text-xs text-text-secondary break-all space-y-0.5">
-                        {cell.values.map((v, i) => <li key={`${i}:${v}`}>{v}</li>)}
+                        {cell.values.map((v, i) => <li key={`${i}:${v}`}>{decodeRecordContent('', v)}</li>)}
                     </ul>
                 )}
             {badge}
