@@ -19,6 +19,7 @@ Compose-Projekt `pdnsmgr-e2e` und beruehrt eine parallel laufende Produktion nic
 | `pdns.d/` | versionsabhaengige PowerDNS-Einstellungen, siehe [PowerDNS-Versionen](#powerdns-versionen) |
 | `checks/` | Check-Framework (`__init__.py`), Basis-Checks (`base.py`), Feature-Checks je Workstream, [ctx-API](checks/README.md) |
 | `ui/` | UI-Smoke-Tests (Playwright/Chromium im Container gegen den E2E-Stack), Start ueber `run-e2e.sh --ui`; Details in [ui/README.md](ui/README.md) |
+| `screenshots/` | Produktbilder fuer `docs/screenshots/` auf Deutsch und Englisch, eigenes Compose-Projekt, siehe [Produktbilder](#produktbilder) |
 
 ## Sicherheit: Produktion nicht beruehren
 
@@ -109,6 +110,38 @@ gesteuert; `git clone` holt ein oertliches Repo, das aus dem Arbeitsstand gebaut
 es wird kein Port geoeffnet. Ist Docker Compose installiert, liest zusaetzlich `docker compose config` (braucht keinen
 Daemon) die erzeugte `.env` mit Sonderzeichen. Jeder Fall prueft nebenbei, dass die Ausgabe nur in der gewaehlten Sprache
 erscheint. Neue Frage oder neuer Weg in einem der drei Skripte: hier einen Fall ergaenzen.
+
+## Produktbilder
+
+```bash
+scripts/e2e/screenshots/run.sh                              # alle Bilder in beiden Sprachen neu (rund 2 Minuten + Build)
+scripts/e2e/screenshots/run.sh --lang en --only history     # ein Bild
+scripts/e2e/screenshots/run.sh --lang de --keep --out /tmp/bilder  # Umgebung stehen lassen, danach beliebig oft:
+scripts/e2e/screenshots/run.sh --lang de --reuse --only zones --out /tmp/bilder
+scripts/e2e/screenshots/run.sh --down                       # Abbau
+```
+
+Der Lauf baut das Image aus dem Checkout, startet je Sprache eine frische Umgebung, legt eine Beispielfirma an und
+schreibt `docs/screenshots/<bild>.<sprache>.webp` (2160x1350 Pixel, hoechstens 250 KB). Nach Aenderungen an Oberflaeche,
+Texten oder `VERSION` (steht in der Seitenleiste) neu aufnehmen und **jedes Bild ansehen**.
+
+| Datei | Zweck |
+|---|---|
+| `run.sh` | Ablauf und Optionen (`--help`) |
+| `compose.shots.yaml` | MariaDB, ns1/ns2 (schreibbar, eigene Datenbank), ns3 (Secondary, im Panel nur lesend), Backend |
+| `data.js` | Namen, Zonen und Texte je Sprache; nur Dokumentationswerte (`example.*`, 192.0.2.0/24, 2001:db8::/32) |
+| `seed.js` | legt die Daten ueber die Panel-API mit drei Konten an und datiert Protokoll und Serials zurueck |
+| `shoot.js` | ein Eintrag in `SHOTS` je Bild; bricht ab bei Fehlermeldung, Ladeanzeige oder Fehler in der Browser-Konsole |
+| `resolver.py` | Stellvertreter fuer die oeffentlichen Resolver |
+
+- **Isolation:** Projekt `pdnsmgr-shots`, Container `pdnsmgr-shots-*`, kein Host-Port, Netz ohne Internet, eigener Lock
+  neben dem E2E-Lauf, zufaellige Zugangsdaten je Lauf. Das Docker-Netz belegt waehrend des Laufs 192.0.2.0/24
+  (Dokumentationsbereich, im Internet nicht vergeben).
+- **Propagation:** Die drei Nameserver antworten wirklich unter den Adressen aus der Beispielzone. Die Zeilen 1.1.1.1,
+  8.8.8.8 und 9.9.9.9 sind nachgestellt: `resolver.py` traegt diese Adressen nur im Netzwerk-Namensraum des Backends und
+  reicht Antworten von ns1 weiter.
+- **Neues Bild:** Eintrag in `SHOTS`, Selektoren ueber `t('…')` aus den Sprachdateien, neue Beispieltexte in `data.js` in
+  beiden Sprachen.
 
 ## Ablauf im Detail
 

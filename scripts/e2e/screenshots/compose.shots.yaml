@@ -1,0 +1,175 @@
+# Umgebung fuer die Produktbilder (docs/screenshots), unabhaengig von Produktion und E2E-Lauf.
+#
+# NUR ueber run.sh benutzen (setzt Projektname, Variablen, Lock und Kapazitaets-Slot).
+#
+# - Eigenes Projekt: Container pdnsmgr-shots-*, Netz pdnsmgr-shots-net, Volumes pdnsmgr-shots_*. Kein Host-Port.
+# - Netz "internal": kein Weg ins Internet. Es nutzt den Dokumentationsbereich 192.0.2.0/24 (RFC 5737), damit die
+#   Nameserver unter den Adressen antworten, die auch in den Beispielzonen stehen (ns1 = 192.0.2.11 usw.). So liefert
+#   die Propagation-Pruefung echte Antworten der drei PowerDNS-Server.
+# - resolvers: Stellvertreter fuer die oeffentlichen Resolver, siehe resolver.py.
+name: pdnsmgr-shots
+
+x-pdns: &pdns
+  image: powerdns/pdns-auth-51:latest
+  restart: "no"
+  mem_limit: 256m
+  cpus: 0.5
+  healthcheck:
+    test: ["CMD", "pdns_control", "rping"]
+    interval: 2s
+    timeout: 5s
+    retries: 60
+
+services:
+  db:
+    image: mariadb:11
+    container_name: pdnsmgr-shots-db
+    restart: "no"
+    networks: [shots]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${SHOTS_DB_PASSWORD:?run.sh benutzen}
+      MARIADB_DATABASE: dns_manager
+      MARIADB_USER: dns_admin
+      MARIADB_PASSWORD: ${SHOTS_DB_PASSWORD:?run.sh benutzen}
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+  # ns1 und ns2: zwei schreibbare Server mit eigener Datenbank (Fan-out des Panels)
+  ns1:
+    <<: *pdns
+    container_name: pdnsmgr-shots-ns1
+    command: ["--api-key=${SHOTS_PDNS_KEY:?run.sh benutzen}"]
+    networks:
+      shots:
+        ipv4_address: 192.0.2.11
+    volumes: &pdns-primary
+      - ../pdns.conf:/etc/powerdns/pdns.d/10-e2e.conf:ro
+      - ../pdns.d/51.conf:/etc/powerdns/pdns.d/20-version.conf:ro
+      - ./pdns.primary.conf:/etc/powerdns/pdns.d/30-shots.conf:ro
+
+  ns2:
+    <<: *pdns
+    container_name: pdnsmgr-shots-ns2
+    command: ["--api-key=${SHOTS_PDNS_KEY:?run.sh benutzen}"]
+    networks:
+      shots:
+        ipv4_address: 192.0.2.12
+    volumes: *pdns-primary
+
+  # ns3: Secondary per AXFR von ns1, im Panel nur lesend
+  ns3:
+    <<: *pdns
+    container_name: pdnsmgr-shots-ns3
+    command: ["--api-key=${SHOTS_PDNS_KEY:?run.sh benutzen}"]
+    networks:
+      shots:
+        ipv4_address: 192.0.2.13
+    volumes:
+      - ../pdns.conf:/etc/powerdns/pdns.d/10-e2e.conf:ro
+      - ../pdns.d/51.conf:/etc/powerdns/pdns.d/20-version.conf:ro
+      - ./pdns.secondary.conf:/etc/powerdns/pdns.d/30-shots.conf:ro
+
+  backend:
+    image: ${SHOTS_IMAGE:-pdnsmgr-shots:local}
+    container_name: pdnsmgr-shots-api
+    restart: "no"
+    networks:
+      shots:
+        ipv4_address: 192.0.2.20
+    environment:
+      DATABASE_URL: mysql+aiomysql://dns_admin:${SHOTS_DB_PASSWORD}@db:3306/dns_manager
+      PDNS_SERVERS: "ns1|http://192.0.2.11:8081|${SHOTS_PDNS_KEY},ns2|http://192.0.2.12:8081|${SHOTS_PDNS_KEY},ns3|http://192.0.2.13:8081|${SHOTS_PDNS_KEY}"
+      JWT_SECRET_KEY: ${SHOTS_JWT_SECRET:?run.sh benutzen}
+      INITIAL_ADMIN_PASSWORD: ${SHOTS_ADMIN_PASSWORD:?run.sh benutzen}
+      APP_NAME: PDNS Manager
+      DEFAULT_LANGUAGE: ${SHOTS_LANG:-de}
+      ENABLE_REGISTRATION: "false"
+      AUTH_COOKIE_SECURE: "false"
+      # wie hinter einem Reverse-Proxy eingerichtet, sonst steht auf jeder Seite der Hinweis dazu
+      TRUST_PROXY_HEADERS: "true"
+    volumes:
+      - backend_data:/app/data
+    mem_limit: 768m
+    cpus: 1.0
+    depends_on:
+      db: { condition: service_healthy }
+      ns1: { condition: service_healthy }
+      ns2: { condition: service_healthy }
+      ns3: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).read()\""]
+      interval: 3s
+      timeout: 6s
+      retries: 60
+      start_period: 5s
+
+  # Haengt im Netzwerk-Namensraum des Backends: 1.1.1.1, 8.8.8.8 und 9.9.9.9 liegen dort auf der Loopback-Schnittstelle.
+  # Weder der Host noch andere Container sehen diese Adressen.
+  resolvers:
+    image: ${SHOTS_IMAGE:-pdnsmgr-shots:local}
+    container_name: pdnsmgr-shots-resolvers
+    restart: "no"
+    network_mode: "service:backend"
+    user: "0:0"
+    cap_add: ["NET_ADMIN"]
+    entrypoint: ["python", "-u", "/resolver.py", "192.0.2.11", "1.1.1.1", "8.8.8.8", "9.9.9.9"]
+    volumes:
+      - ./resolver.py:/resolver.py:ro
+    mem_limit: 128m
+    cpus: 0.25
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; [socket.create_connection((ip, 53), 2).close() for ip in ('1.1.1.1', '8.8.8.8', '9.9.9.9')]"]
+      interval: 2s
+      timeout: 6s
+      retries: 30
+
+  # Seed und Aufnahme (Playwright), nur per "docker compose run"
+  shots:
+    image: ${SHOTS_UI_IMAGE:?run.sh benutzen}
+    container_name: pdnsmgr-shots-ui
+    profiles: ["tools"]
+    restart: "no"
+    networks: [shots]
+    init: true
+    user: "${SHOTS_UID:-1000}:${SHOTS_GID:-1000}"
+    working_dir: /work/screenshots
+    entrypoint: ["node"]
+    volumes:
+      - ${SHOTS_WORKDIR:?run.sh benutzen}:/work
+      - ../../../frontend/src/locales:/locales:ro
+    environment:
+      HOME: /work/home
+      NODE_PATH: /work/node_modules
+      E2E_BASE_URL: http://backend:8000
+      E2E_UI_LOCALES: /locales
+      E2E_UI_OUT: /work/out
+      E2E_PDNS: "ns1=http://192.0.2.11:8081|${SHOTS_PDNS_KEY},ns2=http://192.0.2.12:8081|${SHOTS_PDNS_KEY},ns3=http://192.0.2.13:8081|${SHOTS_PDNS_KEY}"
+      E2E_DB_HOST: db
+      E2E_DB_NAME: dns_manager
+      E2E_DB_USER: root
+      E2E_DB_PASSWORD: ${SHOTS_DB_PASSWORD}
+      E2E_ADMIN_USER: admin
+      E2E_ADMIN_PASSWORD: ${SHOTS_ADMIN_PASSWORD}
+      SHOTS_LANG: ${SHOTS_LANG:-de}
+    shm_size: "512m"
+    mem_limit: 1536m
+    cpus: 1.5
+
+volumes:
+  backend_data:
+
+networks:
+  shots:
+    name: pdnsmgr-shots-net
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 192.0.2.0/24
