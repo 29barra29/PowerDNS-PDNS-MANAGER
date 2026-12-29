@@ -45,8 +45,10 @@ We take security issues very seriously and will work with you to understand and 
   Prometheus scrape token. A database dump without the key does not reveal them.
 * The key comes from `SECRET_ENCRYPTION_KEY` in the `.env`, from `SECRET_ENCRYPTION_KEY_FILE`, or from
   `/app/data/.secret_key` in the `backend_data` volume (created on first start). **Back up the key separately from
-  database dumps** – with the key, a dump reveals the secrets; without it, they cannot be recovered. `./update.sh`
-  stores a copy outside the stack directory (`${PDNSMGR_KEY_BACKUP_DIR:-$HOME/.pdnsmgr-keys}`, mode 0600).
+  database dumps** – with the key, a dump reveals the secrets; without it, they cannot be recovered. If the
+  key is only in this volume, `./update.sh` stores a copy outside the stack directory
+  (`${PDNSMGR_KEY_BACKUP_DIR:-$HOME/.pdnsmgr-keys}`, mode 0600); a key in the `.env` is not copied, so back up the
+  `.env` as well.
 * Passwords are stored as bcrypt hashes; panel, ACME and DynDNS tokens only as SHA-256 hashes (shown once on creation).
 * Database dumps taken **before** the upgrade to 3.0 still contain the secrets in plain text – store them securely or
   delete them.
@@ -95,18 +97,18 @@ lesen.
 
 ### Sicherheitslücke melden
 
-Bitte melden Sie Sicherheitslücken **nicht** in öffentlichen GitHub-Issues.
+Bitte melde Sicherheitslücken **nicht** in öffentlichen GitHub-Issues.
 
-**So melden Sie:** Gehen Sie zum **Security**-Tab dieses Repositorys → klicken Sie auf **Report a vulnerability** (Sicherheitslücke melden). Ihre Meldung geht vertraulich an die Maintainer. Wir melden uns in der Regel innerhalb von 48 Stunden.
+**So meldest du:** Geh zum **Security**-Tab dieses Repositorys → klick auf **Report a vulnerability** (Sicherheitslücke melden). Deine Meldung geht vertraulich an die Maintainer. Wir melden uns in der Regel innerhalb von 48 Stunden.
 
 
-Bitte geben Sie in Ihrer Meldung an:
-* Welche Version des PDNS Manager Sie verwenden
+Bitte gib in deiner Meldung an:
+* Welche Version des PDNS Manager du verwendest
 * Schritte zur Reproduktion der Lücke
-* Was Sie erwartet haben
+* Was du erwartet hast
 * Was tatsächlich passiert ist
 
-Wir nehmen Sicherheitsfragen sehr ernst und arbeiten mit Ihnen daran, das Problem schnell zu verstehen und zu beheben.
+Wir nehmen Sicherheitsfragen sehr ernst und arbeiten mit dir daran, das Problem schnell zu verstehen und zu beheben.
 
 ### Gespeicherte Geheimnisse (ab 3.0)
 
@@ -116,8 +118,9 @@ Wir nehmen Sicherheitsfragen sehr ernst und arbeiten mit Ihnen daran, das Proble
 * Der Schlüssel kommt aus `SECRET_ENCRYPTION_KEY` in der `.env`, aus `SECRET_ENCRYPTION_KEY_FILE` oder aus
   `/app/data/.secret_key` im Volume `backend_data` (beim ersten Start erzeugt). **Den Schlüssel getrennt vom
   Datenbank-Dump sichern** – mit dem Schlüssel verrät ein Dump die Geheimnisse, ohne ihn sind sie nicht
-  wiederherstellbar. `./update.sh` legt eine Kopie außerhalb des Stack-Ordners ab
-  (`${PDNSMGR_KEY_BACKUP_DIR:-$HOME/.pdnsmgr-keys}`, Rechte 0600).
+  wiederherstellbar. Liegt der Schlüssel nur in diesem Volume, legt `./update.sh` eine Kopie außerhalb des
+  Stack-Ordners ab (`${PDNSMGR_KEY_BACKUP_DIR:-$HOME/.pdnsmgr-keys}`, Rechte 0600); einen Schlüssel in der `.env`
+  kopiert es nicht, dann die `.env` mitsichern.
 * Passwörter liegen als bcrypt-Hash vor, Panel-, ACME- und DynDNS-Tokens nur als SHA-256-Hash (Klartext nur einmal beim
   Anlegen).
 * Datenbank-Dumps von **vor** dem Update auf 3.0 enthalten die Geheimnisse noch im Klartext – sicher verwahren oder
@@ -138,5 +141,5 @@ sich nicht:** Ohne `BIND_ADDR` in der `.env` bleibt der Port auf allen Adressen 
 oder firewalld filtern von Docker veröffentlichte Ports nicht. Bitte `BIND_ADDR` setzen
 ([INSTALL.md → Panel erreichen](INSTALL.md#panel-erreichen)).
 
-Die API von PowerDNS überträgt ihren Schlüssel unverschlüsselt. Beschränken Sie sie mit `webserver-allow-from` und einer
-Firewall, und nutzen Sie zwischen Panel und PowerDNS ein eigenes Netz, ein VPN oder HTTPS.
+Die API von PowerDNS überträgt ihren Schlüssel unverschlüsselt. Beschränke sie mit `webserver-allow-from` und einer
+Firewall, und nutze zwischen Panel und PowerDNS ein eigenes Netz, ein VPN oder HTTPS.

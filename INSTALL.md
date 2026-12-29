@@ -408,7 +408,8 @@ SSO-Secrets und Prometheus-Token neu setzen. Betroffene Benutzer richten 2FA neu
 ### Kommandozeile `python -m app.cli.secrets`
 
 Schreibende Kommandos nur bei gestopptem Backend und über `docker compose run --rm --name pdnsmgr-secrets-cli backend …`.
-Ohne `--yes` laufen sie als Trockenlauf. Die CLI gibt nie Werte, Chiffretexte oder Schlüssel aus.
+Ohne `--yes` laufen sie als Trockenlauf. Die CLI gibt nie Werte, Chiffretexte oder
+vorhandene Schlüssel aus.
 
 | Kommando | Zweck | Exit-Codes |
 |---|---|---|
@@ -590,7 +591,9 @@ Steht Cloudflare als Proxy vor einem eigenen nginx: `TRUSTED_PROXY_HOPS=2`.
 - **Port 5380 nicht öffentlich** (`BIND_ADDR`, siehe [oben](#wo-läuft-der-proxy)), damit niemand die Proxy-Header am
   Proxy vorbei fälschen kann.
 - **`Host`-Header durchreichen** (`proxy_set_header Host $host`; bei Traefik und Caddy Standard). Sonst lehnt der
-  CSRF-Schutz zustandsändernde Anfragen aus dem Browser ab. Für abweichende Hostnamen `ALLOWED_ORIGINS` setzen.
+  CSRF-Schutz zustandsändernde Anfragen aus dem Browser ab. Ist das Panel über einen anderen Port als 443 erreichbar
+  (z. B. `https://dns.example.com:8443`), in nginx `$http_host` statt `$host` nehmen: `$host` enthält den Port nicht, und
+  schon die Anmeldung scheitert. Für abweichende Hostnamen `ALLOWED_ORIGINS` setzen.
 - **`Authorization`-Header nicht protokollieren.** Er enthält bei DynDNS (Basic-Auth) und bei API-Aufrufen den Token.
 
 ### DynDNS hinter dem Proxy
@@ -933,11 +936,11 @@ Skripte, Reverse-Proxy und Backups. Die vollständige Liste steht im
 
 ### Direkt nach dem Update
 
-1. **Schlüssel sichern:** Einstellungen → Sicherheit öffnen. Steht dort „Schlüssel nur im Docker-Volume“:
-   `./update.sh --backup-key-only` und das Schlüssel-Backup-Verzeichnis getrennt sichern; steht der Schlüssel in der
-   `.env`, die `.env` getrennt sichern.
-2. **Roter Hinweis „Geheimnisse nicht entschlüsselbar“:** die genannten Werte neu eintragen; bei PowerDNS-Servern
-   danach die Zonen abgleichen.
+1. **Schlüssel sichern:** Einstellungen → Sicherheit öffnen. Steht dort, dass der Schlüssel nur im
+   Docker-Volume liegt: `./update.sh --backup-key-only` und das Schlüssel-Backup-Verzeichnis getrennt sichern; steht
+   der Schlüssel in der `.env`, die `.env` getrennt sichern.
+2. **Roter Hinweis „Einige gespeicherte Geheimnisse können nicht entschlüsselt werden …“:** die genannten Werte neu
+   eintragen; bei PowerDNS-Servern danach die Zonen abgleichen.
 3. **Einstellungen → Monitoring → Systemstatus:** keine Migrationsfehler, keine nicht geladenen Server.
 4. **SMTP:** einmal „Verbindung testen“; erscheint „Passwort kann nicht entschlüsselt werden“, das Passwort neu
    eintragen.
@@ -973,8 +976,8 @@ Skripte, Reverse-Proxy und Backups. Die vollständige Liste steht im
   `Authorization` nicht loggen, öffentliche Basis-URL prüfen (siehe [DynDNS hinter dem Proxy](#dyndns-hinter-dem-proxy)).
 - **Prometheus:** `/metrics` im Proxy nur für den Prometheus-Server, Token als Datei mit Rechten 600.
 - **Propagations-Check, DNSKEY- und Elternzonen-Prüfung:** unter Einstellungen → Monitoring die externen
-  DNS-Abfragen einschalten (für die DNSKEY-Prüfung zusätzlich „autoritative Nameserver prüfen“) und ausgehend
-  UDP/TCP 53 erlauben. Die Resolver sehen die abgefragten Zonennamen.
+  DNS-Abfragen einschalten (für die DNSKEY-Prüfung zusätzlich „Autoritative Nameserver der Zone abfragen“) und
+  ausgehend UDP/TCP 53 erlauben. Die Resolver sehen die abgefragten Zonennamen.
 - **SSO:** öffentliche Basis-URL, Redirect-URI `https://<host>/api/v1/auth/oidc/callback`, LDAP-CA,
   `AUTH_COOKIE_MAX_AGE` auf 8–24 Stunden (siehe [Single Sign-On](#single-sign-on-oidc)).
 - **LUA-/Geo-Records:** `enable-lua-records` in jeder `pdns.conf` der Zone, ab PowerDNS 5.1 zusätzlich
@@ -1056,7 +1059,7 @@ aufbewahren. Die Archive gehören `root` und sind nur für `root` lesbar.
    als `SECRET_ENCRYPTION_KEY=...` in die `.env` eintragen (oder `backend_data` zurückspielen).
 3. Nur die Datenbank starten und den Dump einspielen:
    ```bash
-   docker compose up -d mariadb
+   docker compose up -d --wait mariadb   # wartet, bis die Datenbank bereit ist
    docker compose stop backend        # falls es schon läuft
    docker exec -i dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -u root dns_manager' < backup.sql
    docker compose up -d
@@ -1271,7 +1274,8 @@ unter Einstellungen → Anmeldung / SSO prüft die Verbindung.
 ### Admin-Passwort vergessen
 
 Normalfall: Ein anderer Admin setzt das Passwort unter **Benutzer → Passwort & Sicherheit** zurück (Zufallspasswort
-oder Reset-Link per E-Mail). Notfallweg auf der Konsole, wenn es keinen anderen Admin gibt:
+oder Reset-Link per E-Mail). Notfallweg auf der Konsole, wenn es keinen anderen Admin gibt (`neues-passwort`
+durch dein neues Passwort ersetzen):
 
 ```bash
 docker compose exec backend python -c "
