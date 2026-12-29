@@ -21,7 +21,7 @@ update to the latest version before reporting.
 | < 2.0   | :x:                                               |
 
 Upgrading from 2.x to 3.0 is a major upgrade (secrets are encrypted at rest, downgrade only with a prior dump or
-`prepare-downgrade`): read [INSTALL.md → Upgrade von 2.x auf 3.0](INSTALL.md#upgrade-von-2x-auf-30) (German) first.
+`prepare-downgrade`): read [INSTALL.en.md → Upgrading from 2.x to 3.0](INSTALL.en.md#upgrading-from-2x-to-30) first.
 
 ### Reporting a Vulnerability
 
@@ -51,14 +51,23 @@ We take security issues very seriously and will work with you to understand and 
 * Database dumps taken **before** the upgrade to 3.0 still contain the secrets in plain text – store them securely or
   delete them.
 * Status and recovery: *Settings → Security* in the panel and `python -m app.cli.secrets` in the backend container;
-  details in [INSTALL.md](INSTALL.md#geheimnisse--schlüssel) (German).
+  details in [INSTALL.en.md](INSTALL.en.md#secrets--keys).
 
 ### Hardening checklist
 
-Run the panel behind a TLS reverse proxy with `AUTH_COOKIE_SECURE=true`, bind port 5380 to `127.0.0.1`, set
-`TRUST_PROXY_HEADERS=true` behind the proxy, restrict `/metrics` to the Prometheus server, limit API tokens to the
-required zones, read-only access and an expiry date, and keep the encryption key and the `.env` in a separate backup.
-The full checklist is in [INSTALL.md](INSTALL.md#sicherheits-checkliste) (German).
+Run the panel behind a TLS reverse proxy with `AUTH_COOKIE_SECURE=true` and `TRUST_PROXY_HEADERS=true`, restrict
+`/metrics` to the Prometheus server, limit API tokens to the required zones, read-only access and an expiry date, and
+keep the encryption key and the `.env` in a separate backup. The full checklist is in
+[INSTALL.en.md](INSTALL.en.md#security-checklist).
+
+Port 5380 should not be public. Since 3.0.2, new installations bind it to `127.0.0.1`, so the panel can only be reached on
+the server itself, through an SSH tunnel or through a reverse proxy. **Existing installations are not changed:** without
+`BIND_ADDR` in the `.env`, the port stays open on all addresses, and host firewalls such as ufw or firewalld do not filter
+ports published by Docker. Please set `BIND_ADDR`
+([INSTALL.en.md → Reaching the panel](INSTALL.en.md#reaching-the-panel)).
+
+The PowerDNS API sends its key unencrypted. Restrict it with `webserver-allow-from` and a firewall, and use a private
+network, a VPN or HTTPS between the panel and PowerDNS.
 
 ---
 
@@ -118,7 +127,16 @@ Wir nehmen Sicherheitsfragen sehr ernst und arbeiten mit Ihnen daran, das Proble
 
 ### Härtung
 
-Panel hinter einem Reverse-Proxy mit TLS und `AUTH_COOKIE_SECURE=true` betreiben, Port 5380 an `127.0.0.1` binden,
-hinter dem Proxy `TRUST_PROXY_HEADERS=true` setzen, `/metrics` nur für den Prometheus-Server freigeben, API-Tokens auf
-die nötigen Zonen, Leserecht und eine Laufzeit beschränken, Schlüssel und `.env` in einem getrennten Backup aufbewahren.
-Die vollständige Checkliste steht in [INSTALL.md](INSTALL.md#sicherheits-checkliste).
+Panel hinter einem Reverse-Proxy mit TLS, `AUTH_COOKIE_SECURE=true` und `TRUST_PROXY_HEADERS=true` betreiben,
+`/metrics` nur für den Prometheus-Server freigeben, API-Tokens auf die nötigen Zonen, Leserecht und eine Laufzeit
+beschränken, Schlüssel und `.env` in einem getrennten Backup aufbewahren. Die vollständige Checkliste steht in
+[INSTALL.md](INSTALL.md#sicherheits-checkliste).
+
+Port 5380 sollte nicht öffentlich sein. Neue Installationen binden ihn seit 3.0.2 an `127.0.0.1`; das Panel ist dann nur
+auf dem Server selbst, über einen SSH-Tunnel oder über einen Reverse-Proxy erreichbar. **Bestehende Installationen ändern
+sich nicht:** Ohne `BIND_ADDR` in der `.env` bleibt der Port auf allen Adressen offen, und Firewalls auf dem Host wie ufw
+oder firewalld filtern von Docker veröffentlichte Ports nicht. Bitte `BIND_ADDR` setzen
+([INSTALL.md → Panel erreichen](INSTALL.md#panel-erreichen)).
+
+Die API von PowerDNS überträgt ihren Schlüssel unverschlüsselt. Beschränken Sie sie mit `webserver-allow-from` und einer
+Firewall, und nutzen Sie zwischen Panel und PowerDNS ein eigenes Netz, ein VPN oder HTTPS.
