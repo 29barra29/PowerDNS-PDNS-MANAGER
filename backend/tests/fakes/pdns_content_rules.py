@@ -137,3 +137,15 @@ def ill_formed(rtype: str, content: str) -> bool:
         return False
     chunks = re.findall(r'"((?:[^"\\]|\\.)*)"', content)
     return any(re.search(r"(?<!\\)(?:\\\\)*\\(?![0-9]{3})[0-9]", c) for c in chunks)
+
+
+def unreadable(rtype: str, content: str, version: Version) -> str:
+    """Grund, warum PowerDNS den gespeicherten Inhalt nicht auswerten kann (``""`` = lesbar)."""
+    if rtype == "A":
+        try:
+            ipaddress.IPv4Address(content)
+        except ValueError:
+            return f"while parsing IP address, expected digits at position 0 in '{content}'"
+    if version >= (5, 1, 0) and ill_formed(rtype, content):
+        return f"Data field in DNS contains an invalid escape at position 5 of '{content}'"
+    return ""

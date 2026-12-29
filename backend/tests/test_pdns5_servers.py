@@ -402,6 +402,18 @@ def test_error_without_expected_body(detail):
     assert isinstance(e.pdns_message, str) and e.code is None and pdns_http_error(e).status_code == 422
 
 
+def test_unreadable_record_text():
+    new = err({"error": "Ill-formed record contents found for t.example.com.: Parsing record content (try 'pdnsutil zone "
+                        "check'): Data field in DNS contains an invalid escape at position 5 of '\"re \\1 x\"'"})
+    assert new.unreadable_record == "t.example.com." and new.user_message.startswith(
+        "PowerDNS auf Server 'ns1' kann einen gespeicherten Record nicht auswerten: t.example.com. (Data field in DNS "
+        "contains an invalid escape at position 5 of '\"re \\1 x\"'). Solange")
+    old = err({"error": "Parsing record content (try 'pdnsutil check-zone'): while parsing IP address"}, 500)
+    assert old.code == new.code == "zone_record_unreadable" and old.unreadable_record is None
+    assert "nicht auswerten: while parsing IP address. Solange" in old.user_message
+    assert pdns_http_error(old).status_code == 422
+
+
 def test_rejected_content_is_not_a_missing_zone():
     msg = "Record x./TXT 'could not find domain 404 not found': Not in expected format"
     assert fanout.zone_not_found_for(err({"error": msg})) is False
@@ -476,6 +488,29 @@ def test_import_of_unreadable_record_leaves_no_zone(panel, monkeypatch, delete_f
     assert d["ns1"].startswith("imported") and N in p.ns1.zones
     assert d["ns2"].startswith("error: ") and "sip.neu.example." in d["ns2"] and "{" not in d["ns2"]
     assert (N in p.ns2.zones) is delete_fails and ("unlesbar" in d["ns2"]) is delete_fails
+
+
+@pytest.mark.parametrize("version", [V49, V50, V51])
+def test_failed_import_leaves_no_zone(panel, version):
+    """``A kein-ip``: jede Version legt die Zone an und meldet dann den Fehler; 4.9/5.0 mit Status 500."""
+    p = panel(version)
+    r = do_import(p, "www 300 IN A kein-ip\n")
+    assert r.status_code == 422, r.text
+    d = r.json()["detail"]
+    assert d["code"] == "zone_import_failed" and "kein-ip" in d["results"]["ns1"] and "{" not in d["message"]
+    assert p.ns1.zones == {}
+
+
+@pytest.mark.parametrize("version", [V49, V50, V51])
+def test_unreadable_zone_has_code_in_every_version(panel, version):
+    p = panel(version)
+    p.add_zone(rr(WWW, "A", "kein-ip"))
+    r = p.http.get(p.url())
+    d = r.json()["detail"]
+    assert r.status_code == 422 and d["code"] == "zone_record_unreadable" and "kein-ip" in d["message"], r.text
+    assert d.get("record") == (WWW if version == V51 else None)  # bis 5.0 nennt PowerDNS den Namen nicht
+    assert delete(p, WWW, "A").status_code == 200  # geht ohne den Bestand zu lesen
+    assert p.http.get(p.url()).status_code == 200
 
 
 def test_import_partial_success_stays_200(panel):

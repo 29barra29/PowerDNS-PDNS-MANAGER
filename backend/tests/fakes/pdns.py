@@ -172,7 +172,7 @@ class FakePowerDNSClient(PowerDNSClient):
                 self._check_create(json_data, z)
                 z["rrsets"] += self._zone_file_strings(str(json_data.get("zone") or ""), z["name"])
             self.add_zone(z)
-            if self.is_51:
+            if self.strict is not None:
                 self._read_strict(copy.deepcopy(z), {})  # Fehler erst nach dem Anlegen: die Zone bleibt stehen
             return copy.deepcopy(z)
         if not endpoint.startswith("/zones/"):
@@ -225,7 +225,7 @@ class FakePowerDNSClient(PowerDNSClient):
         raise PowerDNSAPIError(405, json.dumps({"error": "Method not allowed"}), self.name)
 
     def _read_strict(self, out: dict, params: dict) -> None:
-        """Eigenheiten beim Lesen: 4.9 filtert deaktivierte Werte weg, 5.1 scheitert an unlesbaren Inhalten."""
+        """Eigenheiten beim Lesen: 4.9 filtert deaktivierte Werte weg, unlesbare Inhalte sind ein Fehler."""
         n = _norm(params.get("rrset_name") or "")
         t = (params.get("rrset_type") or "").upper()
         selected = [r for r in out["rrsets"] if not n or (_norm(r["name"]) == n and (not t or r["type"] == t))]
@@ -233,14 +233,15 @@ class FakePowerDNSClient(PowerDNSClient):
             for r in selected:
                 r["records"] = [rec for rec in r["records"] if not rec["disabled"]]
             out["rrsets"] = [r for r in out["rrsets"] if r["records"]]
-        if self.is_51:
-            for r in selected:
-                for rec in r["records"]:
-                    if rules.ill_formed(r["type"], rec["content"]):
-                        raise self._refuse(
-                            f"Ill-formed record contents found for {r['name']}: Parsing record content (try 'pdnsutil "
-                            "zone check'): Data field in DNS contains an invalid escape at position 5 of "
-                            f"'{rec['content']}'")
+        for r in selected:
+            for rec in r["records"]:
+                reason = rules.unreadable(r["type"], rec["content"], self.strict)
+                if reason and self.is_51:
+                    raise self._refuse(f"Ill-formed record contents found for {r['name']}: Parsing record content "
+                                       f"(try 'pdnsutil zone check'): {reason}")
+                if reason:
+                    raise PowerDNSAPIError(500, json.dumps(
+                        {"error": f"Parsing record content (try 'pdnsutil check-zone'): {reason}"}), self.name)
 
     def _check_records(self, rrsets: Iterable[dict]) -> None:
         """Inhalte pruefen und in die gespeicherte Schreibweise bringen (aendert ``rrsets``), wie ``gatherRecords``."""
@@ -266,8 +267,8 @@ class FakePowerDNSClient(PowerDNSClient):
 
     @staticmethod
     def _zone_file_strings(text: str, zone: str) -> list[dict]:
-        """TXT/NAPTR-Zeilen einer Zonendatei (``name [ttl] [IN] TYP inhalt``); ein Import prueft die Inhalte nicht."""
-        rows = re.findall(r"^(\S+)\s+(?:\d+\s+)?(?:IN\s+)?(TXT|NAPTR)\s+(.+)$", text, re.M)
+        """A/TXT/NAPTR-Zeilen einer Zonendatei (``name [ttl] [IN] TYP inhalt``); ein Import prueft die Inhalte nicht."""
+        rows = re.findall(r"^(\S+)\s+(?:\d+\s+)?(?:IN\s+)?(A|TXT|NAPTR)\s+(.+)$", text, re.M)
         return [rr(f"{name}.{zone}", rtype, content.strip(), ttl=3600) for name, rtype, content in rows]
 
     def _check_create(self, body: dict, zone: dict) -> None:

@@ -588,7 +588,8 @@ PDNS_ERRORS_MAX = 5  # Eintraege aus ``errors[]`` (5.1), die in den Fehlertext u
 _UNREADABLE_CANDIDATES = ("TXT", "NAPTR", "SPF", "CAA", "HTTPS", "SVCB", "CNAME", "PTR", "SRV", "MX", "NS", "ALIAS",
                           "DNAME", "SOA", "LOC", "TLSA", "SSHFP", "DS", "OPENPGPKEY", "HINFO", "URI", "RP")
 
-_ILL_FORMED_RE = re.compile(r"ill-formed record contents found for (\S+?):?(?:\s|$)", re.I)
+_ILL_FORMED_RE = re.compile(r"ill-formed record contents found for (\S+?):?(?:\s|$)", re.I)  # ab 5.1 (422)
+_PARSE_FAILED_RE = re.compile(r"parsing record content \(try 'pdnsutil", re.I)  # bis 5.0 (500, ohne Namen)
 _LUA_REFUSED_TEXT = "update of lua records is not allowed"
 
 
@@ -655,9 +656,16 @@ class PowerDNSAPIError(Exception):
 
     @property
     def unreadable_record(self) -> Optional[str]:
-        """Name des Records, den PowerDNS 5.1 nicht auswerten kann (``Ill-formed record contents found for ...``)."""
+        """Name des Records, den PowerDNS nicht auswerten kann; bis 5.0 nennt die Meldung ihn nicht (``None``)."""
         m = _ILL_FORMED_RE.match(self.messages[0]) if self.status_code == 422 else None
         return m.group(1) if m else None
+
+    @property
+    def unreadable_reason(self) -> str:
+        """``Name (Grund)`` bzw. nur der Grund, ohne die festen Satzteile von PowerDNS."""
+        reason = re.sub(r"^(?:ill-formed record contents found for \S+ )?parsing record content \(try [^)]*\): ", "",
+                        self.pdns_message, flags=re.I)
+        return f"{self.unreadable_record} ({reason})" if self.unreadable_record else reason
 
     @property
     def code(self) -> Optional[str]:
@@ -665,8 +673,8 @@ class PowerDNSAPIError(Exception):
         if self.status_code == 422:
             if any(_is_lua_refusal(m) for m in self.messages):
                 return CODE_LUA_UPDATES_DISABLED
-            if self.unreadable_record:
-                return CODE_RECORD_UNREADABLE
+        if self.unreadable_record or (self.status_code in (422, 500) and _PARSE_FAILED_RE.match(self.messages[0])):
+            return CODE_RECORD_UNREADABLE
         return None
 
     @property
@@ -678,10 +686,9 @@ class PowerDNSAPIError(Exception):
             text = lua_updates_disabled_text(self.server)
             return f"{text} Weitere Meldungen: {'; '.join(others)}" if others else text
         if code == CODE_RECORD_UNREADABLE:
-            reason = self.pdns_message.partition(": ")[2] or self.pdns_message
             return (
                 f"PowerDNS auf Server '{self.server}' kann einen gespeicherten Record nicht auswerten: "
-                f"{self.unreadable_record} ({reason}). Solange er so in der Datenbank steht, liefert PowerDNS die "
+                f"{self.unreadable_reason}. Solange er so in der Datenbank steht, liefert PowerDNS die "
                 "ganze Zone nicht aus. Lösche den Record oder ersetze ihn durch eine gültige Schreibweise."
             )
         return self.pdns_message
@@ -723,7 +730,8 @@ def pdns_error_text(exc: PowerDNSAPIError) -> str:
 def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
     """PowerDNS-Fehler als HTTP-Antwort: lesbarer Text, bei bekannten Ursachen ein Objekt mit ``code``.
 
-    ``lua_updates_disabled`` -> 409, sonst der Status von PowerDNS (ohne Status 502). ``extra`` ergaenzt das Objekt.
+    ``lua_updates_disabled`` -> 409, unlesbarer Record -> 422 (bis 5.0 meldet PowerDNS dafuer 500), sonst der Status von
+    PowerDNS (ohne Status 502). ``extra`` ergaenzt das Objekt.
     """
     code = exc.code
     status = exc.status_code or 502
@@ -732,6 +740,8 @@ def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
     detail: dict[str, Any] = {"message": exc.user_message, "code": code, "server": exc.server}
     if code == CODE_LUA_UPDATES_DISABLED:
         status = 409
+    elif code == CODE_RECORD_UNREADABLE:
+        status = 422
     if exc.unreadable_record:
         detail["record"] = exc.unreadable_record
     detail.update({k: v for k, v in extra.items() if v is not None})
@@ -740,9 +750,9 @@ def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
 
 async def zone_read_error(client: PowerDNSClient, zone_id: str, exc: PowerDNSAPIError) -> HTTPException:
     """Wie :func:`pdns_http_error` fuer das Lesen einer Zone; nennt beim unlesbaren Record auch dessen Typ."""
-    if exc.code != CODE_RECORD_UNREADABLE:
+    if exc.code != CODE_RECORD_UNREADABLE or not exc.unreadable_record:
         return pdns_http_error(exc)
-    return pdns_http_error(exc, type=await client.find_unreadable_type(zone_id, exc.unreadable_record or zone_id))
+    return pdns_http_error(exc, type=await client.find_unreadable_type(zone_id, exc.unreadable_record))
 
 
 def http_detail_text(detail: Any) -> str:

@@ -30,7 +30,7 @@ from app.schemas.history import (
     AuditLogEntry, AuditLogListResponse, AuditSettingsResponse, AuditSettingsSaved, AuditSettingsUpdate,
 )
 from app.services import audit as audit_service
-from app.services.pdns_client import pdns_http_error, pdns_manager, PowerDNSAPIError
+from app.services.pdns_client import CODE_RECORD_UNREADABLE, PowerDNSAPIError, pdns_http_error, pdns_manager
 from app.services.record_history import (
     build_audit_filters as _build_filters,
     load_reverted_by,
@@ -111,8 +111,8 @@ async def search_records(
     try:
         results, truncated = await _search_with_acl(client, q, max_results, object_type, allowed)
     except PowerDNSAPIError as e:
-        if e.unreadable_record and allowed is not None:
-            # 5.1 bricht die Suche ab und nennt den Record – der kann in einer Zone ohne Leserecht liegen
+        if e.code == CODE_RECORD_UNREADABLE and allowed is not None:
+            # PowerDNS bricht die Suche ab und nennt den Record – der kann in einer Zone ohne Leserecht liegen
             raise HTTPException(status_code=e.status_code, detail=SEARCH_SERVER_ERROR)
         raise pdns_http_error(e)
     return {
@@ -141,8 +141,8 @@ async def search_all_servers(
         except Exception as e:  # noqa: BLE001 - Ursache nur ins Log (kann URL/Interna enthalten)
             logger.warning("Suche auf %s fehlgeschlagen: %s", name, e)
             error = SEARCH_SERVER_ERROR
-            if allowed is None and isinstance(e, PowerDNSAPIError) and e.unreadable_record:
-                error = e.user_message  # nur Admin: nennt den Record, der die Suche auf 5.1 abbricht
+            if allowed is None and isinstance(e, PowerDNSAPIError) and e.code == CODE_RECORD_UNREADABLE:
+                error = e.user_message  # nur Admin: nennt den Record, der die Suche abbricht
             return name, {"count": 0, "truncated": False, "results": [], "error": error}
 
     pairs = await asyncio.gather(*[_one(n, c) for n, c in pdns_manager.get_all_clients().items()])

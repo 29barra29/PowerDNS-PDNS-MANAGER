@@ -75,9 +75,11 @@ def _del(ctx, zone: str, label: str, rtype: str, content: str | None = None, exp
                    json={"name": f"{label}.{zone}", "type": rtype, "content": content})
 
 
-def _saved_everywhere(ctx, resp, what: str) -> None:
-    ctx.eq({s: v for s, v in resp.json()["details"].items() if s in ctx.pdns.servers},
-           {s: "saved" for s in ctx.pdns.servers}, what)
+def _done_everywhere(ctx, resp, what: str) -> None:
+    """Jeder Server meldet ``saved``/``deleted`` (nicht ``skipped``, ``error: ...``)."""
+    details = resp.json()["details"]
+    got = {s: v for s, v in details.get("fanout", details).items() if s in ctx.pdns.servers}
+    ctx.check(set(got) == set(ctx.pdns.servers) and set(got.values()) <= {"saved", "deleted"}, f"{what}: {got}")
 
 
 def _stored(ctx, srv: str, zone: str, label: str, rtype: str) -> list[tuple[str, bool]]:
@@ -98,17 +100,17 @@ def _no_json(ctx, text: str) -> None:
 # --------------------------------------------------------------------------- Records
 def _check_umlauts(ctx, zone: str) -> None:
     with ctx.step("TXT mit Umlauten anlegen, aendern, loeschen"):
-        _saved_everywhere(ctx, _add(ctx, zone, "txt", "TXT", '"Grüße aus Köln €"'), "Anlegen")
+        _done_everywhere(ctx, _add(ctx, zone, "txt", "TXT", '"Grüße aus Köln €"'), "Anlegen")
         first = '"Gr\\195\\188\\195\\159e aus K\\195\\182ln \\226\\130\\172"'
         _all_stored(ctx, zone, "txt", "TXT", [first], "kodiert gespeichert")
         # der alte Wert darf in beiden Schreibweisen kommen
-        _saved_everywhere(ctx, _put(ctx, zone, "txt", "TXT", '"Grüße aus Köln €"', '"Tschüß\t1"'), "Aendern")
+        _done_everywhere(ctx, _put(ctx, zone, "txt", "TXT", '"Grüße aus Köln €"', '"Tschüß\t1"'), "Aendern")
         _all_stored(ctx, zone, "txt", "TXT", ['"Tsch\\195\\188\\195\\159\\0091"'], "geaendert")
-        _saved_everywhere(ctx, _del(ctx, zone, "txt", "TXT", '"Tschüß\\0091"'), "Loeschen")
+        _done_everywhere(ctx, _del(ctx, zone, "txt", "TXT", '"Tschüß\\0091"'), "Loeschen")
         _all_stored(ctx, zone, "txt", "TXT", [], "geloescht")
 
     with ctx.step("Langer TXT-Wert mit Umlauten: Zeichenketten bleiben unter 256 Bytes"):
-        _saved_everywhere(ctx, _add(ctx, zone, "lang", "TXT", '"' + "ü" * 300 + '"'), "Anlegen")
+        _done_everywhere(ctx, _add(ctx, zone, "lang", "TXT", '"' + "ü" * 300 + '"'), "Anlegen")
         for srv in ctx.pdns.servers:
             (content, _), = _stored(ctx, srv, zone, "lang", "TXT")
             chunks = content.strip('"').split('" "')
@@ -118,9 +120,9 @@ def _check_umlauts(ctx, zone: str) -> None:
 def _check_raw_value(ctx) -> None:
     zone = _raw_zone(ctx, "ws302-roh", 't 300 IN TXT "Büro"\nt 300 IN TXT "zwei"\n')
     with ctx.step("RRset mit Rohwert: neuer Wert, Rohwert wird kodiert, Loeschen in beiden Schreibweisen"):
-        _saved_everywhere(ctx, _add(ctx, zone, "t", "TXT", '"drei"'), "Wert ergaenzen")
+        _done_everywhere(ctx, _add(ctx, zone, "t", "TXT", '"drei"'), "Wert ergaenzen")
         _all_stored(ctx, zone, "t", "TXT", ['"B\\195\\188ro"', '"zwei"', '"drei"'], "Rohwert repariert")
-        _saved_everywhere(ctx, _del(ctx, zone, "t", "TXT", '"Büro"'), "Rohwert loeschen")
+        _done_everywhere(ctx, _del(ctx, zone, "t", "TXT", '"Büro"'), "Rohwert loeschen")
         _all_stored(ctx, zone, "t", "TXT", ['"zwei"', '"drei"'], "nur der Wert ist weg")
 
 
@@ -158,20 +160,20 @@ def _check_rewritten(ctx, zone: str) -> None:
     with ctx.step("Umgeschriebene Werte: finden, nicht doppelt anlegen, loeschen"):
         sent = '"v=DMARC1\\; p=none"'  # 5.1 speichert ohne Backslash
         for _ in range(2):
-            _saved_everywhere(ctx, _add(ctx, zone, "_dmarc", "TXT", sent), "TXT")
-            _saved_everywhere(ctx, _add(ctx, zone, "v6", "AAAA", "2001:0DB8:0:0::1"), "AAAA")
+            _done_everywhere(ctx, _add(ctx, zone, "_dmarc", "TXT", sent), "TXT")
+            _done_everywhere(ctx, _add(ctx, zone, "v6", "AAAA", "2001:0DB8:0:0::1"), "AAAA")
         _all_stored(ctx, zone, "v6", "AAAA", ["2001:db8::1"], "eine Adresse")
         for srv in ctx.pdns.servers:
             ctx.eq(len(_stored(ctx, srv, zone, "_dmarc", "TXT")), 1, f"ein TXT-Wert ({srv})")
-        _saved_everywhere(ctx, _put(ctx, zone, "_dmarc", "TXT", sent, '"v=DMARC1\\; p=reject"'), "TXT aendern")
+        _done_everywhere(ctx, _put(ctx, zone, "_dmarc", "TXT", sent, '"v=DMARC1\\; p=reject"'), "TXT aendern")
         for srv in ctx.pdns.servers:
             (content, _), = _stored(ctx, srv, zone, "_dmarc", "TXT")
             ctx.eq(content.replace("\\", ""), '"v=DMARC1; p=reject"', f"TXT auf {srv}")
         # Schreibweise des Primary wie in der Oberflaeche, der zweite Server kann eine andere haben
         shown = _stored(ctx, "ns1", zone, "_dmarc", "TXT")[0][0]
-        _saved_everywhere(ctx, _del(ctx, zone, "_dmarc", "TXT", shown), "TXT loeschen")
+        _done_everywhere(ctx, _del(ctx, zone, "_dmarc", "TXT", shown), "TXT loeschen")
         _all_stored(ctx, zone, "_dmarc", "TXT", [], "TXT geloescht")
-        _saved_everywhere(ctx, _del(ctx, zone, "v6", "AAAA", "2001:DB8::1"), "AAAA loeschen")
+        _done_everywhere(ctx, _del(ctx, zone, "v6", "AAAA", "2001:DB8::1"), "AAAA loeschen")
         _all_stored(ctx, zone, "v6", "AAAA", [], "AAAA geloescht")
 
 
@@ -183,7 +185,7 @@ def _check_text_editor(ctx, zone: str) -> None:
     with ctx.step("Text-Editor: HTTPS, LOC, TLSA und Umlaute; zweite Vorschau ohne Aenderung"):
         p = ctx.api("POST", f"{url}/preview", json=body, expect=200).json()
         ctx.eq((p["blocking"], p["issues"], len(p["changes"])), (False, [], 4), "Vorschau")
-        _saved_everywhere(ctx, ctx.api("POST", url, json=p["ops"], expect=200), "Anwenden")
+        _done_everywhere(ctx, ctx.api("POST", url, json=p["ops"], expect=200), "Anwenden")
         _all_stored(ctx, zone, "web", "HTTPS", ["1 . alpn=h2,h3 port=443"], "HTTPS")
         _all_stored(ctx, zone, "info", "TXT", ['"B\\195\\188ro" "1. Stock"'], "TXT")
         ctx.eq(len(_stored(ctx, "ns2", zone, "ort", "LOC")), 1, "LOC")
@@ -256,8 +258,10 @@ def _check_import(ctx) -> None:
 
     zone = _track(ctx, "ws302-imp")
     with ctx.step("Import ohne Erfolg: Fehlerstatus, Grund je Server, keine Zone"):
+        # PowerDNS legt die Zone in jeder Version an und scheitert dann beim Zuruecklesen; das Panel raeumt auf
         d = ctx.api("POST", "zones/import", json={"name": zone, "content": "www 300 IN A kein-ip\n"},
-                    expect=(422, 502)).json()["detail"]
+                    expect=422).json()["detail"]
+        ctx.check("kein-ip" in d["message"], f"Grund fehlt: {d}")
         ctx.eq((d["code"], sorted(d["results"])), ("zone_import_failed", ["ns1", "ns2"]), f"Fehlerobjekt: {d}")
         ctx.check(all(v.startswith("error: ") for v in d["results"].values()), f"results: {d}")
         _no_json(ctx, d["message"])
@@ -286,9 +290,15 @@ def _check_lua_off(ctx, zone: str, locked: list[str]) -> None:
         issues = [i for i in p["issues"] if i["code"] == "lua_updates_disabled"]
         ctx.eq([(i["severity"], i["params"]) for i in issues], [("error", {"server": s}) for s in locked], "Hinweise")
         ctx.eq(p["blocking"], True, "Vorschau blockiert")
-        r = ctx.api("POST", f"records/ns1/{_z(zone)}/bulk", json=ops, expect=409 if "ns1" in locked else 200)
-        ctx.check(SETTING in r.text, f"Meldung nennt {SETTING} nicht: {r.text}")
-        _no_json(ctx, r.text.replace('{"detail"', "").replace(':{"', ""))
+        r = ctx.api("POST", f"records/ns1/{_z(zone)}/bulk", json=ops, expect=409 if "ns1" in locked else 200).json()
+        if "ns1" in locked:
+            ctx.eq((r["detail"]["code"], r["detail"]["server"]), ("lua_updates_disabled", "ns1"), "409-Objekt")
+            texts = [r["detail"]["message"]]
+        else:
+            texts = [r["details"]["fanout"][srv] for srv in locked]
+        for text in texts:
+            ctx.check(SETTING in text, f"Meldung nennt {SETTING} nicht: {text}")
+            _no_json(ctx, text)
         for srv in locked:
             ctx.eq(_stored(ctx, srv, zone, "geo1", "LUA"), [], f"nichts gespeichert auf {srv}")
 

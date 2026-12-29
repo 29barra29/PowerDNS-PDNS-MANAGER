@@ -679,8 +679,8 @@ async def _create_imported_zone(client, payload: dict) -> None:
     """Zone anlegen. Zwei Antworten von PowerDNS brauchen einen zweiten Schritt:
 
     - NS-Records in der Datei, die der Scanner nicht erkannt hat: noch einmal ohne Nameserver-Liste.
-    - 5.1 meldet einen Record, den es nicht auswerten kann, erst **nach** dem Anlegen (422, die Zone steht dann
-      unlesbar in der Datenbank): die eben angelegte Zone wieder entfernen.
+    - Einen Record, den es nicht auswerten kann (``A kein-ip``), meldet PowerDNS in jeder Version erst **nach** dem
+      Anlegen, die Zone steht dann unlesbar in der Datenbank: die eben angelegte Zone wieder entfernen.
     """
     try:
         await client.create_zone(payload)
@@ -698,8 +698,7 @@ async def _drop_unreadable_import(client, zone: str, exc: PowerDNSAPIError) -> P
 
     Bestehende Zonen trifft das nie: PowerDNS prueft zuerst, ob es die Zone schon gibt (409).
     """
-    reason = exc.pdns_message.partition(": ")[2][:250]
-    text = f"PowerDNS kann einen Record der Zonendatei nicht auswerten: {exc.unreadable_record} ({reason}). "
+    text = f"PowerDNS kann einen Record der Zonendatei nicht auswerten: {exc.unreadable_reason[:300]}. "
     try:
         await client.delete_zone(zone)
         text += "Korrigiere die Zeile und importiere die Datei erneut."
