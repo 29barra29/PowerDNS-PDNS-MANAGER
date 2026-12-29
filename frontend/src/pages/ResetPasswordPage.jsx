@@ -94,7 +94,7 @@ export default function ResetPasswordPage() {
                         <div className="p-3 rounded-lg bg-danger/10 border border-danger/30 text-danger text-sm">
                             {error}
                         </div>
-                        <Link to="/login" className="text-accent hover:underline text-sm block text-center">
+                        <Link to="/login" className="text-accent-light hover:underline text-sm block text-center">
                             {t('reset.backToLogin')}
                         </Link>
                     </div>
@@ -160,7 +160,7 @@ export default function ResetPasswordPage() {
                         </form>
 
                         <p className="text-center text-sm text-text-muted mt-6">
-                            <Link to="/login" className="text-accent hover:underline">{t('reset.backToLogin')}</Link>
+                            <Link to="/login" className="text-accent-light hover:underline">{t('reset.backToLogin')}</Link>
                         </p>
                     </>
                 )}

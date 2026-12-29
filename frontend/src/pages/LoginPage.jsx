@@ -247,7 +247,7 @@ export default function LoginPage() {
                         </button>
                         <p className="text-center text-sm">
                             {/* Vollstaendiges Neuladen: verwirft den 2FA-Zustand der Seite */}
-                            <a href="/login" className="text-accent hover:underline">{t('login.sso2faRestart')}</a>
+                            <a href="/login" className="text-accent-light hover:underline">{t('login.sso2faRestart')}</a>
                         </p>
                     </form>
                 )}
@@ -369,12 +369,12 @@ export default function LoginPage() {
                         {(vis.showForgot || vis.showRegister) && (
                             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-4 text-sm">
                                 {vis.showForgot && (
-                                    <Link to="/forgot-password" className="text-accent hover:underline">
+                                    <Link to="/forgot-password" className="text-accent-light hover:underline">
                                         {t('login.forgotPassword')}
                                     </Link>
                                 )}
                                 {vis.showRegister && (
-                                    <Link to="/register" className="text-accent hover:underline">
+                                    <Link to="/register" className="text-accent-light hover:underline">
                                         {t('login.register')}
                                     </Link>
                                 )}
@@ -387,8 +387,8 @@ export default function LoginPage() {
                     <p className="text-center text-xs mt-4">
                         {/* Vollstaendiges Neuladen, damit die Seite die Parameter neu auswertet */}
                         {vis.showEmergencyLink
-                            ? <a href="/login?local=1" className="text-text-muted hover:text-accent hover:underline">{t('login.emergencyLink')}</a>
-                            : <a href="/login" className="text-text-muted hover:text-accent hover:underline">{t('login.backToSso')}</a>}
+                            ? <a href="/login?local=1" className="text-text-muted hover:text-accent-light hover:underline">{t('login.emergencyLink')}</a>
+                            : <a href="/login" className="text-text-muted hover:text-accent-light hover:underline">{t('login.backToSso')}</a>}
                     </p>
                 )}
 

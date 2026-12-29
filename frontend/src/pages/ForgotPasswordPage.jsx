@@ -94,7 +94,7 @@ export default function ForgotPasswordPage() {
                             {t('forgot.sentHint')}
                         </div>
                         <p className="text-center text-sm text-text-muted">
-                            <Link to="/login" className="text-accent hover:underline">{t('forgot.backToLogin')}</Link>
+                            <Link to="/login" className="text-accent-light hover:underline">{t('forgot.backToLogin')}</Link>
                         </p>
                     </div>
                 ) : (
@@ -151,7 +151,7 @@ export default function ForgotPasswordPage() {
                         </form>
 
                         <p className="text-center text-sm text-text-muted mt-6">
-                            <Link to="/login" className="text-accent hover:underline">{t('forgot.backToLogin')}</Link>
+                            <Link to="/login" className="text-accent-light hover:underline">{t('forgot.backToLogin')}</Link>
                         </p>
                     </>
                 )}
