@@ -195,6 +195,10 @@ class FakePowerDNSClient(PowerDNSClient):
             return {"result": "Notification queued"}
         if sub == "cryptokeys" and method == "GET":
             return copy.deepcopy(zone.get("cryptokeys", []))
+        if sub == "export" and method == "GET" and self.strict is not None:
+            self._read_strict(copy.deepcopy(zone), {})
+            return "".join(f"{r['name']}\t{r['ttl']}\tIN\t{r['type']}\t{rec['content']}\n"
+                           for r in zone["rrsets"] for rec in r["records"] if not rec["disabled"])
         if sub == "rectify" and method == "PUT":
             return {"result": "Rectified"}
         if sub:

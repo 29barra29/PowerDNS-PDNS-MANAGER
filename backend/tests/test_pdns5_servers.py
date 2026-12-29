@@ -149,6 +149,79 @@ async def test_unknown_version_reads_whole_zone(panel):
     assert (await p.ns1.get_rrsets(Z, WWW, "A"))[0]["records"] == recs(("192.0.2.66", True))
 
 
+@pytest.mark.parametrize("version", [V49, V50, V51])
+def test_create_switches_disabled_value_on(panel, version):
+    """Derselbe Wert ist deaktiviert vorhanden: "gespeichert" ohne Wirkung waere falsch (3.0.1 auf 4.9: aktiv)."""
+    p = panel(version)
+    p.add_zone(mixed_rr(WWW, "A", ("192.0.2.66", True), ("192.0.2.67", True)))
+    r = p.http.post(p.url(), json=rec_body(WWW, "A", "192.0.2.66"))
+    assert r.status_code == 200, r.text
+    assert sorted(p.stored(WWW, "A")) == [("192.0.2.66", False), ("192.0.2.67", True)]
+    # umgekehrt schaltet Anlegen nichts ab
+    body = rec_body(WWW, "A", "192.0.2.66")
+    body["records"][0]["disabled"] = True
+    assert p.http.post(p.url(), json=body).status_code == 200
+    assert ("192.0.2.66", False) in p.stored(WWW, "A")
+
+
+def test_create_many_values_computes_each_key_once(panel, monkeypatch):
+    """Aufwand linear: 500 neue Werte zu 500 vorhandenen haben den Event-Loop sonst > 10 s blockiert."""
+    from app.services import rrsets
+
+    calls = []
+    real = rrsets.content_key
+    monkeypatch.setattr(rrsets, "content_key", lambda *a: calls.append(a) or real(*a))
+    zone = {"name": Z, "rrsets": [rr(WWW, "A", *[f"10.0.0.{i}" for i in range(200)])]}
+    new = [{"content": f"10.0.1.{i}"} for i in range(200)]
+    (out,) = fanout.create_builder(WWW, "A", 300, new)("ns1", zone)
+    assert len(out["records"]) == 400 and len(calls) <= 3 * 400
+
+
+async def test_unknown_version_never_uses_incomplete_read(panel):
+    """4.9 ohne Versionsangabe, Zone unlesbar: lieber ein Fehler als ein RRset ohne die deaktivierten Werte."""
+    p = panel(V49)
+    p.ns1.server_info.pop("version")
+    p.add_zone(mixed_rr(WWW, "A", "192.0.2.1", ("192.0.2.66", True)), rr("x.example.com.", "A", "kein-ip"))
+    for read in (p.ns1.get_rrsets(Z, WWW, "A"), p.ns1.get_rrsets_for_keys(Z, [(WWW, "A"), (T, "TXT")])):
+        with pytest.raises(PowerDNSAPIError) as ei:
+            await read
+        assert ei.value.code == "zone_record_unreadable"
+
+
+@pytest.mark.parametrize("version", [V49, V50, V51])
+async def test_dyndns_reads_state_next_to_unreadable_record(panel, version):
+    """DynDNS ersetzt das RRset ganz; ein anderer kaputter Record der Zone darf es nicht anhalten."""
+    from app.services import dyndns
+
+    p = panel(version)
+    p.add_zone(rr(WWW, "A", "192.0.2.1"), rr("x.example.com.", "A", "kein-ip"))
+    states, unreachable = await dyndns._read_states(Z, WWW, ["ns1"])
+    assert unreachable == [] and [r["content"] for r in states["ns1"][0]["records"]] == ["192.0.2.1"]
+
+
+async def test_dns_checks_do_not_read_whole_zone_per_rrset(panel):
+    """Lesewege ohne Bedarf an deaktivierten Werten: auf 4.9 weiter gefiltert, PTR-Namen mit einem Lesezugriff."""
+    from app.routers import dnssec
+    from app.services import propagation, ptr
+
+    def reads():
+        got = [c[3].get("rrset_name") for c in p.ns1.calls if c[0] == "GET" and c[1].startswith("/zones/")]
+        p.ns1.calls.clear()
+        return got
+
+    p = panel(V49)
+    p.add_zone(rr("ns1.example.com.", "A", "192.0.2.53"), rr(WWW, "A", "192.0.2.1"))
+    settings = propagation.PropagationSettings()
+    zone = await dnssec._ns_zone_json(p.ns1, Z, Z, settings)
+    assert propagation.extract_reference(zone, Z)["glue"] == {"ns1.example.com.": ["192.0.2.53"]}
+    got = reads()
+    assert got and None not in got
+    await propagation._fetch_peer(p.ns1, Z, WWW, "A", False, 3.0)
+    assert reads() == [WWW]
+    found = await ptr._read_names(p.ns1, Z, [WWW, "ns1.example.com."], timeout=5)
+    assert {r["name"] for r in found} == {WWW, "ns1.example.com."} and reads() == [None]
+
+
 async def test_version_is_cached_and_refreshed_after_connection_loss(monkeypatch):
     c = PowerDNSClient("ns1", "http://pdns.invalid", "k")
     seen = []
@@ -313,6 +386,8 @@ def test_lua_status_fields(panel):
 def test_record_updates_follows_must_do(value, expected):
     cfg = [{"name": "enable-lua-record-updates", "value": value}]
     assert lua_records.parse_lua_config(cfg)["record_updates"] is expected
+    cfg = [{"name": "lua-records-insert-whitespace", "value": value}]
+    assert lua_records.parse_lua_config(cfg)["insert_whitespace"] is expected
 
 
 # --------------------------------------------------------------------------- P2: unlesbarer Record
@@ -421,6 +496,45 @@ def test_rejected_content_is_not_a_missing_zone():
     assert fanout.zone_not_found_for(err({"error": "Could not find domain 'x.'"})) is True
 
 
+async def test_undecodable_bytes_keep_their_value(monkeypatch):
+    """Latin-1 aus alten Datenbanken: das Byte wird zu ``\\DDD``, auch wenn schon ein Backslash davorsteht (F14)."""
+    async def request(self, method, url, **kw):
+        body = (b'{"name": "z.", "rrsets": [{"name": "t.z.", "type": "TXT", "ttl": 60, "records": '
+                b'[{"content": "\\"Gr\xfc\\\\\xdfe \\\\\\\\\xe4\\"", "disabled": false}]}]}')
+        return httpx.Response(200, content=body, headers={"Content-Type": "application/json"},
+                              request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "request", request)
+    zone = await PowerDNSClient("ns1", "http://pdns.invalid", "k").get_zone("z.")
+    # "Gr<fc>\<df>e \\<e4>": maskiertes Byte bleibt ein Byte, ein maskierter Backslash bleibt einer
+    assert zone["rrsets"][0]["records"][0]["content"] == '"Gr\\252\\223e \\\\\\228"'
+    raw = b't IN TXT "\xfc \\\xdf"'
+    assert raw.decode("utf-8", "pdns_text") == 't IN TXT "\\252 \\223"'
+
+
+async def test_search_finds_spaces_and_both_spellings(monkeypatch):
+    """PowerDNS vergleicht den gespeicherten Text und liest "+" nicht als Leerzeichen."""
+    seen = []
+    old, new = ({"object_type": "record", "name": n, "type": "TXT", "content": c}
+                for n, c in (("a.z.", '"Büro 1"'), ("b.z.", '"B\\195\\188ro 1"')))
+
+    async def request(self, method, url, **kw):
+        assert not kw.get("params")
+        seen.append(str(httpx.URL(url)).partition("q=")[2])
+        return httpx.Response(200, json=[old] if "%C3%BC" in seen[-1] else [new, old],
+                              request=httpx.Request(method, url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "request", request)
+    c = PowerDNSClient("ns1", "http://pdns.invalid", "k")
+    assert await c.search("Büro 1", 10) == [old, new]
+    assert seen == ["%2AB%C3%BCro%201%2A&max=10&object_type=all", "%2AB%5C195%5C188ro%201%2A&max=10&object_type=all"]
+    assert await c.search("Büro 1", 1) == [old]
+    seen.clear()
+    await c.search("www", 10)
+    await c.search("bücher", 10, "zone")  # Zonennamen enthalten kein \\DDD
+    assert len(seen) == 2
+
+
 async def test_undecodable_error_body_is_readable(monkeypatch):
     """5.1 wiederholt im Fehlertext Bytes, die kein UTF-8 sind (F1)."""
     async def request(self, method, url, **kw):
@@ -490,6 +604,18 @@ def test_import_of_unreadable_record_leaves_no_zone(panel, monkeypatch, delete_f
     assert (N in p.ns2.zones) is delete_fails and ("unlesbar" in d["ns2"]) is delete_fails
 
 
+def test_import_error_without_created_zone_mentions_no_leftover(panel, monkeypatch):
+    """Lehnt PowerDNS vor dem Anlegen ab, ist nichts zu entfernen (DELETE -> 404)."""
+    p = panel(V51)
+
+    async def refuse(payload):
+        raise PowerDNSAPIError(422, json.dumps({"error": f"Ill-formed record contents found for x.{N}: kaputt"}), "ns1")
+
+    monkeypatch.setattr(p.ns1, "create_zone", refuse)
+    d = do_import(p, FILE_NO_NS).json()["detail"]
+    assert d["code"] == "zone_import_failed" and "unlesbar" not in d["message"] and "Korrigiere" in d["message"]
+
+
 @pytest.mark.parametrize("version", [V49, V50, V51])
 def test_failed_import_leaves_no_zone(panel, version):
     """``A kein-ip``: jede Version legt die Zone an und meldet dann den Fehler; 4.9/5.0 mit Status 500."""
@@ -509,6 +635,9 @@ def test_unreadable_zone_has_code_in_every_version(panel, version):
     d = r.json()["detail"]
     assert r.status_code == 422 and d["code"] == "zone_record_unreadable" and "kein-ip" in d["message"], r.text
     assert d.get("record") == (WWW if version == V51 else None)  # bis 5.0 nennt PowerDNS den Namen nicht
+    assert d.get("type") == ("A" if version == V51 else None)
+    export = p.http.get(f"/api/v1/zones/ns1/{Z}/export")
+    assert export.status_code == 422 and export.json()["detail"]["code"] == "zone_record_unreadable", export.text
     assert delete(p, WWW, "A").status_code == 200  # geht ohne den Bestand zu lesen
     assert p.http.get(p.url()).status_code == 200
 

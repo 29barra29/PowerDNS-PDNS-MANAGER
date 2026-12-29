@@ -102,12 +102,47 @@ def find_value(records: Iterable[dict], rtype: str, content: str, origin: str) -
 
     Zuerst exakt, dann ueber ``content_key``: PowerDNS gibt Werte nicht immer so zurueck, wie sie gesendet wurden, und
     Server verschiedener Versionen speichern denselben Wert verschieden (5.1 macht aus ``\\;`` ein ``;``).
+    Fuer viele Suchen im selben RRset :class:`ValueIndex` verwenden.
     """
-    items = [str(r.get("content", "")) for r in records]
-    if content in items:
-        return items.index(content)
-    key = content_key(rtype, content, origin)
-    return next((i for i, c in enumerate(items) if content_key(rtype, c, origin) == key), None)
+    return ValueIndex(records, rtype, origin).find(content)
+
+
+class ValueIndex:
+    """Werte eines RRsets zum mehrfachen Nachschlagen (Regel wie :func:`find_value`).
+
+    ``content_key`` ist teuer (dnspython) und wird je Wert hoechstens einmal berechnet, und nur, wenn ein Wert nicht
+    schon woertlich vorkommt – sonst waechst der Aufwand mit ``Bestand x neue Werte``.
+    """
+
+    def __init__(self, records: Iterable[dict], rtype: str, origin: str):
+        self._rtype, self._origin = rtype, origin
+        self._contents = [str(r.get("content", "")) for r in records]
+        self._exact: dict[str, int] = {}
+        for i, c in enumerate(self._contents):
+            self._exact.setdefault(c, i)
+        self._keys: Optional[dict[str, int]] = None
+
+    def _key(self, content: str) -> str:
+        return content_key(self._rtype, content, self._origin)
+
+    def find(self, content: str) -> Optional[int]:
+        """Position des Werts oder ``None``."""
+        hit = self._exact.get(content)
+        if hit is not None:
+            return hit
+        if self._keys is None:
+            self._keys = {}
+            for i, c in enumerate(self._contents):
+                self._keys.setdefault(self._key(c), i)
+        return self._keys.get(self._key(content))
+
+    def add(self, content: str) -> None:
+        """Weiteren Wert hinten anhaengen."""
+        pos = len(self._contents)
+        self._contents.append(content)
+        self._exact.setdefault(content, pos)
+        if self._keys is not None:
+            self._keys.setdefault(self._key(content), pos)
 
 
 def _snapshot_from_rr(rr: dict) -> Optional[dict]:

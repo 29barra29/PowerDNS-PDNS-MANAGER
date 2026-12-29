@@ -420,7 +420,7 @@ async def test_builder_exception_peer_vs_primary(two_backends, fake_db):
 
 
 async def test_read_rrset_uses_filtered_read(two_backends, fake_db):
-    two_backends.ns1.server_info["version"] = "5.0.11"  # 4.9 liest die ganze Zone, siehe test_pdns5_fanout.py
+    two_backends.ns1.server_info["version"] = "5.0.11"  # 4.9 liest die ganze Zone, siehe test_pdns5_servers.py
     await apply_rrsets(fake_db, "ns1", Z, build=create_builder(WWW, "A", 300, [{"content": "192.0.2.9"}]),
                        read_rrset=(WWW, "A"))
     gets = [c for c in two_backends.ns1.calls if c[0] == "GET" and c[1]]

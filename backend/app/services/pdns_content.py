@@ -44,6 +44,11 @@ def _ddd(data: bytes) -> str:
     return "".join(f"\\{b:03d}" for b in data)
 
 
+def encode_text(text: str) -> str:
+    """Freitext (Suchbegriff) in der Schreibweise gespeicherter Inhalte: ``Büro`` -> ``B\\195\\188ro``."""
+    return _NEEDS_ENCODING_RE.sub(lambda m: _ddd(_char_bytes(m.group(0))), text)
+
+
 def _encode_quoted(body: str) -> list[tuple[str, int]]:
     """Inhalt einer Zeichenkette (ohne Quotes) -> Einheiten ``(Schreibweise, Anzahl Bytes)``.
 

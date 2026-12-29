@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.models import ServerConfig
 from app.services.pdns_client import CODE_RECORD_UNREADABLE, PowerDNSAPIError, PowerDNSClient, pdns_manager
 from app.services.rrsets import (
+    ValueIndex,
     find_value,
     norm_name,
     rrset_snapshot,
@@ -506,19 +507,24 @@ def _origin_of(zone_json: Optional[dict], name: str) -> str:
 def create_builder(name: str, rtype: str, ttl: int, records: Iterable[Any]) -> RRsetBuilder:
     """Anlegen: Bestand des Servers + neue Werte, REPLACE mit neuer TTL.
 
-    Ein Wert, den der Server schon in anderer Schreibweise hat (``find_value``), wird nicht doppelt gesendet; es
-    bleibt die Schreibweise des Servers. Wie 2.4.1 wird immer geschrieben (Status ``saved``); Kommentare werden
-    nicht gesendet (PowerDNS behaelt sie).
+    Ein Wert, den der Server schon in anderer Schreibweise hat (``rrsets.ValueIndex``), wird nicht doppelt gesendet; es
+    bleibt die Schreibweise des Servers. Ist er dort deaktiviert und soll aktiv angelegt werden, wird er eingeschaltet,
+    sonst kaeme ``saved``, obwohl der Record nicht antwortet. Wie 2.4.1 wird immer geschrieben (Status ``saved``);
+    Kommentare werden nicht gesendet (PowerDNS behaelt sie).
     """
     new_items = [_item(r) for r in records]
 
     def build(server_name: str, zone_json: dict) -> list[dict]:
         rr = _find_rrset(zone_json, name, rtype)
         combined = [_item(r) for r in ((rr or {}).get("records") or [])]
-        origin = _origin_of(zone_json, name)
+        index = ValueIndex(combined, rtype, _origin_of(zone_json, name))
         for item in new_items:
-            if find_value(combined, rtype, item["content"], origin) is None:
+            hit = index.find(item["content"])
+            if hit is None:
                 combined.append(dict(item))
+                index.add(item["content"])
+            elif not item["disabled"]:
+                combined[hit]["disabled"] = False
         return [{"name": name, "type": rtype, "ttl": ttl, "changetype": "REPLACE", "records": combined}]
 
     return build

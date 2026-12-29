@@ -9,6 +9,7 @@ import logging
 import re
 import time
 from typing import Any, Optional
+from urllib.parse import quote, urlencode
 
 import httpx
 
@@ -19,6 +20,7 @@ from app.core.config import settings
 from app.services.pdns_content import (
     adapt_svcb_params,
     encode_content,
+    encode_text,
     lossy_name_escape,
     needs_svcb_adaption,
 )
@@ -40,18 +42,30 @@ STRICT_CONTENT_MIN = (5, 1, 0)  # ab 5.1 schreibt PowerDNS Inhalte beim Speicher
 Version = tuple[int, int, int]
 
 
+def _backslashes_before(data: bytes, pos: int) -> int:
+    start = pos
+    while start and data[start - 1] == 0x5C:
+        start -= 1
+    return pos - start
+
+
 def _undecodable_byte(err: UnicodeError) -> tuple[str, int]:
     """Bytes, die kein UTF-8 sind (Latin-1 in alten Datenbanken, halbe Zeichen in 5.1-Fehlertexten).
 
     Im JSON-Text wird daraus ``\\\\DDD``, im Inhalt also die gueltige Schreibweise ``\\DDD`` desselben Bytes: der Wert
-    bleibt beim Zurueckschreiben erhalten. Hinter ``\\x`` (``Invalid character \\x<Byte>``) steht der Hex-Wert.
+    bleibt beim Zurueckschreiben erhalten. Hinter ``\\x`` (``Invalid character \\x<Byte>``) steht der Hex-Wert, hinter
+    einem maskierenden ``\\`` nur ``DDD`` – sonst wuerde aus ``\\<Byte>`` ein Backslash und die Ziffern.
     """
     if not isinstance(err, UnicodeDecodeError):
         raise err
     out = []
     for pos in range(err.start, err.end):
         byte = err.object[pos]
-        out.append(f"{byte:02x}" if err.object[max(0, pos - 2):pos] == b"\\x" else f"\\\\{byte:03d}")
+        if err.object[max(0, pos - 2):pos] == b"\\x":
+            out.append(f"{byte:02x}")
+        else:  # im JSON-Text steht jeder Backslash doppelt
+            escaped = _backslashes_before(err.object, pos) // 2 % 2
+            out.append(f"{byte:03d}" if escaped else f"\\\\{byte:03d}")
     return "".join(out), err.end
 
 
@@ -59,7 +73,10 @@ def _undecodable_text_byte(err: UnicodeError) -> tuple[str, int]:
     """Wie :func:`_undecodable_byte`, aber fuer Klartext-Antworten (Zonendatei): ``\\DDD`` ohne JSON-Maskierung."""
     if not isinstance(err, UnicodeDecodeError):
         raise err
-    return "".join(f"\\{b:03d}" for b in err.object[err.start:err.end]), err.end
+    return "".join(
+        f"{err.object[pos]:03d}" if _backslashes_before(err.object, pos) % 2 else f"\\{err.object[pos]:03d}"
+        for pos in range(err.start, err.end)
+    ), err.end
 
 
 codecs.register_error("pdns_json", _undecodable_byte)
@@ -233,12 +250,13 @@ class PowerDNSClient:
         """
         return await self._request("GET", f"/zones/{zone_id}", params={"rrsets": "false"}, timeout=timeout)
 
-    async def _read_filtered(self, zone_id: str, params: dict, timeout: float) -> dict:
+    async def _read_filtered(self, zone_id: str, params: dict, timeout: float, *, active_ok: bool = False) -> dict:
         """Zone lesen, bei PowerDNS >= 5.0 serverseitig auf ``params`` gefiltert (P1, P2).
 
         4.9 laesst in der gefilterten Antwort **deaktivierte** Werte weg; wer darauf ein REPLACE aufbaut, loescht sie.
         Dort (und bei unbekannter Version) wird deshalb die ganze Zone gelesen. Ab 5.0 bleibt der Filter: er ist in 5.1
         der einzige Weg an einer Zone vorbei, in der PowerDNS einen anderen Record nicht auswerten kann.
+        ``active_ok``: ist die ganze Zone deshalb nicht lesbar, genuegen auch auf 4.9 die aktiven Werte.
         """
         version = await self.get_version(timeout=timeout)
         if version is not None and version >= FILTERED_READ_MIN:
@@ -246,45 +264,55 @@ class PowerDNSClient:
         try:
             return await self.get_zone(zone_id, timeout=timeout)
         except PowerDNSAPIError as exc:
-            if version is None and exc.code == CODE_RECORD_UNREADABLE:  # diese Meldung gibt es erst ab 5.1
+            # Unbekannte Version: nur die Meldung von 5.1 (nennt den Record) belegt, dass der Filter vollstaendig ist
+            if (version is None and exc.unreadable_record) or (active_ok and exc.code == CODE_RECORD_UNREADABLE):
                 return await self._request("GET", f"/zones/{zone_id}", params=params, timeout=timeout)
             raise
 
-    async def get_zone_rrset(self, zone_id: str, name: str, rtype: str, *, timeout: float = 30.0) -> dict:
+    async def get_zone_rrset(self, zone_id: str, name: str, rtype: str, *, timeout: float = 30.0,
+                             active_only: bool = False) -> dict:
         """Zone mit (moeglichst) nur einem RRset (``rrset_name``/``rrset_type``).
 
         Je nach Version liefert PowerDNS die gefilterte oder die volle Zone (:meth:`_read_filtered`) – Aufrufer
-        filtern deshalb IMMER lokal (``rrsets.rrset_snapshot``).
+        filtern deshalb IMMER lokal (``rrsets.rrset_snapshot``). ``active_only``: nur fuer Lesewege, die deaktivierte
+        Werte ohnehin ausblenden (DNS-Pruefungen); sie fragen auch 4.9 gefiltert ab statt je RRset die ganze Zone.
         """
         params = {"rrset_name": _abs_name(name), "rrset_type": (rtype or "").upper()}
+        if active_only:
+            return await self._request("GET", f"/zones/{zone_id}", params=params, timeout=timeout)
         return await self._read_filtered(zone_id, params, timeout)
 
     async def get_rrsets(
-        self, zone_id: str, name: str, rtype: str | None = None, *, timeout: float = 10.0
+        self, zone_id: str, name: str, rtype: str | None = None, *, timeout: float = 10.0, active_ok: bool = False
     ) -> list[dict]:
-        """RRsets eines Namens (optional eines Typs), lokal gefiltert (case-insensitiv)."""
+        """RRsets eines Namens (optional eines Typs), lokal gefiltert (case-insensitiv).
+
+        ``active_ok``: siehe :meth:`_read_filtered`; nur fuer Aufrufer, die das RRset danach ganz ersetzen (DynDNS).
+        """
         n = _abs_name(name)
         params = {"rrset_name": n}
         t = (rtype or "").upper() or None
         if t:
             params["rrset_type"] = t
-        zone = await self._read_filtered(zone_id, params, timeout)
+        zone = await self._read_filtered(zone_id, params, timeout, active_ok=active_ok)
         return _select_rrsets(zone, n, t)
 
     async def get_rrsets_for_keys(
-        self, zone_id: str, keys: list[tuple[str, str]], *, timeout: float = 10.0
+        self, zone_id: str, keys: list[tuple[str, Optional[str]]], *, timeout: float = 10.0
     ) -> list[dict]:
-        """RRsets mehrerer ``(Name, Typ)``: ab 5.0 einzeln gefiltert, sonst ein Lesezugriff auf die ganze Zone."""
+        """RRsets mehrerer ``(Name, Typ)`` (Typ ``None`` = alle): ab 5.0 einzeln gefiltert, sonst ein Lesezugriff auf
+        die ganze Zone."""
         if len(keys) > 1:
             version = await self.get_version(timeout=timeout)
             if version is None or version < FILTERED_READ_MIN:
                 try:
                     zone = await self.get_zone(zone_id, timeout=timeout)
                 except PowerDNSAPIError as exc:
-                    if version is not None or exc.code != CODE_RECORD_UNREADABLE:
+                    if version is not None or not exc.unreadable_record:
                         raise
                 else:
-                    return [rr for name, rtype in keys for rr in _select_rrsets(zone, _abs_name(name), rtype.upper())]
+                    return [rr for name, rtype in keys
+                            for rr in _select_rrsets(zone, _abs_name(name), (rtype or "").upper() or None)]
         out: list[dict] = []
         for name, rtype in keys:
             out.extend(await self.get_rrsets(zone_id, name, rtype, timeout=timeout))
@@ -560,20 +588,27 @@ class PowerDNSClient:
     # Search
     # ========================
     async def search(self, query: str, max_results: int = 100, object_type: str = "all") -> list:
-        """Search for zones and/or records. Query is treated as substring: e.g. 'example' finds 'example.de'."""
+        """Search for zones and/or records. Query is treated as substring: e.g. 'example' finds 'example.de'.
+
+        PowerDNS vergleicht den gespeicherten Text. Umlaute stehen dort je nach Alter des Werts roh (bis 3.0.1) oder
+        als ``\\DDD`` (ab 3.0.2) – ein Begriff mit Umlauten wird deshalb in beiden Schreibweisen gesucht.
+        """
         q = (query or "").strip()
         # PowerDNS supports * (any chars) and ? (one char). Wrap in * so partial match works.
         if q and "*" not in q and "?" not in q:
             q = f"*{q}*"
-        return await self._request(
-            "GET",
-            "/search-data",
-            params={
-                "q": q,
-                "max": max_results,
-                "object_type": object_type,
-            },
-        )
+        hits = await self._search_data(q, max_results, object_type)
+        encoded = encode_text(q)
+        if encoded != q and object_type in ("all", "record"):
+            hits = list(hits or [])
+            hits += [h for h in await self._search_data(encoded, max_results, object_type) or [] if h not in hits]
+            hits = hits[:max_results]
+        return hits
+
+    async def _search_data(self, q: str, max_results: int, object_type: str) -> list:
+        # Leerzeichen als %20: httpx schreibt in ``params`` ein "+", das PowerDNS nicht als Leerzeichen liest
+        query = urlencode({"q": q, "max": max_results, "object_type": object_type}, quote_via=quote)
+        return await self._request("GET", f"/search-data?{query}")
 
 
 # Maschinenlesbare Codes fuer Fehler, zu denen es in der Oberflaeche einen eigenen Text gibt
@@ -584,9 +619,11 @@ CODE_NAME_ESCAPE = "name_escape_unsupported"
 PDNS_MESSAGE_MAX = 500
 PDNS_ERRORS_MAX = 5  # Eintraege aus ``errors[]`` (5.1), die in den Fehlertext uebernommen werden
 
-# Typen, deren alte Inhalte 5.1 nicht mehr lesen kann (Zeichenketten zuerst: dort steht meist ein einzelnes ``\\``)
-_UNREADABLE_CANDIDATES = ("TXT", "NAPTR", "SPF", "CAA", "HTTPS", "SVCB", "CNAME", "PTR", "SRV", "MX", "NS", "ALIAS",
-                          "DNAME", "SOA", "LOC", "TLSA", "SSHFP", "DS", "OPENPGPKEY", "HINFO", "URI", "RP")
+# Typen, deren alte Inhalte 5.1 nicht mehr lesen kann (Zeichenketten zuerst: dort steht meist ein einzelnes ``\\``).
+# A/AAAA: ein gescheiterter Import mit "A kein-ip" liess bis 3.0.1 eine unlesbare Zone zurueck.
+_UNREADABLE_CANDIDATES = ("TXT", "NAPTR", "A", "AAAA", "SPF", "CAA", "HTTPS", "SVCB", "CNAME", "PTR", "SRV", "MX", "NS",
+                          "ALIAS", "DNAME", "SOA", "LOC", "TLSA", "SSHFP", "DS", "DNSKEY", "OPENPGPKEY", "HINFO", "URI",
+                          "RP")
 
 _ILL_FORMED_RE = re.compile(r"ill-formed record contents found for (\S+?):?(?:\s|$)", re.I)  # ab 5.1 (422)
 _PARSE_FAILED_RE = re.compile(r"parsing record content \(try 'pdnsutil", re.I)  # bis 5.0 (500, ohne Namen)

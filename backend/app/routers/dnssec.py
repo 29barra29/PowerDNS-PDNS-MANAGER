@@ -292,7 +292,7 @@ async def _ns_zone_json(client, zone_id: str, zone_norm: str, settings: prop.Pro
     DNS-Slot (``prop.dns_slot``).
     """
     try:
-        ns_json = await client.get_zone_rrset(zone_id, zone_norm, "NS", timeout=prop.PANEL_TIMEOUT)
+        ns_json = await client.get_zone_rrset(zone_id, zone_norm, "NS", timeout=prop.PANEL_TIMEOUT, active_only=True)
     except PowerDNSAPIError as e:
         _raise_pdns(e)
     rrsets = list((ns_json or {}).get("rrsets") or [])
@@ -302,7 +302,7 @@ async def _ns_zone_json(client, zone_id: str, zone_norm: str, settings: prop.Pro
 
     async def fetch(name: str, rtype: str):
         async with sem:
-            return await client.get_zone_rrset(zone_id, name, rtype, timeout=prop.PANEL_TIMEOUT)
+            return await client.get_zone_rrset(zone_id, name, rtype, timeout=prop.PANEL_TIMEOUT, active_only=True)
 
     tasks = [asyncio.ensure_future(fetch(n, t))
              for n in inside for t in (("A", "AAAA") if settings.ipv6 else ("A",))]

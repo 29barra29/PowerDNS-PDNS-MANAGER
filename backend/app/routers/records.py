@@ -40,7 +40,7 @@ from app.services.pdns_client import (
     pdns_manager,
     zone_read_error,
 )
-from app.services.rrsets import find_value
+from app.services.rrsets import ValueIndex, find_value
 from app.services.record_history import (
     PrimaryCapture,
     RRKey,
@@ -315,11 +315,11 @@ async def create_record(
     )
 
     before_snap = (capture.before or {}).get(key)
-    known = list((before_snap or {}).get("records") or [])
+    known = ValueIndex((before_snap or {}).get("records") or [], record.type, zone_norm)
     added: list[str] = []
     for r in record.records:
-        if find_value(known, record.type, r.content, zone_norm) is None:
-            known.append({"content": r.content})
+        if known.find(r.content) is None:
+            known.add(r.content)
             added.append(r.content)
 
     from app.services.webhook_outbox import enqueue_event

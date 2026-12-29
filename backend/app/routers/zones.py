@@ -569,7 +569,7 @@ async def export_zone(
     try:
         content = _export_content(await client.get_zone_axfr(zone_id))
     except PowerDNSAPIError as e:
-        if e.status_code >= 500:
+        if e.status_code >= 500 and e.code != CODE_RECORD_UNREADABLE:  # bis 5.0: unlesbarer Record = Status 500
             raise HTTPException(status_code=e.status_code, detail=_PDNS_UNAVAILABLE)
         raise await zone_read_error(client, zone_id, e)
     await _log_action(
@@ -703,8 +703,11 @@ async def _drop_unreadable_import(client, zone: str, exc: PowerDNSAPIError) -> P
         await client.delete_zone(zone)
         text += "Korrigiere die Zeile und importiere die Datei erneut."
     except PowerDNSAPIError as err:
-        logger.error("Import: unlesbare Zone %s auf %s nicht entfernt (HTTP %s)", zone, exc.server, err.status_code)
-        text += "Die Zone liegt jetzt unlesbar auf dem Server; lösche sie vor dem nächsten Versuch."
+        if fanout.zone_not_found_for(err):  # diese Version hat die Zone gar nicht erst angelegt
+            text += "Korrigiere die Zeile und importiere die Datei erneut."
+        else:
+            logger.error("Import: unlesbare Zone %s auf %s nicht entfernt (HTTP %s)", zone, exc.server, err.status_code)
+            text += "Die Zone liegt jetzt unlesbar auf dem Server; lösche sie vor dem nächsten Versuch."
     return PowerDNSAPIError(422, text, exc.server)
 
 
