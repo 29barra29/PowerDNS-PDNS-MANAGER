@@ -23,7 +23,9 @@ BLOCK = re.compile(r"^# >>> pdnsmgr-lang.*?^# <<< pdnsmgr-lang[^\n]*$", re.S | r
 CALL = re.compile(r"(?:^|[\s;({|&!])(?P<name>say|t|c|ask_yn|ask|print_success|print_error|print_info|banner)"
                   r"(?P<var>[ \t]+[A-Za-z_]\w*)?[ \t]+(?=[\"'])", re.M)
 GERMAN = re.compile(r"[äöüÄÖÜß„“]|\b(und|oder|nicht|kein|keine|wird|werden|bitte|schon|deine?|Datei|Ordner|Datenbank|Passwort|"
-                    r"Einstellungen|Auswahl|Adresse|Sicherung|abgebrochen|gesetzt|fehlt|muss|muessen|warte)\b")
+                    r"Einstellungen|Auswahl|Adresse|Sicherung|abgebrochen|gesetzt|fehlt|muss|muessen|warte)\b", re.I)
+# Einsprachig englische Ausgabe erkennt man an solchen Woertern
+ENGLISH = re.compile(r"\b(the|please|and|not|is|are|your?|this|failed|missing|already|cannot|password|folder)\b", re.I)
 ASCII_UMLAUT = re.compile(r"\b\w*(fuer|ueber|koenn|schluessel|naechst|enthael|woerter|aender|moeglich|laeuft|pruef|loesch|"
                           r"waehl|zurueck|muess|verfueg)\w*", re.I)
 
@@ -106,7 +108,9 @@ def check_scripts():
         for n, line in enumerate(body.splitlines(), 1):
             if re.search(r"\bread\b[^#|]*\s-\w*n\s*\d", line):
                 errors.append(f"{name}:{n}: read -n (ask/ask_yn benutzen): {line.strip()[:70]}")
-            if re.match(r"\s*(echo|printf)\b", line) and re.search(r"[äöüÄÖÜß„]", line) and "static-ok: scripts-i18n" not in line:
+            text = re.sub(r"--[\w-]+|\$\{?\w+|https?://\S+", "", line)   # Schalter, Variablen, Adressen
+            if re.match(r"\s*(echo|printf)\b", line) and (GERMAN.search(text) or ENGLISH.search(text)) \
+                    and "static-ok: scripts-i18n" not in line:
                 errors.append(f"{name}:{n}: einsprachige Ausgabe (say benutzen): {line.strip()[:70]}")
     if len(set(blocks.values())) > 1:
         errors.append("Sprachblock ist in " + ", ".join(blocks) + " nicht Zeichen fuer Zeichen gleich")
@@ -123,7 +127,7 @@ MORE_DOCS = ("SECURITY.md", "CONTRIBUTING.md")
 # Uebersetzte Platzhalter in Befehlen; <...> gilt immer als Platzhalter
 PLACEHOLDERS = {
     "dein-sicheres-passwort": "your-secure-password", "dein-sicherer-api-key": "your-secure-api-key",
-    "/pfad/zu/": "/path/to/", "mein-netz": "my-network",
+    "/pfad/zu/": "/path/to/", "mein-netz": "my-network", "DEFAULT_LANGUAGE=de": "DEFAULT_LANGUAGE=en",
 }
 CODE_LANGS = ("bash", "sh", "yaml", "nginx", "ini", "env", "json", "http")
 

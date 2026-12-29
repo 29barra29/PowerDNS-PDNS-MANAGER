@@ -11,7 +11,7 @@ case "$*" in
   "network ls"*) echo bridge ;;
   "network inspect "*) [[ " ${STUB_NETWORKS:-} " == *" $3 "* ]] ;;
   "compose version"*) [ -z "${STUB_NO_COMPOSE:-}" ] && echo "Docker Compose version v5.0.0 (stub)" ;;
-  "compose up -d"*) echo "[stub] up -d"; exit "${STUB_UP_RC:-0}" ;;
+  "compose up -d"*) echo "[stub] up -d"; echo "cwd=$PWD" >> "$STUB_LOG"; exit "${STUB_UP_RC:-0}" ;;
   "compose ps -q mariadb") [ -n "${STUB_NO_DB:-}" ] || echo deadbeef ;;
   "compose ps --format"*) echo "backend Up (stub)" ;;
   "compose logs"*) echo "[stub] backend log" ;;
@@ -20,7 +20,9 @@ case "$*" in
   *"json,urllib"*) printf 'mode=%s\nunreadable=%s\nmigration_errors=%s\nnot_loaded=%s\n' \
       "${STUB_MODE:-encrypted}" "${STUB_UNREADABLE:-0}" "${STUB_MIGERR:-0}" "${STUB_NOTLOADED:-}" ;;
   "compose exec -T backend python"*) exit "${STUB_BACKEND_RC:-0}" ;;
-  "exec -i deadbeef sh -c "*) cat > "$STUB_LOG.stdin"; [ "${STUB_DUMP_RC:-0}" != 0 ] || echo "-- stub dump"; exit "${STUB_DUMP_RC:-0}" ;;
+  "exec -i deadbeef sh -c "*) cat > "$STUB_LOG.stdin"
+    [ -z "${STUB_DUMP_HANG:-}" ] || { echo "-- halber dump"; exec /bin/sleep 30; }
+    [ "${STUB_DUMP_RC:-0}" != 0 ] || echo "-- stub dump"; exit "${STUB_DUMP_RC:-0}" ;;
   # Weg bis 3.0.1 (alte update.sh): Dump-Programm suchen, dann mit -e MYSQL_PWD ausfuehren
   "exec deadbeef sh -c"*) echo /usr/bin/mariadb-dump ;;
   "exec -e "*) echo "-- stub dump" ;;

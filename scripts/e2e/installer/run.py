@@ -290,15 +290,26 @@ def setup_proxy_container(c):
     r = c.run(["./setup.sh", "--print-access"], cwd=d)
     check(r.rc == 0, "print-access")
     r.has("http://dns-manager-api:8000")
+    # noch einmal mit demselben Netz: nichts zu tun, kein Auftrag, es von Hand zu ergaenzen
+    again = [(Q_CHANGE, "y"), (Q_NAME, ""), (Q_KEEP, "n"), (Q_PROXY, "y")]
+    r = c.run(["./setup.sh", "--lang", c.lang], cwd=d, STUB_NETWORKS="proxy-netz",
+              answers=again + [(Q_CHOICE, "2"), (r"network ls\).*: $", "proxy-netz")])
+    r.lacks("compose.override.yaml")
+    check((d / "compose.override.yaml").read_text(encoding="utf-8") == o, "compose.override.yaml veraendert")
+    # Proxy ist auf den Server selbst umgezogen: der erreicht den Containernamen nicht
+    r = c.run(["./setup.sh", "--lang", c.lang], cwd=d, answers=again + [(Q_CHOICE, "1")])
+    r.has("http://127.0.0.1:5380")
 
 
 def setup_proxy_remote(c):
     """Proxy auf einem anderen Rechner: Adresse dieses Servers, Eingabe wird geprueft"""
     d = c.project()
+    anyway = r"(Trotzdem\?|Use it anyway\?).*: $"
     r = c.run(["./setup.sh", "--lang", c.lang], cwd=d, answers=[
         (Q_NAME, ""), (Q_CHOICE, "7"), (Q_CHOICE, "2"), (Q_PROXY, "ja" if c.lang == "de" else "yes"), (Q_CHOICE, "3"),
-        (Q_ADDR, "quatsch"), (Q_ADDR, "300.1.1.1"), (Q_ADDR, "192.0.2.99"),
-        (r"(Trotzdem\?|Use it anyway\?).*: $", ""), (Q_ADDR, "192.0.2.10"), (Q_PDNS, "")])
+        (Q_ADDR, "quatsch"), (Q_ADDR, "300.1.1.1"), (Q_ADDR, "192.0.2.010"), (Q_ADDR, "192.0.2.99"), (anyway, ""),
+        # Teil von 192.0.2.10, aber keine Adresse dieses Servers
+        (Q_ADDR, "2.0.2.10"), (anyway, ""), (Q_ADDR, "192.0.2.10"), (Q_PDNS, "")])
     e = env_of(d / ".env")
     check((e["BIND_ADDR"], e["TRUST_PROXY_HEADERS"]) == ("192.0.2.10", "true"), str(e))
     r.has("http://192.0.2.10:5380", "198.51.100.7 (wg0)")
@@ -361,6 +372,18 @@ def setup_existing_env(c):
     check(env_of(d / ".env") == want, f"unerwartet: {env_of(d / '.env')}")
 
 
+def setup_apostrophe(c):
+    """Hochkomma im vorhandenen Namen bleibt mit Enter; im Ordnernamen macht es die .env nicht unlesbar"""
+    old = OLD_ENV.format(lang=c.lang).replace("APP_NAME=PDNS Manager", "APP_NAME=O'Brien DNS")
+    d = c.project(env=old)
+    r = c.run(["./setup.sh", "--lang", c.lang], cwd=d, answers=[(Q_CHANGE, "y"), (Q_NAME, ""), (Q_KEEP, "")])
+    check(r.rc == 0 and "\nAPP_NAME=O'Brien DNS\n" in (d / ".env").read_text(), "Name nicht behalten")
+    d = c.project("bob's panel")
+    r = c.run(["./setup.sh", "--lang", c.lang], cwd=d, answers=ENTER_ONLY)
+    check(r.rc == 0 and env_of(d / ".env")["INSTALL_PATH"] == "", "Pfad mit Hochkomma in der .env")
+    compose_env(d, ["DB_PASSWORD"])     # wirft, wenn Docker Compose die .env nicht lesen kann
+
+
 def env_of_text(text):
     with tempfile.TemporaryDirectory() as tmp:
         p = pathlib.Path(tmp) / ".env"
@@ -406,6 +429,10 @@ def setup_print_access(c):
     check((d / ".env").read_bytes() == before, ".env veraendert")
     (d / ".env").write_text(f"DEFAULT_LANGUAGE={c.lang}\n")
     c.run([d / "setup.sh", "--print-access"]).has("http://192.0.2.10:5380", c.t("allen Adressen", "all addresses"))
+    # per IPv6 angemeldet: der Port ist nur ueber IPv4 offen
+    r = c.run([d / "setup.sh", "--print-access"], SSH_CONNECTION="2001:db8::9 50000 2001:db8::5 22")
+    r.has("http://192.0.2.10:5380")
+    r.lacks("2001:db8")
     (d / ".env").write_text("BIND_ADDR=198.51.100.7\nAUTH_COOKIE_SECURE=true\nTRUST_PROXY_HEADERS=true\n")
     r = c.run([d / "setup.sh", "--lang", c.lang, "--print-access"])
     r.has("http://198.51.100.7:5380", "AUTH_COOKIE_SECURE=true")
@@ -467,6 +494,18 @@ def install_existing_containers(c):
     r = c.run(["bash", ROOT / "install.sh", "--lang", c.lang], STUB_EXISTING="/srv/pdns-manager")
     check(r.rc == 1 and not (c.dir / "pdns-manager").exists(), "nicht abgebrochen")
     r.has('cd "/srv/pdns-manager" && ./update.sh')
+    # Ordner geloescht, Container uebrig: Weg nennen, der die Daten behaelt
+    hint = "docker rm -f dns-manager-api dns-manager-db"
+    c.run(["bash", ROOT / "install.sh", "--lang", c.lang], STUB_EXISTING=c.dir / "geloescht" / "panel").has(hint)
+    (c.dir / "da").mkdir()
+    c.run(["bash", ROOT / "install.sh", "--lang", c.lang], STUB_EXISTING=c.dir / "da").lacks(hint)
+    if os.geteuid():    # root sieht alles; ein normaler Benutzer weiss es bei fremden Ordnern (z. B. /root) nicht
+        (c.dir / "zu" / "panel").mkdir(parents=True)
+        (c.dir / "zu").chmod(0)
+        try:
+            c.run(["bash", ROOT / "install.sh", "--lang", c.lang], STUB_EXISTING=c.dir / "zu" / "panel").lacks(hint)
+        finally:
+            (c.dir / "zu").chmod(0o700)
 
 
 def install_backend_down(c):
@@ -537,6 +576,33 @@ def update_normal(c):
     r.has(c.t("Das Panel ist auf allen Adressen", "The panel is reachable on all addresses"))
     r.lacks("English output")
     check([p.name for p in foreign.iterdir()] == [".git"], "im fremden Repo gearbeitet")
+
+
+def update_symlink(c):
+    """Projektordner per Symlink: der Ordnername (= Compose-Projekt, Volumes) bleibt der des Aufrufs"""
+    d = c.project("stack-0815", tag="v9.0.0", env=OLD_ENV.format(lang=c.lang))
+    link = c.dir / "pdns-manager"
+    link.symlink_to(d)
+    args = ["--no-backup", "--no-key-backup", "--skip-fetch"]
+    for shell, want in ((f"cd {link} && ./update.sh", link), (f"{link}/update.sh", link), (f"cd {link} && {d}/update.sh", link),
+                        (f"cd {d} && {link}/update.sh", d), (f"{d}/update.sh", d)):
+        r = c.run(["bash", "-c", f"{shell} {' '.join(args)}"])
+        check(r.rc == 0 and f"cwd={want}\n" in r.log, f"{shell}: Docker Compose lief nicht in {want}")
+    (c.home / "panel-update").symlink_to(d / "update.sh")     # Symlink auf das Skript selbst
+    r = c.run([c.home / "panel-update", *args])
+    check(r.rc == 0 and f"cwd={d}\n" in r.log, "ueber einen Symlink auf update.sh")
+
+
+def update_ctrl_c(c):
+    """Strg-C vor dem Bauen: zurueck zum alten Release, kein halber Dump"""
+    old = OLD_ENV.format(lang=c.lang)
+    d = c.project("alt", tag="v2.4.1", env=old)
+    r = c.run(["./update.sh"], cwd=d, answers=[(r"(Trotzdem fortfahren|Continue anyway).*: $", "\x03")])
+    check(r.rc == 130 and (d / "VERSION").read_text().strip() == "2.4.1", "nicht zum alten Release zurueck")
+    d = c.project(tag="v9.0.0", env=old)
+    r = c.run(["./update.sh"], cwd=d, STUB_DUMP_HANG=1, answers=[(Q_DUMP, ""), (r"(Schreibe|Writing) backup_\S+ …\s+$", "\x03")])
+    check(r.rc == 130 and "build" not in r.log and not list(d.glob("backup_*")), "halber Dump liegt noch da")
+    check((d / "VERSION").read_text().strip() == "9.0.0", "nicht zum alten Release zurueck")
 
 
 def update_key_backup(c):

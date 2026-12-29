@@ -27,7 +27,8 @@
 #   route-policy     (0b)  backend/tests/route_policy/ + test_route_policy.py vorhanden, Slot-Dateien kompilieren
 #   dbwrite-test     (0b)  backend/tests/test_db_dependency_scope.py vorhanden (Pruefung selbst: pytest)
 #   locales-json           kein Commit seit --base aendert frontend/src/locales/<lang>.json, ausser
-#                          Merge-Commits der Wellenintegration (Betreff beginnt mit "locales:")
+#                          Merge-Commits der Wellenintegration (Betreff beginnt mit "locales:"); eine neue
+#                          Sprache (Datei gibt es bei --base noch nicht) darf jeder beisteuern, siehe README
 #   fragments-empty  (--wave-end) frontend/src/locales/fragments/ enthaelt keine *.json mehr
 #
 # Exit-Code: 0 = kein FAIL, 1 = mindestens ein FAIL, 2 = Aufruffehler.
@@ -43,7 +44,7 @@ while [ "$#" -gt 0 ]; do
     --base=*) BASE="${1#--base=}" ;;
     --only) shift; ONLY="${1:-}" ;;
     --only=*) ONLY="${1#--only=}" ;;
-    -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekanntes Argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -231,9 +232,11 @@ if want locales-json; then
     if [ -z "$BASE" ]; then
       result locales-json always SKIP "kein Startpunkt (main/origin/main fehlt; --base angeben)"
     else
-      out="$(git -C "$ROOT" log --no-merges --format='@@%h %s' --name-only "$BASE..HEAD" -- frontend/src/locales \
+      out="$({ git -C "$ROOT" ls-tree --name-only "$BASE" frontend/src/locales/
+               git -C "$ROOT" log --no-merges --format='@@%h %s' --name-only "$BASE..HEAD" -- frontend/src/locales; } \
         | awk '/^@@/{c=substr($0,3); next}
-               /^frontend\/src\/locales\/[^\/]+\.json$/ { split(c, a, " "); subj=substr(c, length(a[1])+2);
+               c == "" { known[$0]=1; next }
+               /^frontend\/src\/locales\/[^\/]+\.json$/ && ($0 in known) { split(c, a, " "); subj=substr(c, length(a[1])+2);
                  if (subj !~ /^locales:/) print c " -> " $0 }')"
       if [ -z "$out" ]; then result locales-json always PASS "keine direkten Aenderungen an locales/<lang>.json seit $(git -C "$ROOT" rev-parse --short "$BASE")"
       else result locales-json always FAIL "locales/<lang>.json ausserhalb eines 'locales:'-Merge-Commits geaendert" "$out"; fi

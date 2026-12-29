@@ -125,7 +125,7 @@ local_addresses() {
 # ------------------------------------------------------------------------------------------------
 is_true() { case "$1" in [Tt][Rr][Uu][Ee]|1|[Yy][Ee][Ss]|[Oo][Nn]) return 0 ;; esac; return 1; }
 print_access() {
-    local bind port proxied=false secure=false host net="" ssh_ip="" ssh_port="" ssh_opt="" me
+    local bind port proxied=false secure=false host lan target net="" ssh_ip="" ssh_port="" ssh_opt="" me
     bind=$(env_value BIND_ADDR); bind=${bind:-0.0.0.0}
     port=$(env_value HOST_PORT); port=${port:-5380}
     is_true "$(env_value TRUST_PROXY_HEADERS)" && proxied=true
@@ -135,9 +135,12 @@ print_access() {
     # SSH_CONNECTION = "client-ip client-port server-ip server-port"
     read -r _ _ ssh_ip ssh_port <<< "${SSH_CONNECTION:-}" || true
     [ -z "$ssh_port" ] || [ "$ssh_port" = 22 ] || ssh_opt="-p $ssh_port "
-    host=$ssh_ip
-    [ -n "$host" ] || host=$(local_addresses | head -n 1 | cut -d' ' -f1)
-    host=${host:-<server-ip>}
+    lan=$(local_addresses | head -n 1 | cut -d' ' -f1)
+    # Per IPv6 angemeldet: fuer ssh passt die Adresse, der Port ist aber nur ueber IPv4 offen.
+    case "$ssh_ip" in ''|*:*) ;; *) lan=$ssh_ip ;; esac
+    lan=${lan:-<server-ip>}
+    host=${ssh_ip:-$lan}
+    case "$bind" in 127.*|localhost|0.0.0.0) target=127.0.0.1:$port ;; *) target=$bind:$port ;; esac
     me=${SUDO_USER:-$(id -un)}
 
     say "📌 So erreichst du das Panel:" "📌 How to reach the panel:"
@@ -145,15 +148,15 @@ print_access() {
         if [ -n "$net" ]; then
             say "   Ziel im Reverse-Proxy: http://dns-manager-api:8000 (gemeinsames Docker-Netz $net)" \
                 "   Reverse proxy target:  http://dns-manager-api:8000 (shared Docker network $net)"
+            say "      Ein Proxy außerhalb von Docker nimmt http://$target" "      A proxy outside of Docker uses http://$target"
         else
+            say "   Ziel im Reverse-Proxy: http://$target" "   Reverse proxy target:  http://$target"
             case "$bind" in
                 127.*|localhost|0.0.0.0)
-                    say "   Ziel im Reverse-Proxy: http://127.0.0.1:$port" "   Reverse proxy target:  http://127.0.0.1:$port"
                     say "      Läuft der Proxy als Docker-Container, erreicht er 127.0.0.1 nicht. Er braucht ein gemeinsames
       Docker-Netz mit dem Panel (INSTALL.md → HTTPS mit Reverse-Proxy), das Ziel ist dann http://dns-manager-api:8000" \
                         "      A proxy that runs as a Docker container cannot reach 127.0.0.1. It needs a shared Docker network
       with the panel (INSTALL.en.md → HTTPS with a reverse proxy), the target is then http://dns-manager-api:8000" ;;
-                *)  say "   Ziel im Reverse-Proxy: http://$bind:$port" "   Reverse proxy target:  http://$bind:$port" ;;
             esac
         fi
     fi
@@ -165,8 +168,8 @@ print_access() {
             printf '      ssh %s-L %s:127.0.0.1:%s %s@%s\n' "$ssh_opt" "$port" "$port" "$me" "$host" ;;
         0.0.0.0|'[::]'|::)
             say "   Auf diesem Server: http://localhost:$port" "   On this server:    http://localhost:$port"
-            say "   Aus dem Netz:      http://$host:$port  (Port offen auf allen Adressen, ohne HTTPS)" \
-                "   From the network:  http://$host:$port  (port open on all addresses, without HTTPS)" ;;
+            say "   Aus dem Netz:      http://$lan:$port  (Port offen auf allen Adressen, ohne HTTPS)" \
+                "   From the network:  http://$lan:$port  (port open on all addresses, without HTTPS)" ;;
         *)  $proxied || say "   Im Browser: http://$bind:$port" "   In the browser: http://$bind:$port" ;;
     esac
     case "$secure:$bind" in
@@ -297,6 +300,7 @@ fi
 OLD_NAME=$(env_value APP_NAME); OLD_NAME=${OLD_NAME:-PDNS Manager}
 while :; do
     ask APP_NAME "Name des Panels (steht oben links) [$OLD_NAME]: " "Panel name (shown at the top left) [$OLD_NAME]: " "$OLD_NAME"
+    [ "$APP_NAME" != "$OLD_NAME" ] || break   # bleibt, wie er in der .env steht, auch mit Hochkomma
     case "$APP_NAME" in
         *[\'\\]*) say "   Die Zeichen ' und \\ gehen hier nicht." "   The characters ' and \\ are not possible here." ;;
         *) break ;;
@@ -345,7 +349,8 @@ PROXY_NET="" KEEP_ACCESS=false BIND_ADDR="" AUTH_COOKIE_SECURE=false TRUST_PROXY
 valid_ip4() {
     [[ "$1" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
     local i
-    for i in 1 2 3 4; do [ "$((10#${BASH_REMATCH[i]}))" -le 255 ] || return 1; done
+    # keine fuehrenden Nullen: Docker lehnt 192.0.2.010 ab
+    for i in 1 2 3 4; do [ "$((10#${BASH_REMATCH[i]}))" = "${BASH_REMATCH[i]}" ] && [ "${BASH_REMATCH[i]}" -le 255 ] || return 1; done
 }
 ask_address() { # setzt BIND_ADDR auf eine Adresse dieses Servers
     local list
@@ -361,7 +366,7 @@ ask_address() { # setzt BIND_ADDR auf eine Adresse dieses Servers
             continue
         fi
         case "$BIND_ADDR" in 127.*) return 0 ;; esac
-        if [ -z "$list" ] || printf '%s\n' "$list" | grep -qF "$BIND_ADDR ("; then return 0; fi
+        if [ -z "$list" ] || printf '%s\n' "$list" | cut -d' ' -f1 | grep -qxF "$BIND_ADDR"; then return 0; fi
         ask_yn "   $BIND_ADDR gehört gerade zu keiner Schnittstelle dieses Servers, der Container startet damit nicht. Trotzdem?" \
                "   $BIND_ADDR is not assigned to any interface of this server right now, the container will not start with it. Use it anyway?" n \
             && return 0
@@ -494,6 +499,9 @@ fi
 # .env schreiben: erst .env.tmp, dann umbenennen – bei einem Abbruch bleibt die alte Datei unveraendert
 # ------------------------------------------------------------------------------------------------
 c() { printf '# %s\n' "$(t "$1" "$2")"; }
+# Nur Anzeige im Panel (Einstellungen → Updates). Ein Pfad mit ' oder \ passt nicht in die .env und machte sie unlesbar.
+INSTALL_PATH=$PWD
+case "$INSTALL_PATH" in *[\'\\]*) INSTALL_PATH="" ;; esac
 write_new_env() {
     c "PDNS Manager – Konfiguration, erzeugt von setup.sh am $(date +%Y-%m-%d)" "PDNS Manager – configuration, created by setup.sh on $(date +%Y-%m-%d)"
     c "Alle Variablen: .env.example und INSTALL.md → Umgebungsvariablen. Nach Änderungen: docker compose up -d" \
@@ -501,7 +509,7 @@ write_new_env() {
     printf 'APP_NAME=%s\nLOG_LEVEL=info\n' "$(quote "$APP_NAME")"
     c "Standardsprache des Panels und der E-Mails, Sprache von ./update.sh (de/en)" \
       "Default language of the panel and the emails, language of ./update.sh (de/en)"
-    printf 'DEFAULT_LANGUAGE=%s\nINSTALL_PATH=%s\n\n' "$DEFAULT_LANGUAGE" "$(quote "$PWD")"
+    printf 'DEFAULT_LANGUAGE=%s\nINSTALL_PATH=%s\n\n' "$DEFAULT_LANGUAGE" "$(quote "$INSTALL_PATH")"
     c "Host-Adresse und Port des Panels: 127.0.0.1 = nur dieser Server, eine LAN-/VPN-Adresse, 0.0.0.0 = alle Adressen" \
       "Host address and port of the panel: 127.0.0.1 = this server only, a LAN/VPN address, 0.0.0.0 = all addresses"
     printf 'BIND_ADDR=%s\nHOST_PORT=%s\n\n' "$BIND_ADDR" "$HOST_PORT"
@@ -536,7 +544,7 @@ else
     cat .env > .env.tmp
     [ "$APP_NAME" = "$OLD_NAME" ] || set_env APP_NAME "$(quote "$APP_NAME")"
     [ "$(env_value DEFAULT_LANGUAGE)" = "$DEFAULT_LANGUAGE" ] || set_env DEFAULT_LANGUAGE "$DEFAULT_LANGUAGE"
-    [ -n "$(env_value INSTALL_PATH)" ] || set_env INSTALL_PATH "$(quote "$PWD")"
+    [ -z "$INSTALL_PATH" ] || [ -n "$(env_value INSTALL_PATH)" ] || set_env INSTALL_PATH "$(quote "$INSTALL_PATH")"
     if ! $KEEP_ACCESS; then
         set_env BIND_ADDR "$BIND_ADDR"
         set_env AUTH_COOKIE_SECURE "$AUTH_COOKIE_SECURE"
@@ -562,6 +570,9 @@ echo
 say "✅ .env geschrieben (nur für dich lesbar). Sie enthält Passwörter und Schlüssel: getrennt von Datenbank-Backups sichern." \
     "✅ .env written (readable only by you). It holds passwords and keys: back it up separately from database dumps."
 
+if [ -n "$PROXY_NET" ] && grep -qsF "    name: \"$PROXY_NET\"  # pdnsmgr-setup" compose.override.yaml; then
+    PROXY_NET=""   # steht aus einem frueheren Lauf schon drin
+fi
 if [ -n "$PROXY_NET" ]; then
     for f in compose.override.yaml compose.override.yml docker-compose.override.yaml docker-compose.override.yml; do
         [ -e "$f" ] || continue

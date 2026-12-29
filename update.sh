@@ -16,9 +16,14 @@ set -e
 
 # In den Projektordner wechseln, egal von wo aufgerufen (sonst liefe git fetch in einem fremden Repo). Ausnahmen:
 # COMPOSE_FILE ist gesetzt (der Stack ist ausdruecklich benannt), oder das Skript liegt als Kopie ausserhalb.
+# Ordner-Symlinks bleiben unaufgeloest, und wer schon im Projektordner steht, bleibt dort: Docker Compose leitet den
+# Projektnamen vom Ordnernamen ab, ein anderer Name hiesse andere (leere) Volumes und ein Konflikt der Container.
 SELF="${BASH_SOURCE[0]}"
-SELF_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "$SELF" 2>/dev/null || printf '%s' "$SELF")")" && pwd)"
-if [ -z "${COMPOSE_FILE:-}" ] && [ -f "$SELF_DIR/compose.yaml" ]; then
+SELF_DIR="$(cd -- "$(dirname -- "$SELF")" && pwd)"
+if [ -L "$SELF" ] && [ ! -f "$SELF_DIR/compose.yaml" ]; then   # Symlink auf das Skript selbst, z. B. in ~/bin
+    SELF_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "$SELF" 2>/dev/null || printf '%s' "$SELF")")" && pwd)"
+fi
+if [ -z "${COMPOSE_FILE:-}" ] && [ -f "$SELF_DIR/compose.yaml" ] && ! [ . -ef "$SELF_DIR" ]; then
     cd -- "$SELF_DIR"
 fi
 
@@ -417,6 +422,9 @@ cancel_update() {
    To continue: ./update.sh --skip-fetch --rebuild"
     fi
 }
+# Strg-C bis zum Bauen zaehlt wie "Nein"; ein halber Dump saehe sonst aus wie ein vollstaendiger.
+DUMP_PART=""
+trap 'echo; [ -z "$DUMP_PART" ] || rm -f -- "$DUMP_PART"; cancel_update; exit 130' INT
 
 # ----------------------------------------------------------------------------
 # JWT-Secret-Hinweis
@@ -568,8 +576,10 @@ dump_database() {
     file="backup_${VERSION_BEFORE}_$(date +%Y%m%d-%H%M%S).sql"
     db_name=$(env_value DB_NAME); db_name=${db_name:-dns_manager}
     say "→ Schreibe $file …" "→ Writing $file …"
+    DUMP_PART="$file"
     # umask 077: der Dump enthaelt Passwort-Hashes und (vor 3.0) Geheimnisse im Klartext.
     ( umask 077; env_value DB_ROOT_PASSWORD | $DOCKER_CMD exec -i "$db_cid" sh -c "$DUMP_IN_CONTAINER" sh "$db_name" > "$file" 2>/dev/null ) || rc=$?
+    DUMP_PART=""
     if [ "$rc" -eq 0 ] && [ -s "$file" ]; then
         chmod 600 "$file" 2>/dev/null || true
         size=$(du -h "$file" 2>/dev/null | cut -f1 || echo "?")
@@ -606,6 +616,7 @@ fi
 # Build: --no-cache nur bei Versionswechsel ODER --rebuild
 # (Spart bei kleinen Updates 3-5 Minuten Frontend/Backend-Rebuild.)
 # ----------------------------------------------------------------------------
+trap - INT
 BUILD_FLAGS=()
 if $FORCE_REBUILD || [ "$VERSION_BEFORE" != "$VERSION_AFTER" ]; then
     BUILD_FLAGS+=(--no-cache)

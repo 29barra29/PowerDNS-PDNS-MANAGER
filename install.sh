@@ -129,7 +129,7 @@ fi
 if [ ! -t 0 ]; then
     # Sprache noch unbekannt, deshalb beide Zeilen
     echo "${RED}✗${NC} Dieses Skript stellt Fragen und läuft deshalb nicht per Pipe (| bash). Stattdessen:"   # static-ok: scripts-i18n
-    echo "${RED}✗${NC} This script asks questions, so it does not run through a pipe (| bash). Use instead:"
+    echo "${RED}✗${NC} This script asks questions, so it does not run through a pipe (| bash). Use instead:"   # static-ok: scripts-i18n
     echo "  curl -sSLO $RAW_URL && bash install.sh"
     exit 1
 fi
@@ -194,16 +194,30 @@ else
     exit 1
 fi
 
+# Ordner geloescht? Nur wenn das sicher ist: in fremde Ordner (z. B. /root) kann ein normaler Benutzer nicht hineinsehen.
+folder_gone() {
+    local p="$1"
+    [ -n "$p" ] && [ ! -e "$p" ] || return 1
+    while [ ! -e "$p" ]; do p=$(dirname -- "$p"); done
+    [ -x "$p" ]
+}
 # Die Containernamen sind fest: eine zweite Installation wuerde die erste stoeren.
 EXISTING=$($DOCKER_CMD ps -a --filter 'name=^/dns-manager-(api|db)$' \
     --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | sort -u | tail -n 1 || true)
 if [ -n "$($DOCKER_CMD ps -aq --filter 'name=^/dns-manager-(api|db)$' 2>/dev/null || true)" ]; then
     print_error "Auf diesem Server gibt es schon einen PDNS Manager (Container dns-manager-api/dns-manager-db)." \
                 "This server already has a PDNS Manager (containers dns-manager-api/dns-manager-db)."
-    say "  Aktualisieren: cd \"${EXISTING:-<projektordner>}\" && ./update.sh
-  Es wurde nichts geändert." \
-        "  To update it: cd \"${EXISTING:-<project folder>}\" && ./update.sh
-  Nothing was changed."
+    say "  Aktualisieren: cd \"${EXISTING:-<projektordner>}\" && ./update.sh" \
+        "  To update it: cd \"${EXISTING:-<project folder>}\" && ./update.sh"
+    if folder_gone "$EXISTING"; then
+        say "  Diesen Ordner gibt es hier nicht (mehr). Wird das Panel noch benutzt (z. B. über Dockge oder Portainer), dort
+  aktualisieren. Sonst nur die alten Container entfernen, die Volumes mit den Daten bleiben dabei erhalten:
+  $DOCKER_CMD rm -f dns-manager-api dns-manager-db – danach install.sh neu starten." \
+            "  This folder does not exist here (any more). If the panel is still in use (e.g. through Dockge or Portainer),
+  update it there. Otherwise remove only the old containers, the volumes with the data are kept:
+  $DOCKER_CMD rm -f dns-manager-api dns-manager-db – then run install.sh again."
+    fi
+    say "  Es wurde nichts geändert." "  Nothing was changed."
     exit 1
 fi
 
