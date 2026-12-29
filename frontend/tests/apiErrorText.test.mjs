@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
     apiErrorText, errorCode, fanoutErrorText, fanoutStatusText, resultErrors, serverErrorLine, serverErrorText,
-    unreadableRecordLabel, unreadableRecordOf,
+    unreadableRecordLabel, unreadableRecordOf, withServer,
 } from '../src/lib/apiErrorText.js'
 import { LUA_DENIED_MESSAGES } from '../src/lib/luaRecord.js'
 
@@ -131,4 +131,11 @@ test('fanoutStatusText: alle festen Statustexte des Backends, sonst der Text sel
     assert.equal(fanoutStatusText('ns2', 'error: enable-lua-record-updates', t), 'lua.updatesDisabledError{"server":"ns2"}')
     assert.equal(fanoutStatusText('ns2', 'neuer Status', t), 'neuer Status')
     assert.equal(fanoutStatusText('ns2', 'constructor', t), 'constructor')
+})
+
+test('withServer: Servername davor, ausser der Text nennt ihn schon', () => {
+    assert.equal(withServer('ns1', 'Zeitüberschreitung'), 'ns1: Zeitüberschreitung')
+    assert.equal(withServer('ns1', 'ns1 antwortet nicht.'), 'ns1 antwortet nicht.')
+    assert.equal(withServer('ns1', 'PowerDNS auf Server „ns1“ lehnt ab'), 'PowerDNS auf Server „ns1“ lehnt ab')
+    assert.equal(withServer('ns1', 'Zone ns1.example.com fehlt'), 'ns1: Zone ns1.example.com fehlt')
 })

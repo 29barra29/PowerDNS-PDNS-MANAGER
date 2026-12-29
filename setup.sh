@@ -582,7 +582,7 @@ if [ -n "$PROXY_NET" ]; then
         say "ℹ️  $f gibt es schon. Bitte dort das Netz $PROXY_NET für den Dienst backend selbst ergänzen
    (INSTALL.md → Docker Compose anpassen → Weitere Variablen und eigenes Netz)." \
             "ℹ️  $f already exists. Please add the network $PROXY_NET to the service backend there yourself
-   (INSTALL.en.md → Customising Docker Compose)."
+   (INSTALL.en.md → Customizing Docker Compose)."
         PROXY_NET=""
         break
     done

@@ -161,6 +161,13 @@
     "bs": "Isteklo je vrijeme čekanja na {url}. Server ne odgovara.",
     "hu": "Időtúllépés: {url}. A szerver nem válaszol."
   },
+  "{url} hat die Verbindung ohne Antwort geschlossen. Meist fehlt dort in der pdns.conf bei webserver-allow-from die Adresse des Panels (läuft es in Docker, das Docker-Netz, z. B. 172.16.0.0/12).": {
+    "en": "{url} closed the connection without an answer. Usually the address of the panel is missing in webserver-allow-from in pdns.conf there (if the panel runs in Docker, the Docker network, e.g. 172.16.0.0/12).",
+    "sr": "{url} je zatvorio vezu bez odgovora. Najčešće u tamošnjem pdns.conf kod webserver-allow-from nedostaje adresa panela (ako panel radi u Docker-u, Docker mreža, npr. 172.16.0.0/12).",
+    "hr": "{url} je zatvorio vezu bez odgovora. Najčešće u tamošnjem pdns.conf kod webserver-allow-from nedostaje adresa panela (ako panel radi u Dockeru, Docker mreža, npr. 172.16.0.0/12).",
+    "bs": "{url} je zatvorio vezu bez odgovora. Najčešće u tamošnjem pdns.conf kod webserver-allow-from nedostaje adresa panela (ako panel radi u Dockeru, Docker mreža, npr. 172.16.0.0/12).",
+    "hu": "{url} válasz nélkül bontotta a kapcsolatot. Többnyire az ottani pdns.conf webserver-allow-from beállításából hiányzik a panel címe (Dockerben futó panelnél a Docker-hálózat, pl. 172.16.0.0/12)."
+  },
   "Unbekannter Fehler: {fehler}": {
     "en": "Unknown error: {fehler}",
     "sr": "Nepoznata greška: {fehler}",

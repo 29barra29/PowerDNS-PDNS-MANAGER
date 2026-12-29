@@ -8,7 +8,7 @@ import api from '../api'
 import ModalErrorBanner from '../components/ModalErrorBanner'
 import DnssecOptionsFields from '../components/dnssec/DnssecOptionsFields'
 import ModalPortal from '../components/common/ModalPortal'
-import { apiErrorText, errorCode, serverErrorText } from '../lib/apiErrorText.js'
+import { apiErrorText, errorCode, serverErrorText, withServer } from '../lib/apiErrorText.js'
 import { toPunycode } from '../lib/dnsName.js'
 import { useDialogFocus } from '../lib/useDialogFocus'
 import {
@@ -478,7 +478,7 @@ export default function ZonesPage() {
             try {
                 await api.deleteZone(srv, zone)
             } catch (err) {
-                errors.push(`${srv}: ${apiErrorText(err, t)}`)
+                errors.push(withServer(srv, apiErrorText(err, t)))
             }
         }
         if (errors.length) {

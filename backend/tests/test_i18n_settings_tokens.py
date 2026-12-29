@@ -280,6 +280,9 @@ def test_server_connection_test(tapi, monkeypatch):
         (lambda req: httpx.Response(500), "Server-Fehler: HTTP {status}", {"status": 500}),
         (fail(httpx.ConnectError), "Verbindung zu {url} fehlgeschlagen. Ist der Server erreichbar?", {"url": url}),
         (fail(httpx.ReadTimeout), "Zeitueberschreitung bei {url}. Server antwortet nicht.", {"url": url}),
+        (fail(httpx.RemoteProtocolError), "{url} hat die Verbindung ohne Antwort geschlossen. Meist fehlt dort in der "
+         "pdns.conf bei webserver-allow-from die Adresse des Panels (läuft es in Docker, das Docker-Netz, "
+         "z. B. 172.16.0.0/12).", {"url": url}),
         (fail(RuntimeError), "Unbekannter Fehler: {fehler}", {"fehler": "aus"}),
     ):
         state.handler = handler

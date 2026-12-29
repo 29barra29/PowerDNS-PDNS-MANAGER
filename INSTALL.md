@@ -1232,7 +1232,7 @@ Meldet das Panel, dass ein Server keine Änderungen an LUA-Records annimmt, fehl
 ### PowerDNS auf demselben Server nicht erreichbar
 
 Scheitert **Verbindung testen**, obwohl PowerDNS läuft: Als URL steht `localhost` oder `127.0.0.1` im Panel, oder das
-Docker-Netz fehlt in `webserver-allow-from`. Siehe
+Docker-Netz fehlt in `webserver-allow-from`. PowerDNS trennt solche Verbindungen ohne Antwort. Siehe
 [PowerDNS auf demselben Server](#powerdns-auf-demselben-server).
 
 ### Webhook kommt nicht an

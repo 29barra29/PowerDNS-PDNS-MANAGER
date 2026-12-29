@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Search as SearchIcon, Loader2, Globe, AlertCircle, AlertTriangle, ExternalLink } from 'lucide-react'
 import api from '../api'
-import { apiErrorText, serverErrorText } from '../lib/apiErrorText.js'
+import { apiErrorText, serverErrorText, withServer } from '../lib/apiErrorText.js'
 import { decodeRecordContent } from '../lib/dnsText.js'
 import {
     SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone, searchTerms,
@@ -139,7 +139,7 @@ export default function SearchPage() {
                                 <p>{t('search.serverErrors')}</p>
                                 <ul className="list-disc list-inside break-words">
                                     {outcome.serverErrors.map((e) => (
-                                        <li key={e.server}>{e.server}: {e.error ? apiErrorText(e.error, t) : serverErrorText(e.server, e.message, t)}</li>
+                                        <li key={e.server}>{withServer(e.server, e.error ? apiErrorText(e.error, t) : serverErrorText(e.server, e.message, t))}</li>
                                     ))}
                                 </ul>
                             </>

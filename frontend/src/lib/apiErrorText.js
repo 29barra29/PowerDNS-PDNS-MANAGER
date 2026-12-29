@@ -32,6 +32,11 @@ export function serverErrorLine({ server, message }, t) {
     return text === String(message ?? '') ? `${server}: ${text}` : text
 }
 
+/** "ns2: <Text>", ausser der Text nennt den Server schon selbst (uebersetzte Meldungen beginnen oft mit ihm). */
+export function withServer(server, text) {
+    return String(text ?? '').split(/[\s„“”"'():,]+/).includes(server) ? text : `${server}: ${text}`
+}
+
 /** results/details einer Zonenaktion -> Fehler je Server [{ server, message }] (Werte mit "error:") */
 export function resultErrors(results) {
     if (!isObj(results)) return []

@@ -1222,7 +1222,7 @@ there (PowerDNS 5.1 or newer) or PowerDNS was not restarted afterwards. See [LUA
 ### PowerDNS on the same server cannot be reached
 
 If **Test connection** fails although PowerDNS is running: the URL in the panel is `localhost` or `127.0.0.1`, or the
-Docker network is missing in `webserver-allow-from`. See
+Docker network is missing in `webserver-allow-from`. PowerDNS closes such connections without an answer. See
 [PowerDNS on the same server](#powerdns-on-the-same-server).
 
 ### Webhook does not arrive
