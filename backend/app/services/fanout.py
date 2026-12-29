@@ -50,7 +50,7 @@ from app.services.rrsets import (
     snapshot_fingerprint,
     snapshot_from_rrset_payload,
 )
-from app.services.zone_lock import zone_write_lock
+from app.services.zone_lock import HeldLock, zone_write_lock
 
 logger = logging.getLogger(__name__)
 
@@ -402,6 +402,7 @@ async def apply_rrsets(
     before_state: Optional[dict] = None,
     success_status: str = STATUS_SAVED,
     blind_rrsets: Optional[list[dict]] = None,
+    primary_lock: Optional[HeldLock] = None,
 ) -> FanoutResult:
     """Schreibt RRsets auf Primary und Peers (siehe Modul-Docstring).
 
@@ -413,6 +414,8 @@ async def apply_rrsets(
     - ``success_status``: Status bei Erfolg (``"saved"``, Delete-Endpoints ``"deleted"``).
     - ``blind_rrsets``: Betriebsart B schreibt diese RRsets, wenn PowerDNS den Bestand nicht auswerten kann
       (``zone_record_unreadable``, ab 5.1) – nur fuer das Loeschen ganzer RRsets, das den Bestand nicht braucht.
+    - ``primary_lock``: Sperre des Primary, die der Aufrufer schon haelt, weil er dessen Bestand selbst gelesen hat
+      (Rollback, PTR, SOA-Serial); sie wird nach dem Schreiben auf dem Primary freigegeben.
     """
     if (rrsets is None) == (build is None):
         raise ValueError("apply_rrsets: genau eines von 'rrsets' oder 'build' angeben")
@@ -435,11 +438,14 @@ async def apply_rrsets(
         is_primary = name == primary
         if not is_primary and require_primary and not res.primary_success:
             break  # kein Peer-Write ohne bestaetigten Primary (f52)
-        # Betriebsart B liest den Bestand und schreibt ihn geaendert zurueck; dazwischen darf niemand anderes schreiben
-        async with zone_write_lock(name, zone_id) if build is not None else nullcontext():
+        # Betriebsart B liest den Bestand und schreibt ihn geaendert zurueck; dazwischen darf niemand anderes schreiben,
+        # auch Betriebsart A nicht (sonst kaeme mit dem Zurueckschreiben der alte Stand wieder)
+        async with nullcontext() if is_primary and primary_lock else zone_write_lock(name, zone_id):
             await _apply_one(res, name, client, zone_id, rrsets, build, expected_after if is_primary else None,
                              timeout, is_primary, read_rrset, before_state if is_primary else None, success_status,
                              blind_rrsets)
+        if is_primary and primary_lock:
+            primary_lock.release()  # nie zwei Sperren zugleich
     return res
 
 

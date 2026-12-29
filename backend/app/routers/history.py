@@ -61,6 +61,7 @@ from app.services.record_history import (
     serialize_history_entry,
     webhook_changes,
 )
+from app.services.zone_lock import zone_write_lock
 
 logger = logging.getLogger(__name__)
 
@@ -271,32 +272,36 @@ async def rollback_change(
     if not targets:
         raise fanout.read_only_error(server_name)
     primary_client = targets[0][1]
-    current = await _read_current(primary_client, zone_id, _change_keys(log), zone=zone, server_name=server_name)
-    plan, skipped = plan_rollback(log, current, origin=zone)
-    if not plan:
-        raise HTTPException(status_code=422, detail={"message": BLOCK_MESSAGES["only_excluded_records"],
-                                                     "code": "only_excluded_records"})
-    await assert_lua_allowed_for_plan(db, current_user, plan)
-    conflicts = [i for i in plan if i.conflict]
-    if conflicts and not force:
-        raise HTTPException(status_code=409, detail={
-            "message": ROLLBACK_CONFLICT_MESSAGE,
-            "code": "rollback_conflict",
-            "conflicts": [i.conflict_info() for i in conflicts],
-            "already_reverted_by": (await load_reverted_by(db, [log.id])).get(log.id),
-        })
-    writes = [i for i in plan if not i.noop]
-    if not writes:
-        return MessageResponse(message=NOOP_MESSAGE, details={"noop": True, "skipped": skipped})
+    # Lesen, pruefen und schreiben am Stueck: sonst ginge ein Wert verloren, den gerade jemand anderes speichert, statt
+    # als Konflikt (409) gemeldet zu werden
+    async with zone_write_lock(server_name, zone_id) as lock:
+        current = await _read_current(primary_client, zone_id, _change_keys(log), zone=zone, server_name=server_name)
+        plan, skipped = plan_rollback(log, current, origin=zone)
+        if not plan:
+            raise HTTPException(status_code=422, detail={"message": BLOCK_MESSAGES["only_excluded_records"],
+                                                         "code": "only_excluded_records"})
+        await assert_lua_allowed_for_plan(db, current_user, plan)
+        conflicts = [i for i in plan if i.conflict]
+        if conflicts and not force:
+            raise HTTPException(status_code=409, detail={
+                "message": ROLLBACK_CONFLICT_MESSAGE,
+                "code": "rollback_conflict",
+                "conflicts": [i.conflict_info() for i in conflicts],
+                "already_reverted_by": (await load_reverted_by(db, [log.id])).get(log.id),
+            })
+        writes = [i for i in plan if not i.noop]
+        if not writes:
+            return MessageResponse(message=NOOP_MESSAGE, details={"noop": True, "skipped": skipped})
 
-    forced = bool(force and conflicts)
-    extra: dict[str, Any] = {"revert_of": audit_id, "forced": forced, "skipped": skipped}
-    if forced:
-        extra["conflicts"] = [i.conflict_info() for i in conflicts]
-    before_map = {i.key: i.current for i in writes}
-    fan = await fanout.apply_rrsets(
-        db, server_name, zone_id, inverse_rrsets(writes), targets=targets, info=info, before_state=before_map,
-    )
+        forced = bool(force and conflicts)
+        extra: dict[str, Any] = {"revert_of": audit_id, "forced": forced, "skipped": skipped}
+        if forced:
+            extra["conflicts"] = [i.conflict_info() for i in conflicts]
+        before_map = {i.key: i.current for i in writes}
+        fan = await fanout.apply_rrsets(
+            db, server_name, zone_id, inverse_rrsets(writes), targets=targets, info=info, before_state=before_map,
+            primary_lock=lock,
+        )
     capture = PrimaryCapture.from_before(server_name, before_map)
     change = await describe_change(fan, capture, primary_client, zone_id, zone, extra=extra)
     res_name = writes[0].name if len(writes) == 1 else zone

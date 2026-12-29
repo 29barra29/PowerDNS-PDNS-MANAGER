@@ -51,6 +51,7 @@ from app.services.record_history import (
 )
 from app.services.rrsets import merge_equal_values, norm_name, rrset_snapshot, rrset_snapshots
 from app.services.system_settings import get_bool_setting
+from app.services.zone_lock import HeldLock, zone_write_lock
 
 logger = logging.getLogger(__name__)
 
@@ -399,10 +400,13 @@ async def _sync(db, ops: list[PtrOp], results: list[dict], *, acl_user, actor_us
         groups.setdefault(zone, {"servers": servers, "items": []})["items"].append(i)
 
     for zone, group in groups.items():
+        servers = group["servers"]
+        primary = preferred_server if preferred_server in servers else servers[0]
         try:
-            await _sync_zone(db, zone, group["servers"], group["items"], ops, results, acl_user=acl_user,
-                             actor_user_id=actor_user_id, source=source, preferred_server=preferred_server,
-                             readable=readable)
+            # lesen, pruefen, schreiben: ein PTR, den gerade jemand anderes anlegt, darf nicht ueberschrieben werden
+            async with zone_write_lock(primary, zone) as lock:
+                await _sync_zone(db, zone, primary, group["items"], ops, results, acl_user=acl_user,
+                                 actor_user_id=actor_user_id, source=source, readable=readable, lock=lock)
         except Exception:  # noqa: BLE001 - eine Zone darf die anderen nicht mitreissen
             logger.exception("PTR-Pflege in %s fehlgeschlagen", zone)
             for i in group["items"]:
@@ -410,8 +414,9 @@ async def _sync(db, ops: list[PtrOp], results: list[dict], *, acl_user, actor_us
                     _error(results[i], MSG_INTERNAL)
 
 
-async def _sync_zone(db, zone: str, servers: tuple[str, ...], idxs: list[int], ops: list[PtrOp], results: list[dict],
-                     *, acl_user, actor_user_id, source, preferred_server, readable) -> None:
+async def _sync_zone(db, zone: str, primary: str, idxs: list[int], ops: list[PtrOp], results: list[dict],
+                     *, acl_user, actor_user_id, source, readable, lock: HeldLock) -> None:
+    """PTRs einer Reverse-Zone; ``lock``: gehaltene Sperre des Primary."""
     if not await has_zone_access(db, acl_user, zone, write=True):
         show = await readable(zone)
         for i in idxs:
@@ -420,7 +425,6 @@ async def _sync_zone(db, zone: str, servers: tuple[str, ...], idxs: list[int], o
     for i in idxs:
         results[i]["zone"] = zone
 
-    primary = preferred_server if preferred_server in servers else servers[0]
     try:
         client = pdns_manager.get_client(primary)
         names: list[str] = []
@@ -516,7 +520,8 @@ async def _sync_zone(db, zone: str, servers: tuple[str, ...], idxs: list[int], o
     # WS-W3-NACHARBEIT zu Review-Fund L-6: Scheitert der Server der Reverse-Zone, meldet die PTR-Pflege einen Fehler
     # (Audit PTR_SYNC error, Ergebnis "error") statt die Peers auf einen anderen Stand zu bringen; der Forward-Write ist
     # davon unberuehrt, die PTRs lassen sich ueber die Zone nachziehen.
-    fan = await fanout.apply_rrsets(db, primary, zone, rrsets, timeout=WRITE_TIMEOUT, before_state=before_map)
+    fan = await fanout.apply_rrsets(db, primary, zone, rrsets, timeout=WRITE_TIMEOUT, before_state=before_map,
+                                     primary_lock=lock)
     resource_name = keys[0][0] if len(keys) == 1 else zone
     extra = {"auto_ptr": True, "source": source, "primary_outcome": fan.primary_outcome}
 
