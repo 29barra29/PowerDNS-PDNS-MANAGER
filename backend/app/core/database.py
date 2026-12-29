@@ -26,6 +26,7 @@ from typing import Annotated, Callable, Iterable, Optional, Union
 
 from fastapi import Depends
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.pool import NullPool
@@ -36,13 +37,27 @@ from app.core.startup_error import StartupError
 logger = logging.getLogger(__name__)
 
 
+# MariaDB ab 11.6.2 bricht eine Transaktion mit Fehler 1020 ab ("Record has changed since last read"), wenn eine andere
+# die gelesene Zeile inzwischen geaendert hat (innodb_snapshot_isolation=ON). Gleichzeitige Aufrufe mit demselben Token
+# endeten so mit 500 (alle setzen ``last_used_at``), ebenso gleichzeitige Anmeldungen eines Benutzers. Je Verbindung gilt
+# deshalb das Verhalten aller frueheren Versionen. Den ``/*M!…*/``-Teil fuehrt nur MariaDB ab 11.6.2 aus; fuer MySQL und
+# aeltere MariaDB ist er ein Kommentar.
+DB_INIT_COMMAND = "SET @pdnsmgr = 1 /*M!110602 , SESSION innodb_snapshot_isolation = OFF */"
+
+
+def _connect_args(url: str) -> dict:
+    return {"init_command": DB_INIT_COMMAND} if make_url(url).get_backend_name() in ("mysql", "mariadb") else {}
+
+
 if settings.DB_POOL_SIZE <= 0:
     # Kein Pool: Verbindungen leben nur innerhalb einer Session (Tests mit wechselnden Event-Loops).
-    engine = create_async_engine(settings.DATABASE_URL, echo=False, poolclass=NullPool)
+    engine = create_async_engine(settings.DATABASE_URL, echo=False, poolclass=NullPool,
+                                 connect_args=_connect_args(settings.DATABASE_URL))
 else:
     engine = create_async_engine(
         settings.DATABASE_URL,
         echo=False,
+        connect_args=_connect_args(settings.DATABASE_URL),
         pool_pre_ping=True,
         pool_size=settings.DB_POOL_SIZE,
         max_overflow=20,
