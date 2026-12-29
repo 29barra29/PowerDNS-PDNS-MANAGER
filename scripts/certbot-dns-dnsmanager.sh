@@ -1,33 +1,35 @@
 #!/usr/bin/env bash
 # certbot-dns-dnsmanager.sh
 #
-# certbot Hook-Skript fuer DNS-01-Challenges via PDNS Manager (PowerDNS-Frontend).
-# Wird sowohl als --manual-auth-hook als auch als --manual-cleanup-hook benutzt;
-# certbot setzt die Variable $CERTBOT_AUTH_OUTPUT nur beim Cleanup, daran
-# erkennt das Skript, welche Phase gerade laeuft.
+# DE: certbot-Hook fuer DNS-01-Challenges ueber PDNS Manager (PowerDNS), als --manual-auth-hook und als
+#     --manual-cleanup-hook. certbot setzt $CERTBOT_AUTH_OUTPUT nur beim Aufraeumen, daran erkennt das Skript die
+#     Phase. Die Ausgabe ist Englisch, weil das Skript allein auf andere Server kopiert wird.
+# EN: certbot hook for DNS-01 challenges through PDNS Manager (PowerDNS), used both as --manual-auth-hook and as
+#     --manual-cleanup-hook. certbot only sets $CERTBOT_AUTH_OUTPUT during cleanup, which tells the script the phase.
 #
-# Voraussetzungen:
-#   1. Im PDNS Manager unter Settings -> ACME / Auto-TLS einen Token erstellen.
-#      Der Token wird genau EINMAL angezeigt - sicher abspeichern.
-#   2. Token + Manager-URL hier ueber Env-Variablen oder /etc/dnsmgr.env setzen:
+# Einrichtung / setup:
+#   1. DE: Im Panel unter Einstellungen -> ACME / Auto-TLS einen Token erstellen (wird genau EINMAL angezeigt).
+#      EN: Create a token in the panel under Settings -> ACME / Auto-TLS (it is shown exactly ONCE).
+#   2. DE: URL und Token in /etc/dnsmgr.env (chmod 600) oder als Umgebungsvariablen setzen:
+#      EN: Put the URL and token into /etc/dnsmgr.env (chmod 600) or set them as environment variables:
 #         DNSMGR_URL="https://dns.example.com"
 #         DNSMGR_TOKEN="dnsmgr_acme_..."
-#   3. Skript ausfuehrbar machen:
-#         chmod +x /usr/local/bin/certbot-dns-dnsmanager.sh
+#         DNSMGR_PROPAGATE_SECONDS=30     # optional
+#   3. chmod +x /usr/local/bin/certbot-dns-dnsmanager.sh
 #
-# Aufruf durch certbot:
+# Aufruf durch certbot / used by certbot:
 #   certbot certonly \
 #     --manual --preferred-challenges=dns \
 #     --manual-auth-hook    /usr/local/bin/certbot-dns-dnsmanager.sh \
 #     --manual-cleanup-hook /usr/local/bin/certbot-dns-dnsmanager.sh \
 #     -d smtp.example.com
 #
-# certbot reicht uns folgende Variablen rein:
-#   CERTBOT_DOMAIN     -> z.B. "smtp.example.com"  (ohne Wildcard-Stern)
-#   CERTBOT_VALIDATION -> der Base64URL-String, der als TXT veroeffentlicht werden soll
-#   CERTBOT_AUTH_OUTPUT -> NUR beim Cleanup gesetzt
+# Variablen von certbot / variables set by certbot:
+#   CERTBOT_DOMAIN       z. B. / e.g. "smtp.example.com" (ohne Wildcard-Stern / without the wildcard asterisk)
+#   CERTBOT_VALIDATION   Inhalt des TXT-Records / content of the TXT record
+#   CERTBOT_AUTH_OUTPUT  nur beim Aufraeumen / only during cleanup
 #
-# Exit-Codes: 0 = OK, !=0 = Fehler (certbot bricht den Renew-Lauf ab).
+# Exit-Codes: 0 = OK, !=0 = Fehler / error (certbot bricht den Lauf ab / certbot stops the run)
 
 set -euo pipefail
 
@@ -43,13 +45,13 @@ DNSMGR_TOKEN="${DNSMGR_TOKEN:-}"
 CURL_OPTS=("--silent" "--show-error" "--max-time" "30")
 
 if [[ -z "$DNSMGR_URL" || -z "$DNSMGR_TOKEN" ]]; then
-    echo "[dnsmgr-hook] DNSMGR_URL und DNSMGR_TOKEN muessen gesetzt sein" >&2
-    echo "[dnsmgr-hook] Tipp: in /etc/dnsmgr.env ablegen (chmod 600)" >&2
+    echo "[dnsmgr-hook] DNSMGR_URL and DNSMGR_TOKEN must be set" >&2
+    echo "[dnsmgr-hook] Tip: put them into /etc/dnsmgr.env (chmod 600)" >&2
     exit 2
 fi
 
 if [[ -z "${CERTBOT_DOMAIN:-}" || -z "${CERTBOT_VALIDATION:-}" ]]; then
-    echo "[dnsmgr-hook] CERTBOT_DOMAIN/CERTBOT_VALIDATION fehlt - vom certbot aufgerufen?" >&2
+    echo "[dnsmgr-hook] CERTBOT_DOMAIN/CERTBOT_VALIDATION missing - was this called by certbot?" >&2
     exit 2
 fi
 
@@ -86,14 +88,14 @@ BODY="$(cat /tmp/dnsmgr-acme-response.$$ 2>/dev/null || true)"
 rm -f /tmp/dnsmgr-acme-response.$$
 
 if [[ "$HTTP_CODE" != "200" && "$HTTP_CODE" != "204" ]]; then
-    echo "[dnsmgr-hook] FEHLER (HTTP $HTTP_CODE): $BODY" >&2
+    echo "[dnsmgr-hook] ERROR (HTTP $HTTP_CODE): $BODY" >&2
     exit 1
 fi
 
 echo "[dnsmgr-hook] OK ($HTTP_CODE)"
 
 if [[ "$ENDPOINT" == "present" && "$PROPAGATE_WAIT" -gt 0 ]]; then
-    echo "[dnsmgr-hook] Warte ${PROPAGATE_WAIT}s auf DNS-Propagation..."
+    echo "[dnsmgr-hook] Waiting ${PROPAGATE_WAIT}s for DNS propagation..."
     sleep "$PROPAGATE_WAIT"
 fi
 
