@@ -416,7 +416,8 @@ def test_parse_lua_config_whitelist():
            {"name": "lua-records-exec-limit", "value": "1000"}, {"name": "lua-health-checks-interval", "value": "5"}]
     out = lr.parse_lua_config(cfg)
     assert out == {"lua_records": "shared", "geoip_backend": True, "edns_subnet_processing": True,
-                   "exec_limit": 1000, "health_checks_interval": 5}
+                   "exec_limit": 1000, "health_checks_interval": 5, "record_updates": None,
+                   "insert_whitespace": None}
     assert "geheim" not in repr(out)
     missing = lr.parse_lua_config([{"name": "api", "value": "yes"}])
     assert missing["lua_records"] is None and missing["geoip_backend"] is None

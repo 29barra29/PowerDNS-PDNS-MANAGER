@@ -394,7 +394,8 @@ def test_put_key_protection_and_force(env):
     assert audit.details["before"] == {"active": True, "published": True}
     assert audit.details["after"] == {"active": False, "published": True} and audit.details["via"] == "put"
     assert env.events.events() == ["dnssec.key_deactivated"]
-    assert env.pdns.bodies("PUT", "/cryptokeys/1") == [{"active": False}]
+    # published immer mitsenden: fehlt es, setzt PowerDNS true (3.0.2, F9)
+    assert env.pdns.bodies("PUT", "/cryptokeys/1") == [{"active": False, "published": True}]
 
 
 def test_put_key_unchanged_empty_unknown(env):
@@ -885,6 +886,52 @@ def test_master_zone_serial_error_skips_notify(env):
     assert d["serial_bumped"] is False and d["serial_error"] == "PowerDNS (srv1): SOA kaputt" and d["notified"] is False
     assert "notify_zone" not in env.pdns.ops
     assert env.detached.actions() == ["UPDATE"] and env.actions() == ["DNSSEC_DISABLE"]
+
+
+@pytest.mark.parametrize("version,auto", [("4.9.21", False), ("5.0.11", True), ("5.1.8", True)])
+def test_serial_auto_from_50(env, version, auto):
+    """Ab 5.0 erhoeht PowerDNS das Serial selbst, auch bei Native-Zonen und abgeschalteter Erhoehung im Panel."""
+    env.use(FakePdnsClient("srv1", version=version))
+    env.pdns.zone(Z)["soa_edit_api"] = "DEFAULT"
+    env.pdns.add_key(Z)
+    env.pdns.add_key(Z, active=False)
+    d = env.client().put(f"{B}/keys/2", json={"active": True, "bump_serial": False}).json()["details"]
+    assert d["serial_auto"] is auto and d["serial_bumped"] is False and d["serial_error"] is None
+    env.pdns.zone(Z)["soa_edit_api"] = ""
+    d = env.client().put(f"{B}/keys/2", json={"active": False}).json()["details"]
+    assert d["serial_auto"] is False
+
+
+@pytest.mark.parametrize("version,edit,bumped,error", [
+    ("4.9.21", "DEFAULT", True, False), ("5.1.8", "DEFAULT", False, False), ("5.1.8", "", False, True)])
+def test_soa_with_escaped_dot_is_not_rewritten(env, version, edit, bumped, error):
+    """P6: 5.1 wuerde aus ``max\\.muster`` beim Schreiben ``max.muster`` machen."""
+    env.use(FakePdnsClient("srv1", version=version, kind="Master"))
+    zone = env.pdns.zone(Z)
+    zone["soa_edit_api"] = edit
+    soa = next(r for r in zone["rrsets"] if r["type"] == "SOA")
+    soa["records"][0]["content"] = "ns1.example.com. max\\.muster.example.com. 7 10800 3600 604800 3600"
+    env.pdns.add_key(Z)
+    env.pdns.add_key(Z, active=False)
+    r = env.client().put(f"{B}/keys/2", json={"active": True})
+    assert r.status_code == 200, r.text
+    d = r.json()["details"]
+    assert d["serial_bumped"] is bumped and bool(d["serial_error"]) is error
+    assert (env.pdns.patches != []) is bumped
+    assert "max\\.muster" in env.pdns.values(Z, Z, "SOA")[0]
+    if error:
+        assert "Es wurde nichts geschrieben" in d["serial_error"]
+    else:
+        assert d["notified"] is True
+
+
+def test_deactivating_keeps_unpublished_key_unpublished(env):
+    """F9: ohne ``published`` im PUT veroeffentlicht PowerDNS den Schluessel."""
+    env.pdns.add_key(Z)
+    env.pdns.add_key(Z, active=True, published=False)
+    r = env.client().put(f"{B}/keys/2", json={"active": False})
+    assert r.status_code == 200, r.text
+    assert env.pdns.key(Z, 2)["published"] is False and env.pdns.key(Z, 2)["active"] is False
 
 
 def test_master_zone_enable_and_create_bump(env):

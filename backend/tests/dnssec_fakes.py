@@ -188,10 +188,10 @@ class FakePdnsClient(FakePowerDNSClient):
                 raise pdns_error(422, "Key 'active' not present", self.name)
             if "active" in body:
                 key["active"] = bool(body["active"])
-            if "published" in body:
-                if not self.published_field:
-                    raise pdns_error(422, "unknown field published", self.name)
-                key["published"] = bool(body["published"])
+            if "published" in body and not self.published_field:
+                raise pdns_error(422, "unknown field published", self.name)
+            if self.published_field:
+                key["published"] = bool(body.get("published", True))  # fehlt das Feld, setzt PowerDNS true (F9)
             self._sync_dnssec_flag(z)
             return None
         if op == "delete_cryptokey":
