@@ -247,8 +247,11 @@ async def _change_txt(server_name: str, client, zone: str, record_name: str,
         try:
             # nur das eigene RRset: ein anderer unlesbarer Record (PowerDNS 5.1) darf Zertifikate nicht blockieren
             rrsets = await client.get_rrsets(zone, record_name, "TXT", timeout=30.0)
-            records = change([{"content": r["content"], "disabled": bool(r.get("disabled", False))}
-                              for rr in rrsets for r in rr.get("records", []) if r.get("content")])
+            stored: dict[str, dict] = {}  # ein doppelt gespeicherter Wert sperrt sonst das RRset (422), aktiv gewinnt
+            for r in (r for rr in rrsets for r in rr.get("records", []) if r.get("content")):
+                rec = stored.setdefault(r["content"], {"content": r["content"], "disabled": True})
+                rec["disabled"] = rec["disabled"] and bool(r.get("disabled", False))
+            records = change(list(stored.values()))
             if records is None:
                 return {"server": server_name, "ok": True, "noop": True}
             rrset = {"name": record_name, "type": "TXT", "changetype": "DELETE"}

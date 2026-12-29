@@ -99,3 +99,20 @@ async def test_acme_leaves_disabled_values_disabled(servers):
     assert all(stored(s) == {'"alt"': True} for s in servers)
     res = await acme.cleanup_challenge(db, fqdn="nichts.example.com", validation="x", allowed_zones=[Z])
     assert all(s == {"server": s["server"], "ok": True, "noop": True} for s in res["servers"])
+
+
+async def test_acme_writes_a_value_stored_twice_only_once(servers):
+    """PowerDNS lehnt ein RRset mit doppeltem Wert ab (422): der Bestand wird zusammengefasst, aktiv gewinnt."""
+    old = rr(CHALLENGE, "TXT", '"alt"')
+    old["records"] = [{"content": '"alt"', "disabled": True}, {"content": '"alt"', "disabled": False}]
+    for s in servers:
+        s.add_zone(make_zone(Z, [rr(Z, "SOA", "ns1.example.com. h.example.com. 1 10800 3600 604800 3600"), old]))
+    db = FakeDB([server_config("ns1"), server_config("ns2")])
+    kw = {"fqdn": "www.example.com", "validation": "neu", "allowed_zones": [Z]}
+    await acme.present_challenge(db, **kw)
+    for s in servers:
+        assert [(r["content"], r["disabled"]) for r in s.rrset(Z, CHALLENGE, "TXT")["records"]] == [
+            ('"alt"', False), ('"neu"', False)], s.name
+    await acme.cleanup_challenge(db, **kw)
+    for s in servers:
+        assert s.values(Z, CHALLENGE, "TXT") == ['"alt"'], s.name
