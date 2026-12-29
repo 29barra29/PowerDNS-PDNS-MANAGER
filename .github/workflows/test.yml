@@ -26,6 +26,10 @@ on:
         type: boolean
         default: true
 
+# Kein Job schreibt ins Repo; ohne die Angabe gilt die Voreinstellung des Repos (evtl. Schreibrechte)
+permissions:
+  contents: read
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
