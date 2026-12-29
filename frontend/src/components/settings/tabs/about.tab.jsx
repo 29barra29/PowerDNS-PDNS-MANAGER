@@ -37,7 +37,7 @@ export default function AboutTab({ active }) {
             </div>
             <div className="mt-4 p-4 bg-accent/5 rounded-xl border border-accent/20">
                 <p className="text-sm text-text-secondary">
-                    {t('settings.aboutText')}
+                    {t('settings.aboutText')}{' '}
                     {t('settingsMore.aboutOpenSource')} 🚀
                 </p>
             </div>

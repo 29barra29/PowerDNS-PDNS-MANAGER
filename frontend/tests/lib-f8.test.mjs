@@ -5,10 +5,12 @@ import assert from 'node:assert/strict'
 
 import {
     CAA_COMMON_TAGS, CAA_TAGS, FQDN_RE, NAME_ERROR_KEYS, buildCaa, classifyHostname, defaultFieldSet, parseCaa,
-    rrsetValueCount, selectOptions, truncateValue,
+    rrsetValueCount, selectOptions, truncateValue, withTrailingDot,
 } from '../src/lib/recordContent.js'
 import { normalizeRecordName } from '../src/lib/dnsName.js'
-import { SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone } from '../src/lib/searchResults.js'
+import {
+    SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone, searchTerms,
+} from '../src/lib/searchResults.js'
 import {
     PROFILE_OPTIONAL_FIELDS, VERSION_CACHE_MAX_AGE_MS, buildAppInfoPayload, buildProfilePayload, commitErrorKind,
     makeVersionCacheEntry, readVersionCache, smtpPasswordValue,
@@ -88,6 +90,20 @@ test('classifyHostname: einlabelig ist nur Warnung, "." nur mit allowRoot, Fehle
     assert.equal(classifyHostname(`${'a'.repeat(64)}.example.com`), 'invalid', 'Label > 63')
 })
 
+test('classifyHostname: Umlaute -> nonAscii (Punycode-Vorschlag moeglich), sonst invalid', () => {
+    assert.equal(classifyHostname('mail.müller.example'), 'nonAscii')
+    assert.equal(classifyHostname('MÜLLER.example.'), 'nonAscii')
+    assert.equal(classifyHostname('mail müller.example'), 'invalid')
+    assert.equal(classifyHostname('ü!.example'), 'invalid')
+})
+
+test('withTrailingDot: Punkt am Ende ergaenzen, leer bleibt leer', () => {
+    assert.equal(withTrailingDot(' mail.example.com '), 'mail.example.com.')
+    assert.equal(withTrailingDot('mail.example.com.'), 'mail.example.com.')
+    assert.equal(withTrailingDot('.'), '.')
+    assert.equal(withTrailingDot(undefined), '')
+})
+
 test('FQDN_RE: Gesamtlaenge hoechstens 253 Zeichen', () => {
     const label = 'a'.repeat(63)
     const ok = `${label}.${label}.${label}.${'b'.repeat(58)}.de` // 253 Zeichen
@@ -124,7 +140,8 @@ test('rrsetValueCount: Name ohne Gross-/Kleinschreibung und Punkt, nur gleicher 
 
 test('NAME_ERROR_KEYS deckt alle Fehlercodes von normalizeRecordName ab', () => {
     const codes = new Set()
-    for (const input of ['a b', 'a..b', `${'x'.repeat(64)}`, `${'abcdefghi.'.repeat(26)}x`, 'x.other.com.']) {
+    for (const input of ['a b', 'a..b', `${'x'.repeat(64)}`, `${'abcdefghi.'.repeat(26)}x`, 'x.other.com.',
+        'müller']) {
         const r = normalizeRecordName(input, 'test.de')
         assert.ok(r.error, input)
         codes.add(r.error)
@@ -161,8 +178,32 @@ test('mergeSearchOutcomes: zusammenfuehren, Fehler, Kappung, Abbruch', () => {
     assert.deepEqual(res.results[1]._servers, ['ns1'])
     assert.deepEqual(res.serverErrors, [{ server: 'ns3', message: 'Server nicht erreichbar (x)' }])
     assert.deepEqual(res.truncatedServers, ['ns1'])
+    // Fehler mit Maschinencode bleibt erhalten, damit die Seite ihn uebersetzen kann (apiErrorText)
+    const coded = Object.assign(new Error('x'), { code: 'zone_record_unreadable' })
+    assert.equal(mergeSearchOutcomes([{ server: 'ns1', status: 'rejected', reason: coded }]).serverErrors[0].error, coded)
     assert.equal(res.aborted, true)
     assert.equal(SEARCH_MAX_RESULTS, 100)
+})
+
+test('searchTerms: Umlaute auch in der Schreibweise von PowerDNS suchen', () => {
+    assert.deepEqual(searchTerms(' example '), ['example'])
+    assert.deepEqual(searchTerms('Büro'), ['Büro', 'B\\195\\188ro'])
+    assert.deepEqual(searchTerms('ü'.repeat(30)), ['ü'.repeat(30)], 'mehr als 200 Zeichen lehnt das Backend ab')
+    assert.deepEqual(searchTerms(''), [''])
+})
+
+test('mergeSearchOutcomes: derselbe Wert in zwei Schreibweisen ist ein Treffer, Meldungen je Server einmal', () => {
+    const hit = (content, type = 'TXT') => ({ name: 'a.ex.', type, content })
+    const fail = (server) => ({ server, status: 'rejected', reason: new Error('kaputt') })
+    const res = mergeSearchOutcomes([
+        { server: 'ns1', status: 'fulfilled', value: { truncated: true, results: [hit('"Büro"')] } },
+        { server: 'ns1', status: 'fulfilled', value: { truncated: true, results: [hit('"B\\195\\188ro"')] } },
+        { server: 'ns2', status: 'fulfilled', value: { results: [hit('"B\\195\\188ro"')] } },
+        fail('ns3'), fail('ns3'),
+    ])
+    assert.deepEqual(res.results.map((r) => r._servers), [['ns1', 'ns2']])
+    assert.deepEqual(res.truncatedServers, ['ns1'])
+    assert.deepEqual(res.serverErrors, [{ server: 'ns3', message: 'kaputt' }])
 })
 
 test('mergeSearchOutcomes: leere Eingabe', () => {

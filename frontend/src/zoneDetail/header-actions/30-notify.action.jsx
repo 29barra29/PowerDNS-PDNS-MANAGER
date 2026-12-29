@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Send } from 'lucide-react'
 import api from '../../api'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // Kopf-Aktion "NOTIFY senden" (F2 §2.2): sichtbar fuer alle, aktiv nur mit Schreibrecht auf die Zone und fuer
 // Zonen vom Typ Master/Slave/Producer. "Speichern: Nein" sperrt NOTIFY nicht (F3 E4). Keine Rueckfrage (E5).
@@ -40,7 +41,7 @@ export default function NotifyAction({ ctx }) {
             ctx.setSuccess(msg)
         } catch (err) {
             if (err?.name === 'AbortError') return
-            ctx.setError(err.message)
+            ctx.setError(apiErrorText(err, t))
         } finally {
             setNotifying(false)
         }

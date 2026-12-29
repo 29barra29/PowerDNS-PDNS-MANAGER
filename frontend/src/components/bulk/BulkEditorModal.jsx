@@ -14,7 +14,7 @@ import {
     refreshRequest, touchesPtrTypes,
 } from '../../zoneDetail/bulkModel.js'
 import ModalPortal from '../common/ModalPortal'
-import { translateLuaDenied } from '../../lib/luaRecord.js'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // Editor-/Vorschau-Modal des Bulk-Editors (F1 2.4/2.5, 6.3.3). Zwei Schritte: "text" (BIND-Text, Modus, Standard-TTL,
 // Zeilenfehler mit Sprung) und "preview" (BulkPreviewView, Pflicht-Checkbox bei Loeschungen, PTR-Option).
@@ -113,7 +113,7 @@ export default function BulkEditorModal({ server, zoneId, zoneKey, records, init
             }
         } catch (err) {
             if (err?.name === 'AbortError') return
-            setError(err?.message || String(err))
+            setError(apiErrorText(err, t))
         } finally {
             setBusy(false)
         }
@@ -157,7 +157,7 @@ export default function BulkEditorModal({ server, zoneId, zoneKey, records, init
             }
             const issues = applyErrorIssues(err)
             if (issues.length > 0) setApplyIssues(issues)
-            setError(translateLuaDenied(err?.message || String(err), t))
+            setError(apiErrorText(err, t))
         }
     }
 

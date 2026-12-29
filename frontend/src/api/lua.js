@@ -7,8 +7,9 @@ export default {
     getLuaPolicy({ signal } = {}) {
         return this.request('GET', '/lua/policy', null, { signal })
     },
-    // { servers: [{ name, reachable, lua_records, geoip_backend, edns_subnet_processing, exec_limit,
-    //   health_checks_interval, error, checked_at }], checked_at, cached } - refresh wirkt nur fuer Admins
+    // { servers: [{ name, reachable, lua_records, record_updates, version, geoip_backend, edns_subnet_processing,
+    //   exec_limit, health_checks_interval, error, checked_at }], checked_at, cached } - refresh wirkt nur fuer Admins.
+    // record_updates: true/false = enable-lua-record-updates (ab PowerDNS 5.1), null = unbekannt bzw. nicht noetig
     getLuaServerStatus(refresh = false, { signal } = {}) {
         const q = buildQuery({ refresh: refresh ? 'true' : undefined })
         return this.request('GET', `/lua/server-status${q}`, null, { signal })

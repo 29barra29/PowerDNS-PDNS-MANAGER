@@ -3,13 +3,34 @@ import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, Pencil, Loader2, X, Copy, Star } from 'lucide-react'
 import api from '../../../api'
 import { ALL_RECORD_TYPE_KEYS, TEMPLATE_CONTENT_PLACEHOLDERS } from '../../../constants/dnsRecordTypes'
+import { normalizeRecordName } from '../../../lib/dnsName.js'
+import { NAME_ERROR_KEYS } from '../../../lib/recordContent.js'
 import { TTL_MAX, TTL_MIN, formatTtl, isValidTtl, parseTtl } from '../../../lib/ttl.js'
 import { useDialogFocus } from '../../../lib/useDialogFocus'
+import { FIELD_VALIDATORS, getRecordDef, templateRecordFields } from '../../../zoneDetail/zoneDetailModel'
 import DnsRecordTypeHint from '../../DnsRecordTypeHint'
 import ModalErrorBanner from '../../ModalErrorBanner'
 import TtlInput from '../../TtlInput'
 import { useSettings } from '../settingsContext'
 import ModalPortal from '../../common/ModalPortal'
+
+// Die Zone einer Vorlage steht erst beim Anlegen fest; zum Pruefen reicht ein Beispielname
+const SAMPLE_ZONE = 'example.com'
+
+/** Fehlertext zu einem Vorlagen-Record, gleiche Pruefungen wie im Record-Dialog ('' = in Ordnung). */
+function templateRecordError(rec, t) {
+    const name = normalizeRecordName(rec.name, SAMPLE_ZONE)
+    if (name.error && name.error !== 'outsideZone') {
+        return t(NAME_ERROR_KEYS[name.error], { zone: SAMPLE_ZONE, suggestion: name.suggestion })
+    }
+    const fields = templateRecordFields(rec, SAMPLE_ZONE)
+    const validators = FIELD_VALIDATORS[rec.type] || {}
+    for (const field of getRecordDef(rec.type).fields) {
+        const result = validators[field.id]?.(fields[field.id], fields)
+        if (result?.error) return field.labelKey ? `${t(field.labelKey)}: ${result.error}` : result.error
+    }
+    return ''
+}
 
 // eslint-disable-next-line react-refresh/only-export-components -- Slot-Metadaten (Plan B.14)
 export const tab = { id: 'templates', order: 40, labelKey: 'settings.templates', icon: Copy, adminOnly: true }
@@ -24,6 +45,8 @@ export default function TemplatesTab() {
     const setError = notify.error
     const setSuccess = notify.success
     const [templateModalError, setTemplateModalError] = useState('')
+    // zaehlt die Versuche: Das Fehlerbanner oben im Dialog rollt bei jedem Versuch ins Bild (ModalErrorBanner reveal)
+    const [errorSeq, setErrorSeq] = useState(1)
     // Templates
     const [templates, setTemplates] = useState([])
     const [loadingTemplates, setLoadingTemplates] = useState(false)
@@ -89,12 +112,19 @@ export default function TemplatesTab() {
 
     function addRecordToTemplate() {
         if (!newRecord.content.trim()) return
+        setTemplateModalError('')
+        setErrorSeq((n) => n + 1)
         if (!isValidTtl(newRecord.ttl)) {
             setTemplateModalError(t('ttlInput.outOfRange', { min: TTL_MIN, max: TTL_MAX }))
             return
         }
         const rec = { ...newRecord, ttl: parseTtl(newRecord.ttl) }
         if (rec.type !== 'MX') rec.prio = null
+        const problem = templateRecordError(rec, t)
+        if (problem) {
+            setTemplateModalError(`${rec.name || '@'} ${rec.type}: ${problem}`)
+            return
+        }
         setTemplateForm({
             ...templateForm,
             records: [...templateForm.records, rec],
@@ -112,6 +142,7 @@ export default function TemplatesTab() {
     async function handleSaveTemplate(e) {
         e.preventDefault()
         setTemplateModalError('')
+        setErrorSeq((n) => n + 1)
         // Gleiche Grenzen wie das Backend (422): Standard-TTL und jede Record-TTL (auch aus aelteren Vorlagen)
         const badRecord = templateForm.records.find((r) => !isValidTtl(r.ttl))
         if (!isValidTtl(templateForm.default_ttl) || badRecord) {
@@ -259,7 +290,7 @@ export default function TemplatesTab() {
                             </button>
                         </div>
 
-                        <ModalErrorBanner message={templateModalError} onClose={() => setTemplateModalError('')} />
+                        <ModalErrorBanner message={templateModalError} onClose={() => setTemplateModalError('')} reveal={errorSeq} />
 
                         <form onSubmit={handleSaveTemplate} className="space-y-4">
                             {/* Name & Beschreibung */}

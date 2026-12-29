@@ -16,6 +16,7 @@ import {
     buildHistoryParams, displayName, effectiveSearch, entrySummary, hasActiveFilters, isInvalidRange,
     notablePrimaryOutcome, tokenAuth,
 } from '../audit/historyModel.js'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // Zonenverlauf (F7 §2.1-2.4, §6.1). Eigener Fehlerzustand im Panel (nicht auf Seitenebene), Sequenzzaehler gegen
 // veraltete Antworten, Liste bleibt beim Nachladen sichtbar (opacity-60).
@@ -187,6 +188,9 @@ export default function ZoneHistoryPanel({
     const [focusLoading, setFocusLoading] = useState(false)
     const [rollbackEntry, setRollbackEntry] = useState(null)
     const [reloadKey, setReloadKey] = useState(0)
+    // fuer die Ladevorgaenge: ein Sprachwechsel darf nicht neu laden
+    const tRef = useRef(t)
+    useEffect(() => { tRef.current = t }, [t])
     const reqSeq = useRef(0)
     const focusSeq = useRef(0)
 
@@ -219,7 +223,7 @@ export default function ZoneHistoryPanel({
             })
             .catch((err) => {
                 if (err?.name === 'AbortError' || my !== reqSeq.current) return
-                setError(err.message || String(err))
+                setError(apiErrorText(err, tRef.current))
             })
             .finally(() => {
                 if (my !== reqSeq.current) return
@@ -252,7 +256,7 @@ export default function ZoneHistoryPanel({
         } catch (err) {
             if (my !== focusSeq.current) return
             setFocused(null)
-            setFocusError(err.message || String(err))
+            setFocusError(apiErrorText(err, tRef.current))
         } finally {
             if (my === focusSeq.current) setFocusLoading(false)
         }
@@ -300,7 +304,7 @@ export default function ZoneHistoryPanel({
             const full = await api.getZoneHistoryEntry(server, zoneId, entry.id)
             setFullEntries((m) => ({ ...m, [entry.id]: full }))
         } catch (err) {
-            setError(err.message || String(err))
+            setError(apiErrorText(err, t))
         } finally {
             setLoadingAllId(null)
         }

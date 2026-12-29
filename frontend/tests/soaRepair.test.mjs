@@ -146,6 +146,8 @@ test('soaErrorText: Codes des Backends uebersetzt, Zone ohne Punkt, unbekannte C
     assert.equal(soaErrorText({ code: 'pdns_error', message: '' }, t, ctx), 'soaRepair.errPdns|{"zone":"example.com","server":"ns1"}')
     // ohne bekannten Code: Backend-Text; interner Fehler (500 ohne Code) uebersetzt
     assert.equal(soaErrorText({ code: 'neu_im_backend', message: 'Neue Meldung' }, t, ctx), 'Neue Meldung')
+    // Code anderer Herkunft: Zone laesst sich nicht lesen (3.0.2)
+    assert.equal(soaErrorText({ code: 'zone_record_unreadable', message: 'x', status: 502 }, t, ctx), 'zoneDetail.zoneUnreadable|{"server":"ns1"}')
     assert.equal(soaErrorText({ message: 'Keine Berechtigung', status: 403 }, t, ctx), 'Keine Berechtigung')
     assert.equal(soaErrorText({ message: 'Interner Fehler …', status_code: 500 }, t), SOA_ERROR_INTERNAL_KEY)
     assert.equal(soaErrorText({ code: 'constructor', message: 'm' }, t, ctx), 'm')

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { History } from 'lucide-react'
 import ZoneHistoryPanel from '../../components/zoneHistory/ZoneHistoryPanel'
 import { rollbackOutcome } from '../../components/audit/historyModel.js'
-import { fanoutSummary, formatFanoutErrors, formatFanoutWarnings } from '../../lib/fanout.js'
+import { fanoutErrorText } from '../../lib/apiErrorText.js'
+import { fanoutNoMatch, fanoutSummary, formatFanoutWarnings } from '../../lib/fanout.js'
 
 // Tab "Verlauf" der Zonenansicht (F7 §2.1-2.4, §6.4; Plan B.14). URL: ?tab=history[&hname=&htype=][&entry=].
 // Fuer jeden Nutzer mit Zugriff auf die Seite; Rollback nur mit Schreibrecht (Backend prueft).
@@ -39,10 +40,12 @@ export default function HistoryTab({ ctx }) {
         }
         const summary = fanoutSummary(res?.details)
         if (summary.hasErrors) {
-            setError(t('history.rollbackPartial', { servers: formatFanoutErrors(summary.errors) }))
+            setError(t('history.rollbackPartial', { servers: fanoutErrorText(summary.errors, t) }))
         }
         const warnings = []
         if (summary.hasWarnings) warnings.push(t('zoneDetail.fanoutNotLoaded', { servers: formatFanoutWarnings(summary.warnings) }))
+        const noMatch = fanoutNoMatch(res?.details)
+        if (noMatch.length) warnings.push(t('zoneDetail.fanoutNoMatch', { servers: noMatch.join(', ') }))
         if (outcome.primaryOutcome) warnings.push(t(`history.outcome.${outcome.primaryOutcome}`))
         if (warnings.length) setWarning(warnings.join('\n'))
         // Records still nachladen, damit der Ganzseiten-Spinner das Panel nicht unmountet (F7 §6.4)

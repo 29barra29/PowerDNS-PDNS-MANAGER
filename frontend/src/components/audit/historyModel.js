@@ -5,6 +5,7 @@
 // `primary_outcome` [D3, D12, S12].
 import { relativeRecordName } from '../../lib/dnsName.js'
 import { toIsoFromLocalInput, parseDateValue } from '../../lib/datetime.js'
+import { recordContentKey } from '../../lib/dnsText.js'
 import { fanoutMap } from '../../lib/fanout.js'
 
 export const HISTORY_PAGE_SIZES = Object.freeze([25, 50, 100])
@@ -48,23 +49,24 @@ export function changeKind(change) {
     return 'modified'
 }
 
-// Mengen-Diff der Werte (Schluessel: content). Liefert Zeilen in stabiler Reihenfolge:
+// Mengen-Diff der Werte (Schluessel: Inhalt, "ü" = "\195\188"; type noetig fuer LUA). Zeilen in stabiler Reihenfolge:
 // [{ content, status: 'removed'|'added'|'unchanged', disabledBefore, disabledAfter }]
 // - removed/added: Wert nur vorher/nachher vorhanden
 // - unchanged: Wert in beiden; disabledBefore !== disabledAfter markiert einen Disabled-Wechsel
-export function diffRecords(before, after) {
-    const b = new Map(recordList(before).map((r) => [r.content, r]))
-    const a = new Map(recordList(after).map((r) => [r.content, r]))
+export function diffRecords(before, after, type = '') {
+    const b = new Map(recordList(before).map((r) => [recordContentKey(type, r.content), r]))
+    const a = new Map(recordList(after).map((r) => [recordContentKey(type, r.content), r]))
     const rows = []
-    for (const [content, r] of b) {
-        if (a.has(content)) {
-            rows.push({ content, status: 'unchanged', disabledBefore: r.disabled, disabledAfter: a.get(content).disabled })
+    for (const [key, r] of b) {
+        const { content } = r
+        if (a.has(key)) {
+            rows.push({ content, status: 'unchanged', disabledBefore: r.disabled, disabledAfter: a.get(key).disabled })
         } else {
             rows.push({ content, status: 'removed', disabledBefore: r.disabled, disabledAfter: null })
         }
     }
-    for (const [content, r] of a) {
-        if (!b.has(content)) rows.push({ content, status: 'added', disabledBefore: null, disabledAfter: r.disabled })
+    for (const [key, r] of a) {
+        if (!b.has(key)) rows.push({ content: r.content, status: 'added', disabledBefore: null, disabledAfter: r.disabled })
     }
     const order = { removed: 0, added: 1, unchanged: 2 }
     return rows.sort((x, y) => (order[x.status] - order[y.status]) || x.content.localeCompare(y.content))
@@ -198,7 +200,7 @@ export function fanoutRows(details) {
         const status = String(map[server] ?? '')
         let level = 'ok'
         if (status.startsWith('error:')) level = 'error'
-        else if (/^skipped \(not loaded/i.test(status)) level = 'warning'
+        else if (/^skipped \((not loaded|no matching content)/i.test(status)) level = 'warning'
         else if (status.startsWith('skipped')) level = 'skipped'
         return { server, status, level }
     })
@@ -411,7 +413,9 @@ export function rollbackOutcome(res) {
     }
 }
 
-// Ist ein API-Fehler ein Rollback-Konflikt (409)?
+// Ist ein API-Fehler ein Rollback-Konflikt (409)? Ein 409 mit anderem Code ist keiner, z. B. lua_updates_disabled:
+// Sonst luede der Dialog nur die Vorschau neu, und der Grund bliebe unsichtbar.
 export function isRollbackConflict(err) {
-    return err?.status === 409 || err?.code === 'rollback_conflict'
+    if (err?.code) return err.code === 'rollback_conflict'
+    return err?.status === 409
 }

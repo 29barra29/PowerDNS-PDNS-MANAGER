@@ -2,9 +2,12 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Braces, Loader2, RefreshCw } from 'lucide-react'
 import api from '../../api'
+import { luaUpdatesState } from '../../lib/luaRecord.js'
 
 // Admin-Karte "LUA-Records" im Einstellungs-Tab "DNS-Optionen" (F15 2.1 / 6.5-5): Policy (admin | manage | disabled)
 // und die PowerDNS-Konfiguration je Server (GET /lua/server-status?refresh=true, nur Whitelist-Werte).
+// Spalte "LUA-Aenderungen" (3.0.2): enable-lua-record-updates ab PowerDNS 5.1; aeltere Server kennen die Einstellung
+// nicht ("nicht noetig"). Darunter der Hinweis, dass die Zeile nur ab 5.1 in die pdns.conf gehoert.
 // Erfolg und Fehler zeigt die Karte selbst an; ein Fehler beim Status laesst die Policy bedienbar.
 // Scheitert das Laden der Policy, gibt es weder Vorauswahl noch Speichern (sonst ueberschriebe "Speichern" still die
 // gespeicherte Policy mit "admin", Review-Fund W3-L9) – nur "Erneut versuchen".
@@ -24,6 +27,14 @@ function boolValueClass(value) {
     if (value === true) return 'text-success'
     if (value === false) return 'text-danger'
     return 'text-text-muted'
+}
+
+// Anzeige von luaUpdatesState(): Text-Key und Farbe
+const UPDATES_VIEW = {
+    yes: { key: 'lua.settings.valueYes', className: 'text-success' },
+    no: { key: 'lua.settings.valueNo', className: 'text-danger' },
+    notNeeded: { key: 'lua.settings.valueNotNeeded', className: 'text-text-muted' },
+    unknown: { key: 'lua.settings.valueUnknown', className: 'text-text-muted' },
 }
 
 export default function LuaSettingsCard() {
@@ -193,11 +204,12 @@ export default function LuaSettingsCard() {
                     <p className="text-sm text-text-muted">{t('lua.settings.noServers')}</p>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full text-xs min-w-[560px]">
+                        <table className="w-full text-xs min-w-[680px]">
                             <thead>
                                 <tr className="border-b border-border/50 text-text-muted text-left">
                                     <th className="p-2 font-medium">{t('lua.settings.colServer')}</th>
                                     <th className="p-2 font-medium font-mono">{t('lua.settings.colLua')}</th>
+                                    <th className="p-2 font-medium font-mono">{t('lua.settings.colUpdates')}</th>
                                     <th className="p-2 font-medium">{t('lua.settings.colGeoip')}</th>
                                     <th className="p-2 font-medium font-mono">{t('lua.settings.colEcs')}</th>
                                     <th className="p-2 font-medium">{t('lua.settings.colExecLimit')}</th>
@@ -207,9 +219,15 @@ export default function LuaSettingsCard() {
                             <tbody>
                                 {servers.map((s) => (
                                     <tr key={s.name} className="border-b border-border/30">
-                                        <td className="p-2 font-mono text-text-primary">{s.name}</td>
+                                        <td className="p-2 font-mono text-text-primary">
+                                            {s.name}
+                                            {s.version && <span className="block font-sans text-text-muted">PowerDNS {s.version}</span>}
+                                        </td>
                                         <td className={`p-2 font-mono ${luaValueClass(s.lua_records)}`}>
                                             {s.lua_records || t('lua.settings.valueUnknown')}
+                                        </td>
+                                        <td className={`p-2 ${UPDATES_VIEW[luaUpdatesState(s)].className}`}>
+                                            {t(UPDATES_VIEW[luaUpdatesState(s)].key)}
                                         </td>
                                         <td className={`p-2 ${boolValueClass(s.geoip_backend)}`}>{yesNo(s.geoip_backend)}</td>
                                         <td className={`p-2 ${boolValueClass(s.edns_subnet_processing)}`}>{yesNo(s.edns_subnet_processing)}</td>
@@ -222,6 +240,7 @@ export default function LuaSettingsCard() {
                     </div>
                 )}
                 <p className="text-xs text-text-muted">{t('lua.settings.enableHint')}</p>
+                <p className="text-xs text-text-muted">{t('lua.settings.updatesHint')}</p>
             </div>
 
             <div className="flex justify-end">

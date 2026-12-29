@@ -13,7 +13,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { DEFAULT_EVENT_CATEGORIES, DELIVERY_STATUSES, STATUS_STYLES, eventKey } from '../../src/components/webhooks/webhookUi.js'
+import {
+    DEFAULT_EVENT_CATEGORIES, DELIVERY_STATUSES, STATUS_STYLES, TRANSLATED_ERROR_CODES, eventKey,
+} from '../../src/components/webhooks/webhookUi.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const FRONTEND = path.resolve(HERE, '..', '..')
@@ -88,6 +90,7 @@ test('jeder Fehlercode des Senders hat einen Text webhooks.errorCode.<code>', { 
     const en = englishKeys()
     const fehlend = codes.filter((c) => !en.has(`webhooks.errorCode.${c}`))
     assert.deepEqual(fehlend, [])
+    assert.deepEqual([...TRANSLATED_ERROR_CODES].sort(), [...codes].sort(), 'webhookUi.TRANSLATED_ERROR_CODES')
 })
 
 test('jedes Ereignis des Katalogs hat ein Label; Kategorien stimmen ueberein', { skip: SKIP }, () => {

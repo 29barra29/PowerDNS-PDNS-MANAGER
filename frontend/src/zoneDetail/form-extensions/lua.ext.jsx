@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import LuaSyntaxHelp from '../../components/lua/LuaSyntaxHelp'
 import LuaTemplatePicker from '../../components/lua/LuaTemplatePicker'
 import LuaWarningBox from '../../components/lua/LuaWarningBox'
-import { LUA_MAX_CONTENT_LENGTH, buildLuaContent, usesGeoFunctions } from '../../lib/luaRecord.js'
+import { LUA_MAX_CONTENT_LENGTH, buildLuaContent, luaChunkCount, usesGeoFunctions } from '../../lib/luaRecord.js'
 import { useZoneDetail } from '../zoneDetailContext'
 
 // Formular-Erweiterung "LUA" im Record-Dialog (F15 2.2/6.6, Vertrag B.14 / form-extensions/README.md).
@@ -21,7 +21,7 @@ export const ext = {
     collect: () => null,
 }
 
-export default function LuaExtension({ form, setForm, canEdit }) {
+export default function LuaExtension({ form, setForm, record, canEdit }) {
     const { t } = useTranslation()
     const { luaStatus, luaStatusLoading, luaStatusError, luaRelevantServers, ensureLuaStatus } = useZoneDetail()
     const sets = form?.fieldsList || []
@@ -39,6 +39,8 @@ export default function LuaExtension({ form, setForm, canEdit }) {
         }))
     }
 
+    // Bestehender Wert aus mehreren "…"-Teilen: Beim Aendern entsteht ein Teil, die Nahtstellen muss der Nutzer pruefen
+    const multiChunk = record?.type === 'LUA' && form?.mode !== 'template' && luaChunkCount(record.content) > 1
     const geo = sets.some((s) => usesGeoFunctions(s?.code || ''))
 
     return (
@@ -60,6 +62,7 @@ export default function LuaExtension({ form, setForm, canEdit }) {
                     )
                 })}
             </div>
+            {multiChunk && <p className="text-xs text-amber-300 leading-snug">{t('lua.multiChunkNote')}</p>}
             <LuaSyntaxHelp />
             <LuaWarningBox
                 status={luaStatus}

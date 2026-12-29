@@ -76,9 +76,9 @@ export default function WelcomeTab({ active }) {
         const subject = (welcomeForm.subject || welcomeForm.default_subject || '').trim()
         const body = (welcomeForm.body || welcomeForm.default_body || '').trim()
         const sample = {
-            username: profile?.username || 'maxmustermann',
-            display_name: profile?.display_name || profile?.username || 'Max Mustermann',
-            email: profile?.email || 'max@example.com',
+            username: profile?.username || 'jdoe',
+            display_name: profile?.display_name || profile?.username || 'Jane Doe',
+            email: profile?.email || 'jane@example.com',
             app_name: appName || 'PDNS Manager',
             login_url: (adminInfo?.app_base_url || 'http://localhost:5380').replace(/\/$/, '') + '/login',
         }

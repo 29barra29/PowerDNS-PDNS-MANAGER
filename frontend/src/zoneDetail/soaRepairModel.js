@@ -6,6 +6,8 @@
 // Genutzt von zoneDetail/SoaHostmasterBanner.jsx (Banner im Records-Tab) und der Einstellungskarte
 // components/settings/dns-cards/30-soa-repair.card.jsx (Admin: alle Zonen pruefen und reparieren).
 
+import { apiErrorText } from '../lib/apiErrorText.js'
+
 // reason-Codes des Backends -> i18n-Keys (statisch, damit der Locale-Check die Keys findet)
 export const SOA_REASON_KEYS = Object.freeze({
     rname_is_mname: 'soaRepair.reasonMname',
@@ -148,7 +150,8 @@ export function soaErrorText(err, t, ctx = {}) {
     }
     const status = Number(err?.status_code ?? err?.status)
     if (!code && status === 500) return t(SOA_ERROR_INTERNAL_KEY)
-    return message
+    // Codes, die nicht zur Reparatur gehoeren (z. B. zone_record_unreadable beim Lesen der Zone)
+    return message ? apiErrorText({ code, message, server, payload: err?.payload }, t) : message
 }
 
 /**

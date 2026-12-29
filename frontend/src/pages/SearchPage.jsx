@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Search as SearchIcon, Loader2, Globe, AlertCircle, AlertTriangle, ExternalLink } from 'lucide-react'
 import api from '../api'
-import { SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone } from '../lib/searchResults.js'
+import { apiErrorText, serverErrorText } from '../lib/apiErrorText.js'
+import { decodeRecordContent } from '../lib/dnsText.js'
+import {
+    SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone, searchTerms,
+} from '../lib/searchResults.js'
 
 const MIN_QUERY_LENGTH = 3  // Ab 3 Zeichen: Teil-Suche (z. B. "exam" findet "example.de")
 const DEBOUNCE_MS = 400     // Kurz warten nach Tippen, dann automatisch suchen
@@ -50,8 +54,10 @@ export default function SearchPage() {
 
         const reachable = servers.filter((s) => s.is_reachable)
         const skipped = servers.filter((s) => !s.is_reachable).map((s) => s.name)
+        // je Server einmal, mit Umlauten im Begriff zweimal (searchTerms)
+        const requests = reachable.flatMap((s) => searchTerms(q).map((term) => ({ server: s.name, term })))
         const settled = await Promise.allSettled(
-            reachable.map((s) => api.search(s.name, q, { signal: controller.signal })),
+            requests.map((r) => api.search(r.server, r.term, { signal: controller.signal })),
         )
         // Ein neuerer Lauf hat uebernommen: Ergebnis verwerfen (dessen Spinner bleibt)
         if (runId !== runIdRef.current) return
@@ -61,7 +67,7 @@ export default function SearchPage() {
             setLoading(false)
             return
         }
-        const merged = mergeSearchOutcomes(settled.map((r, i) => ({ server: reachable[i].name, ...r })))
+        const merged = mergeSearchOutcomes(settled.map((r, i) => ({ server: requests[i].server, ...r })))
         setOutcome({ term: q, skipped, ...merged })
         setLoading(false)
     }, [servers])
@@ -132,7 +138,9 @@ export default function SearchPage() {
                             <>
                                 <p>{t('search.serverErrors')}</p>
                                 <ul className="list-disc list-inside break-words">
-                                    {outcome.serverErrors.map((e) => <li key={e.server}>{e.server}: {e.message}</li>)}
+                                    {outcome.serverErrors.map((e) => (
+                                        <li key={e.server}>{e.server}: {e.error ? apiErrorText(e.error, t) : serverErrorText(e.server, e.message, t)}</li>
+                                    ))}
                                 </ul>
                             </>
                         )}
@@ -166,7 +174,7 @@ export default function SearchPage() {
                                 <tr key={`${r.name}|${r.type}|${r.content}`} className="border-b border-border/30 hover:bg-bg-hover/30">
                                     <td className="p-3 font-mono text-xs text-text-primary">{r.name}</td>
                                     <td className="p-3"><span className="text-xs px-1.5 py-0.5 bg-accent/10 text-accent-light rounded">{r.type}</span></td>
-                                    <td className="p-3 font-mono text-xs text-text-secondary break-all">{r.content}</td>
+                                    <td className="p-3 font-mono text-xs text-text-secondary break-all">{decodeRecordContent(r.type, r.content)}</td>
                                     <td className="p-3 font-mono text-xs">
                                         {link ? (
                                             <Link to={link} className="inline-flex items-center gap-1 text-accent-light hover:underline break-all" title={t('search.openZone')}>

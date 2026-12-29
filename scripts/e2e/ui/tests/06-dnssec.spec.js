@@ -3,11 +3,18 @@
 // DNSSEC-Optionen (KSK+ZSK) auf ns1+ns2. Quellen: WS-F4-B Abschnitt 6 Nr. 1/2/4/6/11, W0-INT-FE2 (DS-Modal).
 // Die echte DNSKEY-/Parent-DS-Pruefung (WS-F4-C, Welle 3) deckt 16-pending-wave3.spec.js ab.
 const { test, expect } = require('../fixtures/test')
-const { uniqueZone } = require('../fixtures/api')
+const { uniqueZone, pdns } = require('../fixtures/api')
 const { t, exact } = require('../fixtures/i18n')
-const { zonePath, dialog, modal, field } = require('../fixtures/ui')
+const { zonePath, dialog, modal, field, rowWith } = require('../fixtures/ui')
 
 const bare = (zone) => zone.replace(/\.$/, '')
+
+/** Die Record-Tabelle zeigt die SOA mit der Serial, die der Server gerade hat (3.0.2: Neuladen nach jeder Aenderung). */
+async function expectSoaUpToDate(page, adminApi, zone) {
+  const [soa] = await adminApi.rrsetContents('ns1', zone, zone, 'SOA')
+  await expect(rowWith(page, soa), `SOA in der Tabelle: ${soa}`).toBeVisible()
+  return soa
+}
 
 test.describe('DNSSEC', () => {
   const zones = []
@@ -71,6 +78,27 @@ test.describe('DNSSEC', () => {
 
     const status = await adminApi.get(`dnssec/ns1/${encodeURIComponent(zone)}/status`)
     expect((status.keys || []).length).toBe(2)
+    await expectSoaUpToDate(page, adminApi, zone)
+  })
+
+  test('Schluesselaenderung ohne Serial-Schalter: Die Zone wird trotzdem neu geladen', async ({ page, adminApi }) => {
+    const zone = uniqueZone('ui-dnsreload')
+    zones.push(zone)
+    await adminApi.createZone(zone)
+    await adminApi.post(`dnssec/ns1/${encodeURIComponent(zone)}/enable`, {})
+    await page.goto(zonePath(zone))
+    await expectSoaUpToDate(page, adminApi, zone)
+
+    // Zwischenzeitliche Aenderung am Server: Sie muss nach der Schluesselaenderung sichtbar sein, auch wenn das Panel
+    // die Serial nicht selbst erhoeht (ab PowerDNS 5.0 tut das der Server)
+    await pdns.replace('ns1', zone, `neu.${zone}`, 'A', ['192.0.2.90'])
+    const card = page.getByRole('region', { name: t('dnssec.cardTitle') })
+    await card.getByRole('button', { name: t('dnssec.btnAddKey') }).click()
+    const add = dialog(page, t('dnssec.addKeyTitle', { zone: bare(zone) }))
+    await add.getByRole('button', { name: t('dnssec.addKeySubmit') }).click()
+    await expect(add).toBeHidden()
+    await expect(rowWith(page, '192.0.2.90')).toBeVisible()
+    await expectSoaUpToDate(page, adminApi, zone)
   })
 
   test('Zone mit DNSSEC-Optionen anlegen: ns1 signiert, ns2 Hinweis, Dialog bleibt bis "Fertig"', async ({ page, adminApi }) => {
