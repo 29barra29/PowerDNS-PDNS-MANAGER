@@ -107,6 +107,23 @@ def test_search_all_servers_hides_exception_text(monkeypatch):
     assert servers["good"]["count"] == 2
 
 
+PARSING = '{"error": "Parsing record content (try \'pdnsutil check-zone\'): geheim"}'
+
+
+@pytest.mark.parametrize("body, status", [("Internal Server Error", 502), (PARSING, 422)])
+def test_search_unreadable_record_before_51_is_no_server_error(monkeypatch, body, status):
+    """PowerDNS bis 5.0 bricht mit Status 500 ab (gemessen); fuer Aufrufer hiesse das: Fehler im Panel."""
+    exc = PowerDNSAPIError(500, body, "srv1")
+    c = _app(monkeypatch, _Client(exc=exc), {"kunde.de."})
+    r = c.get("/api/v1/search/srv1?q=x")
+    assert r.status_code == status and r.json()["detail"].startswith(search.SEARCH_SERVER_ERROR), r.text
+    assert "geheim" not in r.text and ("Log von PowerDNS" in r.text) is (status == 502)
+    r = c.get("/api/v1/search?q=x")
+    assert r.status_code == 200 and r.json()["servers"]["srv1"]["error"] == search.SEARCH_SERVER_ERROR
+    r = _app(monkeypatch, _Client(exc=exc), None, role="admin").get("/api/v1/search/srv1?q=x")
+    assert r.status_code == status and ("zone_record_unreadable" in r.text) is (status == 422)
+
+
 def test_search_names_unreadable_record_only_for_admins(monkeypatch):
     """5.1 bricht die Suche an einem unlesbaren Record ab und nennt ihn – er kann in einer fremden Zone liegen."""
     exc = PowerDNSAPIError(422, '{"error": "Ill-formed record contents found for geheim.fremd.de.: Parsing '

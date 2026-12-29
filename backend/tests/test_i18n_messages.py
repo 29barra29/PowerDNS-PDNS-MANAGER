@@ -150,14 +150,27 @@ def test_wrapper_calls_are_well_formed():
     assert not problems, _show(problems)
 
 
+def _words_with_language(template: str) -> list[str]:
+    """Woerter einer N(...)-Vorlage, die nicht in ``NEUTRAL_WORDS`` stehen (``NSEC3`` ist ein Wort, ``300`` keins)."""
+    words = re.findall(r"[^\W_]{2,}", i18n_scan.PLACEHOLDER.sub(" ", template))
+    return [w for w in words if not w.isdigit() and w not in NEUTRAL_WORDS]
+
+
 def test_neutral_templates_contain_no_language():
-    bad = []
-    for c in _calls():
-        if c.neutral and c.template is not None:
-            words = re.findall(r"[^\W\d_]{2,}", i18n_scan.PLACEHOLDER.sub(" ", c.template))
-            bad += [f"{c.file}:{c.line}: {w!r} in {c.template!r}" for w in words
-                    if w not in NEUTRAL_WORDS and w.rstrip("0123456789") not in NEUTRAL_WORDS]
+    bad = [f"{c.file}:{c.line}: {w!r} in {c.template!r}" for c in _calls()
+           if c.neutral and c.template is not None for w in _words_with_language(c.template)]
     assert not bad, "N(...) ist nur fuer Vorlagen ohne Sprache – sonst M(...) mit Katalogeintrag:" + _show(bad)
+
+
+@pytest.mark.parametrize("template, words", [
+    ("NSEC3: {error}", []),
+    ("HTTP {code}: {text}", []),
+    ("{n} / 300", []),
+    ("NSEC4: {error}", ["NSEC4"]),
+    ("error: Zone {zone}", ["Zone"]),
+])
+def test_neutral_words_with_digits(template, words):
+    assert _words_with_language(template) == words
 
 
 # =====================================================================================================================

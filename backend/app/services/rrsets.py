@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from typing import Iterable, Optional
 
 import dns.exception
@@ -20,7 +21,7 @@ import dns.rdataclass
 import dns.rdatatype
 
 from app.core.names import normalize_rr_name
-from app.services.pdns_content import TXT_TYPES, encode_content, txt_key
+from app.services.pdns_content import TXT_TYPES, encode_content, txt_key, value_key
 
 DNSSEC_AUTO_TYPES = frozenset({"RRSIG", "NSEC", "NSEC3", "NSEC3PARAM", "TYPE65534"})
 NAME_CONTENT_TYPES = frozenset({"CNAME", "NS", "PTR", "DNAME", "ALIAS", "MX", "SRV"})  # Inhalt case-insensitiv vergleichen
@@ -29,6 +30,7 @@ ZONE_FINGERPRINT_EXCLUDE = ("SOA", "DNSKEY", "RRSIG", "NSEC", "NSEC3", "NSEC3PAR
 
 RRKey = tuple[str, str]  # (Name lower + Punkt, TYPE)
 
+logger = logging.getLogger(__name__)
 
 def norm_name(name: str) -> str:
     """strip, lower, Trailing-Dot (wie ``core.names.normalize_rr_name``)."""
@@ -143,6 +145,32 @@ class ValueIndex:
         self._exact.setdefault(content, pos)
         if self._keys is not None:
             self._keys.setdefault(self._key(content), pos)
+
+
+def merge_equal_values(rtype: str, records: Iterable[dict], *, name: str = "", pinned: Optional[int] = None) -> list[dict]:
+    """Bestand vor dem Zurueckschreiben: jeden Wert nur einmal (``value_key``), Reihenfolge und Schreibweise bleiben.
+
+    Import und direkte Datenbankzugriffe koennen einen Wert doppelt ablegen (``"Büro"`` neben ``"B\\195\\188ro"``);
+    PowerDNS lehnt dann jede Aenderung am RRset ab (422 ``duplicate record``; bis 5.0 nur woertlich gleiche). Aktiv
+    gewinnt: der Record hat geantwortet, ein deaktiviertes Doppel darf ihn nicht abschalten. ``pinned``: Position des
+    Werts, den der Aufrufer gerade setzt; er nimmt nicht teil, ein damit neu entstehendes Doppel meldet PowerDNS.
+    """
+    out: list[dict] = []
+    first: dict[str, int] = {}
+    for i, rec in enumerate(records):
+        key = None if i == pinned else value_key(rtype, str(rec.get("content", "")))
+        if key is None or key not in first:
+            if key is not None:
+                first[key] = len(out)
+            out.append(rec)
+            continue
+        kept = out[first[key]]
+        mixed = bool(kept.get("disabled", False)) != bool(rec.get("disabled", False))
+        if mixed and kept.get("disabled"):
+            out[first[key]] = {**kept, "disabled": False}
+        logger.warning("%s %s: Wert doppelt gespeichert, wird zusammengefasst%s", name, rtype,
+                       " (ein Exemplar war deaktiviert, der Wert bleibt aktiv)" if mixed else "")
+    return out
 
 
 def _snapshot_from_rr(rr: dict) -> Optional[dict]:

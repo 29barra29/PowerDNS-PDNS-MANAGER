@@ -36,7 +36,7 @@ from app.services import fanout
 from app.services.audit import write_audit
 from app.services.pdns_client import (
     PowerDNSAPIError,
-    http_detail_text,
+    audit_error_text,
     pdns_http_error,
     pdns_manager,
     zone_read_error,
@@ -56,7 +56,6 @@ router = APIRouter(prefix="/records", tags=["Records"])
 
 # Fan-out-Helfer liegen seit 3.0 in services/fanout.py (Bauplan B.5); die alten Namen bleiben als Aliase.
 _writable_targets_for_zone = fanout.writable_targets_for_zone
-_read_only_error = fanout.read_only_error
 _summarize_results = fanout.summarize_results
 
 NO_TARGET_DETAIL = M("No writable server accepted the change")  # Text wie 2.4.1 (Skript-Kompatibilitaet)
@@ -289,7 +288,7 @@ async def create_record(
     zone_norm = normalize_zone_name(zone_id)
     targets, info = await _writable_targets_for_zone(db, zone_id, server_name)
     if not targets:
-        raise _read_only_error(server_name)
+        raise fanout.no_target_error(server_name, info)
 
     key = rr_key(record.name, record.type)
     fan, capture, primary_client = await _run_fanout(
@@ -306,7 +305,7 @@ async def create_record(
         exc = _primary_failure(fan, zone_id=zone_id, server_name=server_name)
         await _log_action(
             db, "CREATE", record.name, server_name, change.details, status="error",
-            error_message=http_detail_text(exc.detail), user_id=current_user.id, zone_name=zone_norm,
+            error_message=audit_error_text(exc), user_id=current_user.id, zone_name=zone_norm,
         )
         raise exc
 
@@ -337,7 +336,7 @@ async def create_record(
     return MessageResponse(
         message=M("Record '{name}' ({type}) created/updated in zone '{zone}'",
                   name=record.name, type=record.type, zone=zone_id),
-        details=_with_ptr(fan.summary, ptr),
+        details=_with_ptr(fan.caller_summary, ptr),
     )
 
 
@@ -358,7 +357,7 @@ async def delete_record(
     zone_norm = normalize_zone_name(zone_id)
     targets, info = await _writable_targets_for_zone(db, zone_id, server_name)
     if not targets:
-        raise _read_only_error(server_name)
+        raise fanout.no_target_error(server_name, info)
 
     key = rr_key(record.name, record.type)
     fan, capture, primary_client = await _run_fanout(
@@ -378,7 +377,7 @@ async def delete_record(
         )
         await _log_action(
             db, "DELETE", record.name, server_name, change.details, status="error",
-            error_message=http_detail_text(exc.detail), user_id=current_user.id, zone_name=zone_norm,
+            error_message=audit_error_text(exc), user_id=current_user.id, zone_name=zone_norm,
         )
         raise exc
 
@@ -405,7 +404,7 @@ async def delete_record(
             else M("Record '{name}' ({type}) deleted from zone '{zone}'",
                    name=record.name, type=record.type, zone=zone_id)
         ),
-        details=_with_ptr(fan.summary, ptr),
+        details=_with_ptr(fan.caller_summary, ptr),
     )
 
 
@@ -423,7 +422,7 @@ async def update_record(
     zone_norm = normalize_zone_name(zone_id)
     targets, info = await _writable_targets_for_zone(db, zone_id, server_name)
     if not targets:
-        raise _read_only_error(server_name)
+        raise fanout.no_target_error(server_name, info)
 
     key = rr_key(update.name, update.type)
     fan, capture, primary_client = await _run_fanout(
@@ -440,7 +439,7 @@ async def update_record(
                                not_found_detail=M("Original record content not found in {name}", name=update.name))
         await _log_action(
             db, "UPDATE", update.name, server_name, change.details, status="error",
-            error_message=http_detail_text(exc.detail), user_id=current_user.id, zone_name=zone_norm,
+            error_message=audit_error_text(exc), user_id=current_user.id, zone_name=zone_norm,
         )
         raise exc
 
@@ -463,5 +462,5 @@ async def update_record(
     return MessageResponse(
         message=M("Record '{name}' ({type}) updated in zone '{zone}'",
                   name=update.name, type=update.type, zone=zone_id),
-        details=_with_ptr(fan.summary, ptr),
+        details=_with_ptr(fan.caller_summary, ptr),
     )

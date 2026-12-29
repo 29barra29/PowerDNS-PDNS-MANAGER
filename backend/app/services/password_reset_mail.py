@@ -12,8 +12,10 @@ Bereitgestellt fuer andere Workstreams: ``resolve_public_base_url(db)`` (F9 Hilf
 """
 from __future__ import annotations
 
+import ipaddress
 import logging
 from typing import Optional
+from urllib.parse import urlsplit
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -52,6 +54,25 @@ def public_base_url(configured: Optional[str]) -> str:
     if not base:
         base = (app_settings.WEBAUTHN_ORIGIN or "").split(",")[0].strip()
     return base.rstrip("/")
+
+
+def is_loopback_url(url: Optional[str]) -> bool:
+    """Zeigt die URL auf den eigenen Rechner (``localhost``, ``127.0.0.0/8``, ``::1``, ``0.0.0.0``)?
+
+    Als oeffentliche Basis-URL unbrauchbar: Links in E-Mails fuehrten beim Empfaenger auf dessen eigenen Rechner.
+    """
+    try:
+        host = (urlsplit((url or "").strip()).hostname or "").rstrip(".")
+    except ValueError:
+        return False
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return ip.is_loopback or ip.is_unspecified
 
 
 async def resolve_public_base_url(db: AsyncSession) -> str:

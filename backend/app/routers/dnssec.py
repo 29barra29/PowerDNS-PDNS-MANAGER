@@ -52,7 +52,13 @@ from app.services import webhook_outbox
 from app.services.audit import write_audit
 from app.services.dnssec_parse import compute_key_tag, parse_dnskey_rdata, parse_ds_line
 from app.services.fanout import is_server_writable, read_only_error
-from app.services.pdns_client import PowerDNSAPIError, PowerDNSClient, pdns_error_text, pdns_manager
+from app.services.pdns_client import (
+    PowerDNSAPIError,
+    PowerDNSClient,
+    pdns_error_text,
+    pdns_http_error,
+    pdns_manager,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +88,8 @@ async def _ensure_writable(db, server_name: str) -> None:
 
 
 def _raise_pdns(e: PowerDNSAPIError) -> NoReturn:
+    if e.code is not None:
+        raise pdns_http_error(e, message=svc.public_pdns_error(e))
     raise HTTPException(status_code=e.status_code, detail=svc.public_pdns_error(e))
 
 
@@ -212,7 +220,7 @@ async def _apply_key_change(db, user: User, server_name: str, zone_id: str, key_
         await svc.update_key(client, zone_id, key, active=new_active, published=new_published, ctx=ctx)
     except PowerDNSAPIError as e:
         await _audit(db, action, zone_norm, server_name, user.id, details, status="error",
-                     error_message=pdns_error_text(e))
+                     error_message=pdns_error_text(e, audit=True))
         _raise_pdns(e)
     audit = await _audit(db, action, zone_norm, server_name, user.id, details)
     follow = await _follow_up(db, client, zone_id, ctx, user, bump_serial, action)
@@ -541,7 +549,7 @@ async def create_cryptokey(
         raise HTTPException(status_code=422, detail=e.message)
     except PowerDNSAPIError as e:
         await _audit(db, "KEY_CREATE", zone_norm, server_name, current_user.id, request_details, status="error",
-                     error_message=pdns_error_text(e))
+                     error_message=pdns_error_text(e, audit=True))
         _raise_pdns(e)
     key_id = int(created.get("id") or 0) or None
     key_tag = compute_key_tag(created.get("dnskey"))
@@ -583,7 +591,7 @@ async def enable_dnssec(
         details = {**svc.enable_audit_details(zone_norm, config, [], source="dnssec_enable"),
                    "step": e.step, "rollback": e.rollback}
         await _audit(db, "DNSSEC_ENABLE", zone_norm, server_name, current_user.id, details, status="error",
-                     error_message=pdns_error_text(e.exc))
+                     error_message=pdns_error_text(e.exc, audit=True))
         error = svc.public_pdns_error(e.exc)
         if e.rollback == "ok":
             detail = M("DNSSEC konnte nicht aktiviert werden ({step}): {error}. Bereits angelegte Schlüssel wurden "
@@ -649,7 +657,7 @@ async def disable_dnssec(
         deleted = [brief(k) for k in e.deleted]
         await _audit(db, "DNSSEC_DISABLE", zone_norm, server_name, current_user.id,
                      {**base, "step": "delete_key", "deleted_keys": deleted, "failed_key_id": e.failed.id},
-                     status="error", error_message=pdns_error_text(e.exc))
+                     status="error", error_message=pdns_error_text(e.exc, audit=True))
         error = svc.public_pdns_error(e.exc)
         if deleted:
             detail = M("DNSSEC nur teilweise deaktiviert: Schlüssel {ids} gelöscht, Schlüssel {failed} "
@@ -662,7 +670,7 @@ async def disable_dnssec(
     except PowerDNSAPIError as e:
         await _audit(db, "DNSSEC_DISABLE", zone_norm, server_name, current_user.id,
                      {**base, "step": "nsec3", "deleted_keys": []}, status="error",
-                     error_message=pdns_error_text(e))
+                     error_message=pdns_error_text(e, audit=True))
         _raise_pdns(e)
     if result["already_disabled"]:
         return MessageResponse(
@@ -711,7 +719,7 @@ async def update_nsec3(
     except svc.DnssecStepError as e:
         await _audit(db, "DNSSEC_NSEC3_UPDATE", zone_norm, server_name, current_user.id,
                      {"zone": zone_norm, "before": before, "after": target, "step": "rectify"},
-                     status="error", error_message=pdns_error_text(e.exc))
+                     status="error", error_message=pdns_error_text(e.exc, audit=True))
         raise HTTPException(
             status_code=e.exc.status_code,
             detail=M("NSEC/NSEC3-Einstellung gespeichert, aber Rectify fehlgeschlagen: {error}. Bitte erneut speichern "
@@ -721,7 +729,7 @@ async def update_nsec3(
     except PowerDNSAPIError as e:
         await _audit(db, "DNSSEC_NSEC3_UPDATE", zone_norm, server_name, current_user.id,
                      {"zone": zone_norm, "before": before, "after": target, "step": "nsec3"},
-                     status="error", error_message=pdns_error_text(e))
+                     status="error", error_message=pdns_error_text(e, audit=True))
         _raise_pdns(e)
     message = M("NSEC-Einstellungen für Zone '{zone}' gespeichert", zone=zone_norm)
     if result["unchanged"]:
@@ -848,7 +856,7 @@ async def delete_cryptokey(
         await client.delete_cryptokey(zone_id, key_id)
     except PowerDNSAPIError as e:
         await _audit(db, "KEY_DELETE", zone_norm, server_name, current_user.id, details, status="error",
-                     error_message=pdns_error_text(e))
+                     error_message=pdns_error_text(e, audit=True))
         _raise_pdns(e)
     audit = await _audit(db, "KEY_DELETE", zone_norm, server_name, current_user.id, details)
     follow = await _follow_up(db, client, zone_id, ctx, current_user, bump_serial, "KEY_DELETE")

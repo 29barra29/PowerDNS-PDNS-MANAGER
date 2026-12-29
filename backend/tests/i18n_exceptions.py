@@ -43,16 +43,23 @@ _UNREADABLE = f'{{"error": "Ill-formed record contents found for www.example.com
 
 
 def _unreadable(reason: str, **extra: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Antwort auf einen unlesbaren Record (deutsch, englisch)."""
+    """Antwort auf einen unlesbaren Record (deutsch, englisch); auf die Zonenansicht verweist sie nur mit Namen."""
+    remedy = (
+        ("Du kannst ihn mit allen seinen Werten löschen (in der Zonenansicht oder über die API des Panels: DELETE ohne "
+         "content) oder direkt auf dem Server korrigieren.",
+         "You can delete it with all its values (in the zone view or through the panel's API: DELETE without content) "
+         "or correct it directly on the server.") if "record" in extra else
+        ("Du kannst ihn mit allen seinen Werten über die API des Panels löschen (DELETE ohne content) oder direkt auf "
+         "dem Server korrigieren.",
+         "You can delete it with all its values through the panel's API (DELETE without content) or correct it "
+         "directly on the server."))
     texts = (
         f"PowerDNS auf Server 'ns1' kann einen gespeicherten Record nicht auswerten: {reason}. Solange er so in der "
         "Datenbank steht, gibt PowerDNS die ganze Zone nicht aus. Werte dieses Records lassen sich im Panel weder "
-        "ändern noch ergänzen. Du kannst ihn mit allen seinen Werten über die API des Panels löschen (DELETE ohne "
-        "content) oder direkt auf dem Server korrigieren.",
+        f"ändern noch ergänzen. {remedy[0]}",
         f"PowerDNS on server “ns1” cannot read a stored record: {reason}. As long as the record is in the database "
         "like this, PowerDNS does not return the zone at all. In the panel, values of this record can be neither "
-        "changed nor added. You can delete it with all its values through the panel's API (DELETE without content) or "
-        "correct it directly on the server.")
+        f"changed nor added. {remedy[1]}")
     german, english = ({"error": "PowerDNS API Error", "server": "ns1", "detail": {
         "message": text, "code": "zone_record_unreadable", "server": "ns1", **extra}} for text in texts)
     return german, english

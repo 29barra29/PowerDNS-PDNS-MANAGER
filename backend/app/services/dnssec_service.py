@@ -97,10 +97,8 @@ class DnssecPartialError(Exception):
 
 
 def public_pdns_error(exc: PowerDNSAPIError) -> str:
-    """Fehlertext fuer HTTP-Antworten: wie ``pdns_error_text``, aber ohne Server-URL bei Verbindungsfehlern.
-
-    ``_request`` nennt bei 503 die interne PowerDNS-URL; die soll ein Zonen-Nutzer nicht sehen (Audit-Eintraege
-    behalten den vollen Text).
+    """Fehlertext fuer HTTP-Antworten: wie ``pdns_error_text``, bei Verbindungsfehlern mit eigenem, kurzem Text (die
+    Adresse des Servers steht nur im Log und im Audit-Eintrag).
     """
     server = getattr(exc, "server", "unknown")
     if exc.status_code == 503:
@@ -276,7 +274,7 @@ async def _rollback_enable(client, zone_id: str, created: list[dict]) -> list[st
     try:
         await client.set_nsec3(zone_id, "", False)
     except PowerDNSAPIError as e:
-        errs.append(N("{step}: {error}", step="NSEC3", error=pdns_error_text(e)))
+        errs.append(N("NSEC3: {error}", error=pdns_error_text(e)))
     return errs
 
 
@@ -740,7 +738,8 @@ async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: 
     except (PowerDNSAPIError, ValueError) as exc:
         text = pdns_error_text(exc) if isinstance(exc, PowerDNSAPIError) else str(exc)
         out["serial_error"] = text
-        await write_audit(db, "UPDATE", "record", zone_norm, user_id=user_id, status="error", error_message=text,
+        await write_audit(db, "UPDATE", "record", zone_norm, user_id=user_id, status="error",
+                          error_message=pdns_error_text(exc, audit=True) if isinstance(exc, PowerDNSAPIError) else text,
                           details={"zone": zone_norm, "type": "SOA", "source": "dnssec", "trigger": trigger},
                           server_name=server, zone_name=zone_norm)
         logger.warning("DNSSEC: Serial-Erhoehung fuer %s auf %s fehlgeschlagen: %s", zone_norm, server, text)
@@ -750,7 +749,8 @@ async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: 
         err = res.primary_error
         text = pdns_error_text(err) if err is not None else str(res.primary_status or M("unbekannter Fehler"))
         out["serial_error"] = text
-        await write_audit(db, "UPDATE", "record", zone_norm, user_id=user_id, status="error", error_message=text,
+        await write_audit(db, "UPDATE", "record", zone_norm, user_id=user_id, status="error",
+                          error_message=pdns_error_text(err, audit=True) if err is not None else text,
                           details={"zone": zone_norm, "type": "SOA", "source": "dnssec", "trigger": trigger,
                                    "fanout": res.summary, "primary_outcome": res.primary_outcome},
                           server_name=server, zone_name=zone_norm)
@@ -792,7 +792,7 @@ async def _notify_after_change(db: AsyncSession, client, zone: str, out: dict, *
     except PowerDNSAPIError as exc:
         out["notify_error"] = pdns_error_text(exc)
         await write_audit(db, "ZONE_NOTIFY", "zone", zone_norm, user_id=user_id, status="error",
-                          error_message=exc.pdns_message[:500], server_name=server, zone_name=zone_norm,
+                          error_message=exc.audit_message[:500], server_name=server, zone_name=zone_norm,
                           details={"server": server, "status_code": exc.status_code, "source": "dnssec",
                                    "trigger": trigger})
         logger.warning("DNSSEC: NOTIFY fuer %s auf %s fehlgeschlagen: %s", zone_norm, server, exc.status_code)
@@ -852,17 +852,17 @@ async def enable_dnssec_on_new_zone(db: AsyncSession, client, server_name: str, 
                           error_message=e.message, details=base, server_name=server_name, zone_name=zone_norm)
         return e.message
     except DnssecStepError as e:
-        text = N("{step}: {error}", step=e.step, error=pdns_error_text(e.exc))
+        text = N("{step}: {error}", step=e.step, error=pdns_error_text(e.exc, caller=True))
         await write_audit(db, "DNSSEC_ENABLE", "dnssec_key", zone_norm, user_id=user_id, status="error",
-                          error_message=pdns_error_text(e.exc),
+                          error_message=pdns_error_text(e.exc, audit=True),
                           details={**base, "step": e.step, "rollback": e.rollback},
                           server_name=server_name, zone_name=zone_norm)
         return text
     except PowerDNSAPIError as e:
         await write_audit(db, "DNSSEC_ENABLE", "dnssec_key", zone_norm, user_id=user_id, status="error",
-                          error_message=pdns_error_text(e), details=base, server_name=server_name,
+                          error_message=pdns_error_text(e, audit=True), details=base, server_name=server_name,
                           zone_name=zone_norm)
-        return pdns_error_text(e)
+        return pdns_error_text(e, caller=True)
     if result["already_enabled"]:
         return None  # Zone war schon signiert (z. B. gemeinsame Datenbank) – nichts geaendert
     created = result["created"]

@@ -8,6 +8,15 @@
     "bs": "Nije moguće povezati se s PowerDNS serverom „{server}“ na adresi {url}",
     "hu": "Nem sikerült csatlakozni a(z) „{server}” PowerDNS-szerverhez ezen a címen: {url}"
   },
+  "Cannot connect to PowerDNS server '{server}'": {
+    "source": "en",
+    "de": "Keine Verbindung zum PowerDNS-Server „{server}“",
+    "en": "Cannot connect to PowerDNS server “{server}”",
+    "sr": "Nije moguće povezati se sa PowerDNS serverom „{server}“",
+    "hr": "Nije moguće povezati se s PowerDNS poslužiteljem „{server}”",
+    "bs": "Nije moguće povezati se s PowerDNS serverom „{server}“",
+    "hu": "Nem sikerült csatlakozni a(z) „{server}” PowerDNS-szerverhez"
+  },
   "Timeout connecting to PowerDNS server '{server}'": {
     "source": "en",
     "de": "Zeitüberschreitung bei der Verbindung zum PowerDNS-Server „{server}“",
@@ -81,12 +90,26 @@
     "bs": "{text} Ostale poruke: {others}",
     "hu": "{text} További üzenetek: {others}"
   },
-  "PowerDNS auf Server '{server}' kann einen gespeicherten Record nicht auswerten: {reason}. Solange er so in der Datenbank steht, gibt PowerDNS die ganze Zone nicht aus. Werte dieses Records lassen sich im Panel weder ändern noch ergänzen. Du kannst ihn mit allen seinen Werten über die API des Panels löschen (DELETE ohne content) oder direkt auf dem Server korrigieren.": {
-    "en": "PowerDNS on server “{server}” cannot read a stored record: {reason}. As long as the record is in the database like this, PowerDNS does not return the zone at all. In the panel, values of this record can be neither changed nor added. You can delete it with all its values through the panel's API (DELETE without content) or correct it directly on the server.",
-    "sr": "PowerDNS na serveru „{server}“ ne može da pročita jedan sačuvani zapis: {reason}. Dok je takav u bazi podataka, PowerDNS uopšte ne prikazuje zonu. Vrednosti ovog zapisa u panelu se ne mogu ni menjati ni dodavati. Možete ga obrisati sa svim vrednostima preko API-ja panela (DELETE bez content) ili ga ispraviti direktno na serveru.",
-    "hr": "PowerDNS na poslužitelju „{server}” ne može pročitati jedan spremljeni zapis: {reason}. Dok je takav u bazi podataka, PowerDNS uopće ne prikazuje zonu. Vrijednosti ovog zapisa u panelu se ne mogu ni mijenjati ni dodavati. Možete ga izbrisati sa svim vrijednostima preko API-ja panela (DELETE bez content) ili ga ispraviti izravno na poslužitelju.",
-    "bs": "PowerDNS na serveru „{server}“ ne može pročitati jedan sačuvani zapis: {reason}. Dok je takav u bazi podataka, PowerDNS uopće ne prikazuje zonu. Vrijednosti ovog zapisa u panelu se ne mogu ni mijenjati ni dodavati. Možete ga obrisati sa svim vrijednostima preko API-ja panela (DELETE bez content) ili ga ispraviti direktno na serveru.",
-    "hu": "A(z) „{server}” szerveren futó PowerDNS nem tud beolvasni egy tárolt rekordot: {reason}. Amíg így szerepel az adatbázisban, a PowerDNS az egész zónát nem adja vissza. A rekord értékei a panelben nem módosíthatók, és új érték sem adható hozzá. A rekordot az összes értékével együtt törölheted a panel API-ján keresztül (DELETE content nélkül), vagy kijavíthatod közvetlenül a szerveren."
+  "PowerDNS auf Server '{server}' kann einen gespeicherten Record nicht auswerten: {reason}. Solange er so in der Datenbank steht, gibt PowerDNS die ganze Zone nicht aus. Werte dieses Records lassen sich im Panel weder ändern noch ergänzen. {remedy}": {
+    "en": "PowerDNS on server “{server}” cannot read a stored record: {reason}. As long as the record is in the database like this, PowerDNS does not return the zone at all. In the panel, values of this record can be neither changed nor added. {remedy}",
+    "sr": "PowerDNS na serveru „{server}“ ne može da pročita jedan sačuvani zapis: {reason}. Dok je takav u bazi podataka, PowerDNS uopšte ne prikazuje zonu. Vrednosti ovog zapisa u panelu se ne mogu ni menjati ni dodavati. {remedy}",
+    "hr": "PowerDNS na poslužitelju „{server}” ne može pročitati jedan spremljeni zapis: {reason}. Dok je takav u bazi podataka, PowerDNS uopće ne prikazuje zonu. Vrijednosti ovog zapisa u panelu se ne mogu ni mijenjati ni dodavati. {remedy}",
+    "bs": "PowerDNS na serveru „{server}“ ne može pročitati jedan sačuvani zapis: {reason}. Dok je takav u bazi podataka, PowerDNS uopće ne prikazuje zonu. Vrijednosti ovog zapisa u panelu se ne mogu ni mijenjati ni dodavati. {remedy}",
+    "hu": "A(z) „{server}” szerveren futó PowerDNS nem tud beolvasni egy tárolt rekordot: {reason}. Amíg így szerepel az adatbázisban, a PowerDNS az egész zónát nem adja vissza. A rekord értékei a panelben nem módosíthatók, és új érték sem adható hozzá. {remedy}"
+  },
+  "Du kannst ihn mit allen seinen Werten löschen (in der Zonenansicht oder über die API des Panels: DELETE ohne content) oder direkt auf dem Server korrigieren.": {
+    "en": "You can delete it with all its values (in the zone view or through the panel's API: DELETE without content) or correct it directly on the server.",
+    "sr": "Možete ga obrisati sa svim vrednostima (u prikazu zone ili preko API-ja panela: DELETE bez content) ili ga ispraviti direktno na serveru.",
+    "hr": "Možete ga izbrisati sa svim vrijednostima (u prikazu zone ili preko API-ja panela: DELETE bez content) ili ga ispraviti izravno na poslužitelju.",
+    "bs": "Možete ga obrisati sa svim vrijednostima (u prikazu zone ili preko API-ja panela: DELETE bez content) ili ga ispraviti direktno na serveru.",
+    "hu": "A rekordot az összes értékével együtt törölheted (a zóna nézetében vagy a panel API-ján keresztül: DELETE content nélkül), vagy kijavíthatod közvetlenül a szerveren."
+  },
+  "Du kannst ihn mit allen seinen Werten über die API des Panels löschen (DELETE ohne content) oder direkt auf dem Server korrigieren.": {
+    "en": "You can delete it with all its values through the panel's API (DELETE without content) or correct it directly on the server.",
+    "sr": "Možete ga obrisati sa svim vrednostima preko API-ja panela (DELETE bez content) ili ga ispraviti direktno na serveru.",
+    "hr": "Možete ga izbrisati sa svim vrijednostima preko API-ja panela (DELETE bez content) ili ga ispraviti izravno na poslužitelju.",
+    "bs": "Možete ga obrisati sa svim vrijednostima preko API-ja panela (DELETE bez content) ili ga ispraviti direktno na serveru.",
+    "hu": "A rekordot az összes értékével együtt törölheted a panel API-ján keresztül (DELETE content nélkül), vagy kijavíthatod közvetlenül a szerveren."
   },
   "{name} {type}: '{value}' enthält einen maskierten Punkt oder ein maskiertes Leerzeichen. PowerDNS auf Server '{server}' (ab Version 5.1) entfernt die Maskierung beim Speichern und würde den Namen damit verändern. Es wurde nichts geschrieben.": {
     "en": "{name} {type}: “{value}” contains an escaped dot or an escaped space. PowerDNS on server “{server}” (version 5.1 and later) removes the backslash when saving and would change the name. Nothing was written.",
@@ -248,12 +271,12 @@
     "bs": "kind, masters i account smije mijenjati samo administrator",
     "hu": "A kind, masters és account mezőt csak rendszergazda módosíthatja"
   },
-  "NOTIFY funktioniert nur für Zonen vom Typ Master oder Producer (Slave nur mit secondary-do-renotify) und wenn auf dem PowerDNS-Server primary=yes gesetzt ist.": {
-    "en": "NOTIFY only works for zones of type Master or Producer (Slave only with secondary-do-renotify) and if primary=yes is set on the PowerDNS server.",
-    "sr": "NOTIFY radi samo za zone tipa Master ili Producer (Slave samo sa secondary-do-renotify) i ako je na PowerDNS serveru podešeno primary=yes.",
-    "hr": "NOTIFY radi samo za zone vrste Master ili Producer (Slave samo sa secondary-do-renotify) i ako je na PowerDNS poslužitelju postavljeno primary=yes.",
-    "bs": "NOTIFY radi samo za zone tipa Master ili Producer (Slave samo sa secondary-do-renotify) i ako je na PowerDNS serveru postavljeno primary=yes.",
-    "hu": "A NOTIFY csak Master vagy Producer típusú zónáknál működik (Slave csak secondary-do-renotify beállítással), és csak akkor, ha a PowerDNS-szerveren be van állítva a primary=yes."
+  "Den Grund nennt das Log von PowerDNS auf diesem Server.": {
+    "en": "The PowerDNS log on this server states the reason.",
+    "sr": "Razlog je naveden u logu PowerDNS-a na ovom serveru.",
+    "hr": "Razlog je naveden u zapisniku PowerDNS-a na ovom poslužitelju.",
+    "bs": "Razlog je naveden u logu PowerDNS-a na ovom serveru.",
+    "hu": "Az okot a PowerDNS naplója tartalmazza ezen a szerveren."
   },
   "NOTIFY fehlgeschlagen: {message}. {hint}": {
     "en": "NOTIFY failed: {message}. {hint}",
@@ -296,6 +319,22 @@
     "hr": "Zonska datoteka sadrži neispravan znak (neupareni UTF-16 surogat) u retku {line}.",
     "bs": "Zonska datoteka sadrži neispravan znak (neupareni UTF-16 surogat) u redu {line}.",
     "hu": "A zónafájl érvénytelen karaktert (párosítatlan UTF-16 helyettesítő karaktert) tartalmaz, sor: {line}."
+  },
+  "Die Zone '{zone}' wurde auf keinem Server angelegt. {reasons}": {
+    "en": "Zone “{zone}” was not created on any server. {reasons}",
+    "sr": "Zona „{zone}“ nije kreirana ni na jednom serveru. {reasons}",
+    "hr": "Zona „{zone}” nije stvorena ni na jednom poslužitelju. {reasons}",
+    "bs": "Zona „{zone}“ nije kreirana ni na jednom serveru. {reasons}",
+    "hu": "A(z) „{zone}” zónát egyetlen szerveren sem sikerült létrehozni. {reasons}"
+  },
+  "read-only": {
+    "source": "en",
+    "de": "nur lesen",
+    "en": "read-only",
+    "sr": "samo za čitanje",
+    "hr": "samo za čitanje",
+    "bs": "samo za čitanje",
+    "hu": "csak olvasható"
   },
   "Die Zone '{zone}' wurde auf keinem Server importiert. {reasons}": {
     "en": "Zone “{zone}” was not imported on any server. {reasons}",

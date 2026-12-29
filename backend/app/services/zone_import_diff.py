@@ -521,6 +521,53 @@ def _norm_name(n: str, origin: str) -> str:
     return n
 
 
+def _read_zone(content: str, origin: dns.name.Name) -> dns.zone.Zone:
+    return dns.zone.from_text(
+        StringIO(content),
+        origin=origin,
+        relativize=True,
+        allow_include=False,
+        check_origin=False,  # SOA und NS duerfen fehlen: PowerDNS ergaenzt sie beim Import (Nameserver-Feld)
+    )
+
+
+_DNSPYTHON_ERROR_RE = re.compile(r"<string>:(\d+): (.*)", re.S)
+
+
+def _parse_error_text(exc: Exception, zone_name: str, content: str) -> str:
+    """Fehler des Zonendatei-Parsers als ``Zeile N: Grund``.
+
+    dnspython nennt oft die Zeile **nach** dem Fehler: Schon das Lesen des letzten Worts einer Zeile verbraucht deren
+    Zeilenende. Es war die Zeile davor, wenn der Fehler auch ohne die gemeldete Zeile auftritt – innerhalb einer Klammer,
+    wenn dnspython nach einem Leerzeichen vor dem Zeilenende die Zeile davor nennt.
+    """
+    m = _DNSPYTHON_ERROR_RE.fullmatch(str(exc))
+    if m is None:
+        return str(exc)[:500]
+    line, reason = int(m.group(1)), m.group(2)
+    unclosed = next((ll for ll in split_logical_lines(content) if ll.error is ERR_PAREN_UNCLOSED), None)
+    if unclosed is not None and "parenthes" in reason:  # gemeldet wird das Dateiende
+        return M("Zeile {line}: {message}", line=unclosed.start, message=unclosed.error)
+    origin = dns.name.from_text(_norm_name(zone_name, zone_name))
+    lines = content.split("\n")
+
+    def error_in(text: str) -> Optional[Tuple[int, str]]:
+        try:
+            _read_zone(text, origin)
+        except Exception as err:  # noqa: BLE001
+            hit = _DNSPYTHON_ERROR_RE.fullmatch(str(err))
+            return (int(hit.group(1)), hit.group(2)) if hit else None
+        return None
+
+    if line > 1:
+        head = "\n".join(lines[:line - 1])
+        rest = "\n".join(lines[line - 1:])
+        without = error_in(head + "\n")
+        if (without is not None and without[1] == reason) or error_in(f"{head} \n{rest}") == (line - 1, reason):
+            line -= 1
+    return M("Zeile {line}: {message}", line=line, message=reason[:500])
+
+
 def _rrsets_from_bind(zone_name: str, content: str, *, rewritten: Optional[str] = None) -> List[RecordKey]:
     """RRs der Zonendatei; ``rewritten`` = bereits umgeschriebener Text (sonst wird hier umgeschrieben)."""
     zname = _norm_name(zone_name, zone_name)
@@ -528,14 +575,7 @@ def _rrsets_from_bind(zone_name: str, content: str, *, rewritten: Optional[str] 
     origin = dns.name.from_text(o)
     if rewritten is None:
         rewritten, _ = rewrite_passthrough_records(content, zone_name)
-    content = rewritten
-    z = dns.zone.from_text(
-        StringIO(content),
-        origin=origin,
-        relativize=True,
-        allow_include=False,
-        check_origin=False,  # SOA und NS duerfen fehlen: PowerDNS ergaenzt sie beim Import (Nameserver-Feld)
-    )
+    z = _read_zone(rewritten, origin)
     out: List[RecordKey] = []
     for name, node in z.nodes.items():
         for rdataset in node.rdatasets:
@@ -654,7 +694,7 @@ def build_import_diff(
         # Kein Traceback mit Zoneninhalt im Log; die Meldung geht an den Admin zurueck
         logger.info("Zonendatei nicht lesbar (%s)", type(e).__name__)
         return {
-            "parse_error": str(e)[:500],
+            "parse_error": _parse_error_text(e, zone_name, rewritten),
             "import_rrset_count": 0,
             "existing_rrset_count": 0,
             "would_add": [],

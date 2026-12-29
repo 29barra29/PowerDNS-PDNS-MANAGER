@@ -44,6 +44,7 @@ from app.services import dnssec_service, fanout, zone_index
 from app.services.audit import write_audit
 from app.services.pdns_client import (
     CODE_RECORD_UNREADABLE,
+    PDNS_LOG_HINT,
     PowerDNSAPIError,
     pdns_http_error,
     pdns_manager,
@@ -237,15 +238,44 @@ def _allow_writes_column():
     return getattr(ServerConfig, "allow_writes", None)
 
 
+READ_ONLY_HINT = M("read-only")  # ohne X-UI-Language gleich fanout.INFO_READ_ONLY
+CREATE_FAILED_MESSAGE = M("Die Zone '{zone}' wurde auf keinem Server angelegt. {reasons}")
+
+
+def _zone_failed(code: str, message: str, zone: str, results: dict[str, str],
+                 errors: dict[str, PowerDNSAPIError]) -> HTTPException:
+    """Kein Server hat die Zone: der gemeinsame 4xx-Status von PowerDNS, sonst 502; Gruende je Server im Objekt.
+
+    401/403 von PowerDNS (API-Key) werden zu 502 – fuer den Browser hiesse 401 "Sitzung abgelaufen". Uebersprungene
+    Server (nur lesen) stehen in ``results``, zaehlen aber nicht als Fehler.
+    """
+    results = fanout.caller_results(results, errors)
+    failed = {name: status for name, status in results.items() if status.startswith("error: ")}
+    statuses = {e.status_code for e in errors.values()}
+    same_4xx = (len(errors) == len(failed) and len(statuses) == 1 and 400 <= min(statuses) < 500
+                and not statuses & {401, 403})
+    reasons = join(" · ", [N("{server}: {reason}", server=name, reason=fanout.status_reason(status))
+                           for name, status in failed.items()])
+    return HTTPException(
+        status_code=statuses.pop() if same_4xx else 502,
+        detail={"message": message.format(zone=zone, reasons=reasons), "code": code, "results": results},
+    )
+
+
 @router.post("", response_model=MessageResponse)
 async def create_zone(
     zone_data: ZoneCreate,
     db: DbWrite,
     admin: User = Depends(get_admin_user),
 ):
-    """Create a new zone (Admin only). Only servers with allow_writes=True are used."""
+    """Create a new zone (Admin only). Only servers with allow_writes=True are used.
+
+    Hat am Ende kein Server die Zone angelegt oder schon gehabt, kommt ein Fehler (``code: zone_create_failed``, Gruende
+    je Server in ``results``); Teilerfolge bleiben 200 mit ``details``.
+    """
     assert_token_scope(zone_data.name, write=True)
-    results = {}
+    results: dict[str, str] = {}
+    errors: dict[str, PowerDNSAPIError] = {}
     if zone_data.servers:
         # F0: auch explizit gewaehlte Server muessen Schreiben erlauben ("Auf diesem Server speichern")
         aw = await fanout.allow_writes_map(db)
@@ -264,7 +294,7 @@ async def create_zone(
                 ),
             )
         for name in read_only:
-            results[name] = "skipped (read-only)"
+            results[name] = fanout.skipped_status(READ_ONLY_HINT)
     else:
         col = _allow_writes_column()
         if col is not None:
@@ -327,27 +357,31 @@ async def create_zone(
                 first_audit = first_audit or audit
             else:
                 results[server_name] = fanout.error_status(e)
+                errors[server_name] = e
                 await _log_action(db, "CREATE", zone_name, server_name,
-                                  status="error", error_message=e.user_message,
+                                  status="error", error_message=e.audit_message,
                                   user_id=admin.id)
         except ValueError as e:
             results[server_name] = fanout.error_text_status(e)
 
-    if any(v in ("created", "synced") for v in results.values()):
-        zone_index.invalidate()
-        from app.services.webhook_outbox import enqueue_event
-        # zone.created vor dnssec.enabled (Reihenfolge der Ereignisse fuer Empfaenger)
-        await enqueue_event(
-            db, "zone.created", actor=admin, zone=zone_name,
-            data={
-                "zone": zone_name,
-                "kind": zone_data.kind,
-                "nameservers": list(zone_data.nameservers),
-                "dnssec": bool(zone_data.enable_dnssec),
-                "results": dict(results),
-            },
-            audit_log_id=first_audit.id if first_audit else None,
-        )
+    if not any(v in ("created", "synced") for v in results.values()):
+        raise _zone_failed("zone_create_failed", CREATE_FAILED_MESSAGE, zone_name, results, errors)
+
+    zone_index.invalidate()
+    from app.services.webhook_outbox import enqueue_event
+    # zone.created vor dnssec.enabled (Reihenfolge der Ereignisse fuer Empfaenger)
+    await enqueue_event(
+        db, "zone.created", actor=admin, zone=zone_name,
+        data={
+            "zone": zone_name,
+            "kind": zone_data.kind,
+            "nameservers": list(zone_data.nameservers),
+            "dnssec": bool(zone_data.enable_dnssec),
+            "results": dict(results),
+        },
+        audit_log_id=first_audit.id if first_audit else None,
+    )
+    results = fanout.caller_results(results, errors)
 
     if dnssec_server is not None:
         # Audit DNSSEC_ENABLE (source=zone_create) und Ereignis dnssec.enabled bzw. Fehler-Audit schreibt der Dienst
@@ -405,7 +439,7 @@ async def update_zone(
     except PowerDNSAPIError as e:
         await _log_action(
             db, "UPDATE", zone_id, server_name,
-            status="error", error_message=e.user_message,
+            status="error", error_message=e.audit_message,
             user_id=current_user.id,
         )
         raise pdns_http_error(e)
@@ -480,7 +514,7 @@ async def delete_zone(
     except PowerDNSAPIError as e:
         await _log_action(
             db, "DELETE", zone_id, server_name,
-            status="error", error_message=e.user_message,
+            status="error", error_message=e.audit_message,
             user_id=admin.id,
         )
         raise pdns_http_error(e)
@@ -490,10 +524,14 @@ async def delete_zone(
 _PDNS_UNAVAILABLE = M(
     "PowerDNS-Server ist derzeit nicht erreichbar. Bitte Server-Konfiguration und Erreichbarkeit prüfen."
 )
-_NOTIFY_HINT = M(
-    "NOTIFY funktioniert nur für Zonen vom Typ Master oder Producer (Slave nur mit secondary-do-renotify) "
-    "und wenn auf dem PowerDNS-Server primary=yes gesetzt ist."
-)
+
+
+
+def _unavailable(exc: PowerDNSAPIError) -> HTTPException:
+    """5xx von PowerDNS ohne dessen Text; Verbindungsfehler und 4xx wie ueberall (``pdns_http_error``)."""
+    if exc.code is None and exc.status_code >= 500:
+        return HTTPException(status_code=exc.status_code, detail=_PDNS_UNAVAILABLE)
+    return pdns_http_error(exc)
 
 
 def _export_filename(zone_norm: str) -> str:
@@ -536,17 +574,16 @@ async def notify_zone(
         await _log_action(
             db, "ZONE_NOTIFY", zone_norm, server_name,
             details={"server": server_name, "status_code": e.status_code},
-            status="error", error_message=msg[:500], user_id=current_user.id,
+            status="error", error_message=e.audit_message[:500], user_id=current_user.id,
         )
         if e.status_code in (400, 422):
+            # PowerDNS nimmt den Auftrag bei jeder Zonenart an (ohne Empfaenger oder primary=yes sendet es nur nichts)
             raise HTTPException(status_code=422, detail=M("NOTIFY fehlgeschlagen: {message}. {hint}",
-                                                          message=msg, hint=_NOTIFY_HINT))
+                                                          message=msg, hint=PDNS_LOG_HINT))
         if e.status_code == 404:
             raise HTTPException(status_code=404, detail=M("Zone '{zone}' existiert auf '{server}' nicht",
                                                           zone=zone_norm, server=server_name))
-        if e.status_code >= 500:
-            raise HTTPException(status_code=e.status_code, detail=_PDNS_UNAVAILABLE)
-        raise HTTPException(status_code=e.status_code, detail=msg)
+        raise _unavailable(e)
     await _log_action(db, "ZONE_NOTIFY", zone_norm, server_name, details={"server": server_name},
                       user_id=current_user.id)
     return MessageResponse(
@@ -576,8 +613,8 @@ async def export_zone(
     try:
         content = _export_content(await client.get_zone_axfr(zone_id))
     except PowerDNSAPIError as e:
-        if e.status_code >= 500 and e.code != CODE_RECORD_UNREADABLE:  # bis 5.0: unlesbarer Record = Status 500
-            raise HTTPException(status_code=e.status_code, detail=_PDNS_UNAVAILABLE)
+        if e.code is None:
+            raise _unavailable(e)
         raise await zone_read_error(client, zone_id, e)
     await _log_action(
         db, "ZONE_EXPORT", zone_norm, server_name,
@@ -720,22 +757,6 @@ async def _drop_unreadable_import(client, zone: str, exc: PowerDNSAPIError) -> P
     return PowerDNSAPIError(422, text.format(reason=exc.unreadable_reason[:300]), exc.server)
 
 
-def _import_failed(zone: str, results: dict[str, str], errors: list[PowerDNSAPIError]) -> HTTPException:
-    """Kein Server hat die Zone: der gemeinsame 4xx-Status von PowerDNS, sonst 502; Gruende je Server im Objekt.
-
-    401/403 von PowerDNS (API-Key) werden zu 502 – fuer den Browser hiesse 401 "Sitzung abgelaufen".
-    """
-    statuses = {e.status_code for e in errors}
-    same_4xx = (len(errors) == len(results) and len(statuses) == 1 and 400 <= min(statuses) < 500
-                and not statuses & {401, 403})
-    reasons = join(" · ", [N("{server}: {reason}", server=name, reason=fanout.status_reason(status))
-                           for name, status in results.items()])
-    return HTTPException(
-        status_code=statuses.pop() if same_4xx else 502,
-        detail={"message": IMPORT_FAILED_MESSAGE.format(zone=zone, reasons=reasons), "code": "zone_import_failed",
-                "results": dict(results)},
-    )
-
 
 async def _assert_lua_import_allowed(db: AsyncSession, import_data: ZoneImport, admin: User) -> None:
     """Policy ``disabled`` + LUA in der Datei -> 403 vor jedem PowerDNS-Zugriff (F15 3.6), mit Fehler-Audit.
@@ -786,7 +807,7 @@ async def import_zone(
     from app.services.zone_import_diff import has_apex_ns
 
     results: dict[str, str] = {}
-    errors: list[PowerDNSAPIError] = []
+    errors: dict[str, PowerDNSAPIError] = {}
     first_audit: Optional[AuditLog] = None
     nameservers = import_data.nameservers
     if nameservers and await asyncio.to_thread(has_apex_ns, import_data.name, import_data.content):
@@ -830,17 +851,17 @@ async def import_zone(
 
         except PowerDNSAPIError as e:
             results[server_name] = fanout.error_status(e)
-            errors.append(e)
+            errors[server_name] = e
             await _log_action(
                 db, "IMPORT", import_data.name, server_name,
-                status="error", error_message=e.user_message,
+                status="error", error_message=e.audit_message,
                 user_id=admin.id,
             )
         except ValueError as e:  # aktiv, aber nicht geladen (API-Key unlesbar)
             results[server_name] = fanout.error_text_status(e)
 
     if not any(v.startswith(("imported", "synced")) for v in results.values()):
-        raise _import_failed(import_data.name, results, errors)
+        raise _zone_failed("zone_import_failed", IMPORT_FAILED_MESSAGE, import_data.name, results, errors)
 
     # Ereignis nur, wenn mindestens ein Server die Zone importiert oder bereits hatte (F6 5.9)
     zone_index.invalidate()
@@ -857,5 +878,5 @@ async def import_zone(
     )
     return MessageResponse(
         message=M("Zone '{zone}' import completed", zone=import_data.name),
-        details=results,
+        details=fanout.caller_results(results, errors),
     )

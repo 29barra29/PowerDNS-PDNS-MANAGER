@@ -99,11 +99,17 @@ MSG_REPAIRED = M("SOA-Hostmaster der Zone {zone} von {old} auf {new} korrigiert.
 class SoaRepairError(Exception):
     """Fachlicher Fehler der SOA-Reparatur (Router -> HTTP ``status_code``, ``message`` deutsch)."""
 
-    def __init__(self, status_code: int, message: str, code: str):
+    def __init__(self, status_code: int, message: str, code: str, *, audit_text: Optional[str] = None):
         super().__init__(message)
         self.status_code = int(status_code)
         self.message = message
         self.code = code
+        self.audit_text = audit_text or message
+
+
+def _pdns_failure(exc: PowerDNSAPIError) -> SoaRepairError:
+    return SoaRepairError(exc.status_code or 502, pdns_error_text(exc, caller=True), CODE_PDNS,
+                          audit_text=pdns_error_text(exc, audit=True))
 
 
 # =============================================================================
@@ -345,7 +351,7 @@ def _pdns_read_error(exc: PowerDNSAPIError, server_name: str, zone_norm: str) ->
         return SoaRepairError(404, MSG_ZONE_MISSING.format(zone=zone_norm, server=server_name), CODE_ZONE_MISSING)
     if exc.status_code >= 500:
         return SoaRepairError(502, MSG_PDNS_UNAVAILABLE, CODE_PDNS)
-    return SoaRepairError(exc.status_code or 502, pdns_error_text(exc), CODE_PDNS)
+    return _pdns_failure(exc)
 
 
 async def read_apex(client, zone_id: str) -> tuple[Optional[dict], list[str]]:
@@ -401,7 +407,7 @@ def _primary_failure(fan: fanout.FanoutResult, server_name: str, zone_norm: str,
     if status_text == fanout.STATUS_ZONE_MISSING:
         return SoaRepairError(404, MSG_ZONE_MISSING.format(zone=zone_norm, server=server_name), CODE_ZONE_MISSING)
     if fan.primary_error is not None:
-        return SoaRepairError(fan.primary_error.status_code or 502, pdns_error_text(fan.primary_error), CODE_PDNS)
+        return _pdns_failure(fan.primary_error)
     return SoaRepairError(502, MSG_NO_TARGET, CODE_PDNS)
 
 
@@ -452,7 +458,7 @@ async def repair_zone(db: AsyncSession, user, server_name: str, zone_id: str, *,
     if not fan.primary_success:
         err = _primary_failure(fan, server_name, zone_norm, old_rname)
         await write_audit(db, "UPDATE", "record", zone_norm, user_id=user_id, details=change.details,
-                          status="error", error_message=err.message, server_name=server_name, zone_name=zone_norm)
+                          status="error", error_message=err.audit_text, server_name=server_name, zone_name=zone_norm)
         raise err
     if not payload:
         # Zwischen Pruefung und Schreiben bereits korrigiert (z. B. paralleler Aufruf): kein Write, kein Audit
@@ -470,7 +476,7 @@ async def repair_zone(db: AsyncSession, user, server_name: str, zone_id: str, *,
     )
     logger.info("SOA-Hostmaster von %s auf %s korrigiert (%s -> %s)", zone_norm, server_name, old_rname, new_rname)
     return RepairOutcome(zone=zone_norm, server=server_name, old_rname=old_rname, new_rname=new_rname,
-                         old_content=old_content, new_content=new_content, fanout=fan.summary,
+                         old_content=old_content, new_content=new_content, fanout=fan.caller_summary,
                          audit_id=getattr(audit, "id", None))
 
 
@@ -508,7 +514,7 @@ async def _zone_servers(db: AsyncSession, allowed_zones: Optional[set[str]]) -> 
         try:
             listing = await pdns_manager.get_client(server).list_zones(timeout=READ_TIMEOUT * 3)
         except (PowerDNSAPIError, ValueError) as exc:
-            text = pdns_error_text(exc) if isinstance(exc, PowerDNSAPIError) else str(exc)
+            text = pdns_error_text(exc, caller=True) if isinstance(exc, PowerDNSAPIError) else str(exc)
             errors.append({"server": server, "zone": None, "message": text[:300]})
             continue
         for z in listing or []:
@@ -547,7 +553,7 @@ async def scan_zones(db: AsyncSession, *, allowed_zones: Optional[set[str]] = No
             try:
                 soa, ns = await read_apex(pdns_manager.get_client(server), zone)
             except (PowerDNSAPIError, ValueError) as exc:
-                text = pdns_error_text(exc) if isinstance(exc, PowerDNSAPIError) else str(exc)
+                text = pdns_error_text(exc, caller=True) if isinstance(exc, PowerDNSAPIError) else str(exc)
                 return None, {"server": server, "zone": zone, "message": text[:300]}
             return assess_rname(zone, soa_content_of(soa) if soa else None, ns_targets=ns,
                                 configured_nameservers=known), None

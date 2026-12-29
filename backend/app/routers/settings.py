@@ -972,6 +972,7 @@ async def send_welcome_test_email(
         send_email,
     )
     from app.services.email_templates import render_welcome_email, pick_language
+    from app.services.password_reset_mail import public_base_url
     from app.core.config import settings as app_settings
 
     smtp_settings = await _smtp(db)
@@ -979,7 +980,7 @@ async def send_welcome_test_email(
 
     rows = await get_settings(db, ("app_name", "app_base_url"))
     app_name = (rows.get("app_name") or app_settings.APP_NAME or "PDNS Manager").strip()
-    base_url = (rows.get("app_base_url") or "").strip() or "http://localhost:5380"
+    base_url = public_base_url(rows.get("app_base_url")) or "http://localhost:5380"
 
     lang = pick_language(admin.preferred_language, app_settings.DEFAULT_LANGUAGE)
     subject, body_html, body_text = render_welcome_email(

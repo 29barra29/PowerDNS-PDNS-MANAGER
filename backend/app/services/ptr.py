@@ -49,7 +49,7 @@ from app.services.record_history import (
     simulate_patch,
     webhook_changes,
 )
-from app.services.rrsets import norm_name, rrset_snapshot, rrset_snapshots
+from app.services.rrsets import merge_equal_values, norm_name, rrset_snapshot, rrset_snapshots
 from app.services.system_settings import get_bool_setting
 
 logger = logging.getLogger(__name__)
@@ -447,8 +447,9 @@ async def _sync_zone(db, zone: str, servers: tuple[str, ...], idxs: list[int], o
             continue
         snap = state[(n, "PTR")]
         before_snap[n] = snap
-        working[n] = [{"content": normalize_zone_name(r["content"]), "disabled": bool(r["disabled"])}
-                      for r in (snap or {}).get("records") or []]
+        working[n] = merge_equal_values(
+            "PTR", [{"content": normalize_zone_name(r["content"]), "disabled": bool(r["disabled"])}
+                    for r in (snap or {}).get("records") or []], name=n)
 
     new_ttl: dict[str, int] = {}
     touched: dict[str, list[int]] = {}

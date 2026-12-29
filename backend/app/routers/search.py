@@ -26,12 +26,18 @@ from app.core.timeutil import iso_utc
 from app.core.database import DbRead, DbWrite
 from app.core.auth import get_current_user, get_admin_user, get_admin_session_user, effective_zone_filter
 from app.core.names import normalize_zone_name
-from app.i18n import M
+from app.i18n import M, N
 from app.schemas.history import (
     AuditLogEntry, AuditLogListResponse, AuditSettingsResponse, AuditSettingsSaved, AuditSettingsUpdate,
 )
 from app.services import audit as audit_service
-from app.services.pdns_client import CODE_RECORD_UNREADABLE, PowerDNSAPIError, pdns_http_error, pdns_manager
+from app.services.pdns_client import (
+    CODE_RECORD_UNREADABLE,
+    PDNS_LOG_HINT,
+    PowerDNSAPIError,
+    pdns_http_error,
+    pdns_manager,
+)
 from app.services.record_history import (
     build_audit_filters as _build_filters,
     load_reverted_by,
@@ -90,6 +96,16 @@ async def _search_with_acl(
     return filtered[:max_results], truncated
 
 
+def _search_failure(exc: PowerDNSAPIError, allowed: set[str] | None) -> HTTPException:
+    """Fehler der Suche auf einem Server. An einem unlesbaren Record bricht PowerDNS ganz ab (bis 5.0 mit Status 500)."""
+    if exc.code == CODE_RECORD_UNREADABLE and allowed is not None:
+        # der Record kann in einer Zone ohne Leserecht liegen: ohne Namen, Status wie bei Admins (pdns_http_error)
+        return HTTPException(status_code=422, detail=SEARCH_SERVER_ERROR)
+    if exc.code is None and exc.status_code >= 500:  # Stoerung in PowerDNS; 500 hiesse: im Panel
+        return HTTPException(status_code=502, detail=N("{error}. {hint}", error=SEARCH_SERVER_ERROR, hint=PDNS_LOG_HINT))
+    return pdns_http_error(exc)
+
+
 # ========================
 # Search
 # ========================
@@ -112,10 +128,7 @@ async def search_records(
     try:
         results, truncated = await _search_with_acl(client, q, max_results, object_type, allowed)
     except PowerDNSAPIError as e:
-        if e.code == CODE_RECORD_UNREADABLE and allowed is not None:
-            # PowerDNS bricht die Suche ab und nennt den Record – der kann in einer Zone ohne Leserecht liegen
-            raise HTTPException(status_code=e.status_code, detail=SEARCH_SERVER_ERROR)
-        raise pdns_http_error(e)
+        raise _search_failure(e, allowed)
     return {
         "server": server_name,
         "query": q,

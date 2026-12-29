@@ -84,8 +84,10 @@ async def test_notify_422_message_and_error_audit(env):
     with pytest.raises(HTTPException) as e:
         await zones.notify_zone("srv1", "example.com", None, USER)
     assert e.value.status_code == 422
-    assert e.value.detail.startswith("NOTIFY fehlgeschlagen: Domain is not primary. NOTIFY funktioniert nur")
-    assert "primary=yes" in e.value.detail
+    # 3.0.2: PowerDNS 4.9 bis 5.1 nehmen NOTIFY fuer jeden Zonentyp an (gemessen); der alte Hinweis auf Master/Producer
+    # und primary=yes nannte eine falsche Ursache
+    assert e.value.detail == ("NOTIFY fehlgeschlagen: Domain is not primary. Den Grund nennt das Log von PowerDNS auf "
+                              "diesem Server.")
     (call,) = env["audit"]
     assert call["status"] == "error" and call["error_message"] == "Domain is not primary"
     assert call["details"] == {"server": "srv1", "status_code": 422}

@@ -199,12 +199,43 @@ def txt_key(content: str) -> str:
     if not strings:
         raise ValueError("leer")
 
+    return " ".join(_quote(piece) for s in strings for piece in _cut(s))
+
+
+def _quote(data: bytes) -> str:
+    """Bytes als Zeichenkette mit der kuerzesten Maskierung (``"``, ``\\`` und alles ausserhalb 0x20-0x7e)."""
     def esc(b: int) -> str:
         if b in (0x22, 0x5C):
             return "\\" + chr(b)
         return chr(b) if 0x20 <= b < 0x7F else f"\\{b:03d}"
 
-    return " ".join('"' + "".join(esc(b) for b in piece) + '"' for s in strings for piece in _cut(s))
+    return "".join(esc(b) for b in data).join(('"', '"'))
+
+
+_QUOTED_RE = re.compile(r'\\.|"(?:[^"\\]|\\.)*"', re.S)
+
+
+def value_key(rtype: str, content: str) -> str:
+    """Schluessel fuer Werte, die PowerDNS 5.1 im selben RRset als doppelt abweist (gemessen, 3.0.2).
+
+    Gleich sind ``"Büro"`` und ``"B\\195\\188ro"``, ``"a\\;b"`` und ``"a;b"``, ``"a\\098c"`` und ``"abc"``. Enger als
+    ``rrsets.content_key``: eine andere Aufteilung in Zeichenketten und Gross-/Kleinschreibung in Namen bleiben
+    verschieden, PowerDNS speichert solche Werte nebeneinander. LUA und HTTPS/SVCB zaehlen nur woertlich.
+    """
+    t = (rtype or "").strip().upper()
+    encoded = encode_content(t, content)
+    if t == "LUA" or t in SVCB_TYPES or "\\" not in encoded:
+        return encoded
+
+    def norm(m: re.Match) -> str:
+        if m.group(0)[0] != '"':
+            return m.group(0)
+        try:
+            return _quote(_txt_strings(m.group(0))[0])
+        except ValueError:
+            return m.group(0)
+
+    return _QUOTED_RE.sub(norm, encoded)
 
 
 # --------------------------------------------------------------------------- maskierte Zeichen in Namen (5.1)

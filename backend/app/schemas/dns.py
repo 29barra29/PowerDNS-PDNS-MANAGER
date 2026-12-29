@@ -99,7 +99,8 @@ class ZoneCreate(BaseModel):
             ))
         
         # Check for valid DNS characters
-        domain_regex = re.compile(r'^([a-z0-9]([a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$')
+        # TLD: Buchstaben oder Punycode (example.xn--p1ai)
+        domain_regex = re.compile(r'^([a-z0-9]([a-z0-9\-]{0,61}[a-z0-9])?\.)+([a-z]{2,}|xn--([a-z0-9\-]{0,58}[a-z0-9]))$')
         if not domain_regex.match(v):
             raise ValueError(M(
                 "'{name}' enthält ungültige Zeichen oder ist kein gültiger Domainname. "

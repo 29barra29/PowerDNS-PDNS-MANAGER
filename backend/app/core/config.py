@@ -35,7 +35,7 @@ class Settings(BaseSettings):
         return self
 
     # Database
-    DATABASE_URL: str = "mysql+aiomysql://dns_admin:changeme-password@mariadb:3306/dns_manager"
+    DATABASE_URL: str = "mysql+aiomysql://dns_admin:changeme-password@dns-manager-db:3306/dns_manager"
 
     # JWT Auth - Automatisch generieren wenn nicht gesetzt
     JWT_SECRET_KEY: str = ""

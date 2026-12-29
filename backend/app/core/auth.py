@@ -48,6 +48,7 @@ from app.core.request_context import (  # noqa: F401
     auth_via_ctx,
     client_ip_ctx,
     current_token_scope,
+    effective_admin_ctx,
     get_auth_via,
     get_token_scope,
     reset_request_context,
@@ -506,11 +507,13 @@ def set_auth_context(
     *,
     username: Optional[str] = None,
     client_ip: Optional[str] = None,
+    user=None,
 ) -> None:
     """Einziger Setter fuer den Auth-Kontext einer Anfrage (auch fuer ACME/DynDNS-Tokens).
 
     Setzt ``request.state.auth_via/token_scope/panel_token`` und alle ContextVars aus
-    ``core.request_context`` (``auth_via``, Token-Scope, Akteur und Client-IP fuer das Audit).
+    ``core.request_context`` (``auth_via``, Token-Scope, Akteur und Client-IP fuer das Audit). ``user`` nur bei Sitzung
+    und Panel-Token: Ist er Admin, nennen Fehlertexte auch die Adresse des PowerDNS-Servers (``caller_is_admin``).
     ``set_auth_context(request, None)`` verwirft den Kontext vollstaendig.
     """
     if request is not None:
@@ -521,6 +524,7 @@ def set_auth_context(
     current_token_scope.set(scope)
     actor_username_ctx.set((username or "")[:100] or None)
     client_ip_ctx.set((client_ip or "")[:64] or None)
+    effective_admin_ctx.set(user is not None and is_effective_admin(user))
 
 
 def is_effective_admin(user) -> bool:
@@ -619,7 +623,7 @@ async def _authenticate_panel_token(request: Request, db: AsyncSession, token: s
 
     if touch_last_used(pt, client_ip, now):
         await db.flush()
-    set_auth_context(request, "panel_token", scope, pt, username=user.username, client_ip=client_ip)
+    set_auth_context(request, "panel_token", scope, pt, username=user.username, client_ip=client_ip, user=user)
     return user
 
 
@@ -712,7 +716,8 @@ async def get_current_user(
             detail=SESSION_EXPIRED_DETAIL,
         )
 
-    set_auth_context(request, "session", None, None, username=user.username, client_ip=get_client_ip(request))
+    set_auth_context(request, "session", None, None, username=user.username, client_ip=get_client_ip(request),
+                     user=user)
     iat = payload.get("iat")
     request.state.auth_time = iat if isinstance(iat, (int, float)) else None
 
