@@ -15,6 +15,7 @@ from app.i18n import M
 from app.models.models import User, SystemSetting
 from app.core.config import settings
 from app.services.login_session import complete_login
+from app.services.password_reset_mail import is_loopback_url
 
 logger = logging.getLogger(__name__)
 
@@ -112,15 +113,20 @@ async def register_first_user(
 
     # Oeffentliche Basis-URL fuer E-Mail-Links einmalig aus dem Setup-Aufruf uebernehmen
     # (der Admin ruft das Setup selbst ueber seine echte Adresse auf). Danach nur noch
-    # ueber Einstellungen -> Allgemein aenderbar; Reset-Links werden NIE aus dem
-    # Host-Header beliebiger Anfragen gebaut.
+    # ueber Einstellungen -> Profil aenderbar; Reset-Links werden NIE aus dem
+    # Host-Header beliebiger Anfragen gebaut. Bei einem Aufruf ueber einen SSH-Tunnel
+    # (http://localhost:5380) bleibt sie leer: Reset-Mails und OIDC verlangen sie dann mit klarem Hinweis.
     try:
         existing = await db.scalar(select(SystemSetting.value).where(SystemSetting.key == "app_base_url"))
         if not (existing or "").strip():
             origin = (request.headers.get("origin") or "").strip().rstrip("/")
             if not origin:
                 origin = str(request.base_url).rstrip("/")
-            if origin.startswith(("http://", "https://")):
+            if is_loopback_url(origin):
+                logger.warning(
+                    "Keine App-Basis-URL gesetzt: Das Setup lief ueber %s. Bitte unter Einstellungen -> Profil -> "
+                    "Oeffentliche Basis-URL eintragen, sonst werden keine Passwort-Reset-Mails versendet.", origin)
+            elif origin.startswith(("http://", "https://")):
                 db.add(SystemSetting(key="app_base_url", value=origin))
                 await db.commit()
                 logger.info("app_base_url beim Setup gesetzt: %s", origin)

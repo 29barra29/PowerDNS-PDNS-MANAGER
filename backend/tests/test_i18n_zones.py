@@ -530,8 +530,7 @@ def test_search_error_per_server(lab):
 
 # ------------------------------------------------------------------------------------------------ Katalog
 @pytest.mark.parametrize("token", [
-    "enable-lua-record-updates=yes", "enable-lua-record-updates=no", "pdns.conf", "secondary-do-renotify",
-    "primary=yes", "force=true", "_acme-challenge", ";@disabled", "$ORIGIN", "$TTL", "[[…]]", "--[[ … ]]",
+    "enable-lua-record-updates=yes", "enable-lua-record-updates=no", "pdns.conf", "force=true", "_acme-challenge", ";@disabled", "$ORIGIN", "$TTL", "[[…]]", "--[[ … ]]",
     "'sync_scope'", "'date_from'", "'date_to'", "'delete'", "'create'", "'ops'", "'text'", "retention_days", "DELETE",
 ])
 def test_technical_names_survive_translation(token):

@@ -61,7 +61,7 @@ from app.services.bind_fragment import ParsedFragment, has_errors, issue, parse_
 from app.services.pdns_client import (
     STRICT_CONTENT_MIN,
     PowerDNSAPIError,
-    http_detail_text,
+    audit_error_text,
     pdns_http_error,
     zone_read_error,
 )
@@ -278,12 +278,16 @@ def build_plan(
     def ck(rtype: str, content: str) -> str:
         return content_key(rtype, content, zone_norm)
 
-    def existing_index(k: RRKey) -> dict[str, dict]:
-        snap = cur.get(k)
+    def index_of(snap: Optional[dict], rtype: str) -> dict[str, dict]:
+        """Werte nach Schluessel; doppelt gespeicherte nur einmal, aktiv gewinnt (wie ``merge_equal_values``)."""
         out: dict[str, dict] = {}
         for r in (snap or {}).get("records") or []:
-            out.setdefault(ck(k[1], r["content"]), {"content": r["content"], "disabled": bool(r["disabled"])})
+            kept = out.setdefault(ck(rtype, r["content"]), {"content": r["content"], "disabled": bool(r["disabled"])})
+            kept["disabled"] = kept["disabled"] and bool(r["disabled"])
         return out
+
+    def existing_index(k: RRKey) -> dict[str, dict]:
+        return index_of(cur.get(k), k[1])
 
     def state(k: RRKey) -> Optional[_RRState]:
         if k not in work:
@@ -391,8 +395,8 @@ def build_plan(
         if snapshot_fingerprint(before, k[1], zone_norm) == snapshot_fingerprint(after, k[1], zone_norm):
             plan.unchanged += 1
             continue
-        b_idx = {ck(k[1], r["content"]): r for r in (before or {}).get("records") or []}
-        a_idx = {ck(k[1], r["content"]): r for r in (after or {}).get("records") or []}
+        b_idx = index_of(before, k[1])
+        a_idx = index_of(after, k[1])
         if before is None:
             op = "create"
         elif after is None:
@@ -621,19 +625,6 @@ async def _server_issues(plan: BulkPlan, targets: fanout.Targets, zone_id: str) 
     return out
 
 
-def no_target_error(server_name: str, info: dict) -> HTTPException:
-    """Primary nicht schreibbar: read-only -> 403, nicht geladen -> 503, unbekannt -> 404."""
-    hint = str(info.get(server_name) or "")
-    if hint == fanout.INFO_READ_ONLY:
-        return fanout.read_only_error(server_name)
-    reason = fanout.not_loaded_reason(hint)
-    if reason is not None:
-        return HTTPException(status_code=503,
-                             detail=M("Server '{server}' ist nicht geladen ({reason}).",
-                                      server=server_name, reason=reason))
-    return HTTPException(status_code=404, detail=M("Server '{server}' nicht gefunden", server=server_name))
-
-
 # =============================================================================
 # Vorschau
 # =============================================================================
@@ -649,7 +640,7 @@ async def preview_bulk(db, user, server_name: str, zone_id: str, req: BulkPrevie
     zone_norm = norm_name(zone_id)
     targets, info = await fanout.writable_targets_for_zone(db, zone_id, server_name)
     if not targets:
-        raise no_target_error(server_name, info)
+        raise fanout.no_target_error(server_name, info)
     primary_client = dict(targets).get(server_name) or targets[0][1]
     peers = [n for n, _ in targets if n != server_name]
     try:
@@ -877,7 +868,7 @@ async def apply_bulk(db, user, server_name: str, zone_id: str, ops: BulkRecordUp
 
     targets, info = await fanout.writable_targets_for_zone(db, zone_id, server_name)
     if not targets:
-        raise no_target_error(server_name, info)
+        raise fanout.no_target_error(server_name, info)
 
     st = _ApplyState(zone_norm=zone_norm, server_name=server_name, ops=ops, lua=lua)
 
@@ -897,27 +888,25 @@ async def apply_bulk(db, user, server_name: str, zone_id: str, ops: BulkRecordUp
         if fan.primary_status == fanout.STATUS_ZONE_MISSING:
             detail = M("Zone '{zone}' ist auf Server '{server}' nicht vorhanden – es wurde nichts geschrieben.",
                        zone=zone_norm, server=server_name)
-            code = 404
+            failure = HTTPException(status_code=404, detail=detail)
+        elif fan.primary_error is not None:
+            failure = pdns_http_error(fan.primary_error)
         else:
-            err = fan.primary_error
-            if err is not None:
-                failure = pdns_http_error(err)
-                code, detail = failure.status_code, failure.detail
-            else:
-                code, detail = 502, M("Server '{server}' hat die Änderung nicht angenommen.", server=server_name)
+            failure = HTTPException(status_code=502, detail=M("Server '{server}' hat die Änderung nicht angenommen.",
+                                                              server=server_name))
         # applied=false nur, wenn der Primary die Aenderung sicher nicht uebernommen hat; bei unklarem Ausgang
         # (Zeitueberschreitung ohne bestaetigten Stand) "unknown" statt einer falschen Behauptung (Review-Fund L-7)
         unclear = fan.primary_outcome == "unknown"
         await audit_error(st.details(fanout_summary=summary, applied=None if unclear else False, after_source=None,
                                      primary_outcome=fan.primary_outcome,
-                                     extra={"applied": "unknown"} if unclear else None), http_detail_text(detail))
-        raise HTTPException(status_code=code, detail=detail)
+                                     extra={"applied": "unknown"} if unclear else None), audit_error_text(failure))
+        raise failure
 
     plan = st.plan or BulkPlan()
     base = {
         "created": len(ops.create), "deleted": len(ops.delete),
         "changed_rrsets": len(plan.changes), "unchanged_rrsets": plan.unchanged,
-        "fanout": summary, "peer_drift": dict(st.drift),
+        "fanout": fan.caller_summary, "peer_drift": dict(st.drift),
     }
     if not any(v == fanout.STATUS_SAVED for v in fan.results.values()):
         return MessageResponse(message=MSG_NO_CHANGES, details={**base, "audit_id": None})

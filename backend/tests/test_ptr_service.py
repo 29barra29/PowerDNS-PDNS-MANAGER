@@ -243,6 +243,17 @@ async def test_remove_from_two_values_keeps_rest_and_disabled(world):
                       "comments": [{"content": "c", "account": "a"}]}]
 
 
+async def test_remove_with_duplicate_rest_value(world):
+    """Bestand mit doppeltem Wert: PowerDNS nimmt ihn so nicht zurueck, geschrieben wird er einmal (aktiv gewinnt)."""
+    zone = make_zone(REV, [rr(ptr_name(10), "PTR", HOST)])
+    zone["rrsets"][0]["records"] += [{"content": "keep.example.com.", "disabled": True},
+                                     {"content": "Keep.example.com.", "disabled": False}]
+    world.pdns.ns1.add_zone(zone)
+    (res,) = await world.sync([rm_op(10)])
+    assert res["action"] == "removed"
+    assert world.pdns.ns1.patches[0][0]["records"] == [{"content": "keep.example.com.", "disabled": False}]
+
+
 async def test_remove_foreign_target_other_target(world):
     (res,) = await world.sync([rm_op(20)])
     assert res["action"] == "skipped" and res["reason"] == "other_target" and res["existing"] == ["other.example.com."]

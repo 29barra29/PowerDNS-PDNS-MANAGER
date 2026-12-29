@@ -39,9 +39,11 @@ from app.services.pdns_client import (
     PowerDNSClient,
     pdns_manager,
 )
+from app.services.pdns_content import value_key
 from app.services.rrsets import (
     ValueIndex,
     find_value,
+    merge_equal_values,
     norm_name,
     rrset_snapshot,
     snapshot_fingerprint,
@@ -72,8 +74,18 @@ Targets = list[tuple[str, PowerDNSClient]]
 
 
 def error_status(exc: PowerDNSAPIError) -> str:
-    """Statustext ``error: ...`` mit lesbarem Grund (nie der rohe JSON-Body)."""
+    """Statustext ``error: ...`` mit lesbarem Grund (nie der rohe JSON-Body, nie die Adresse des Servers)."""
     return error_text_status(exc.user_message)
+
+
+def caller_results(results: dict[str, str], errors: dict[str, PowerDNSAPIError]) -> dict[str, str]:
+    """``results`` fuer die Antwort: Admins sehen bei Verbindungsfehlern auch die Adresse des Servers.
+
+    Nur fuer die Antwort – Audit-Details und Webhooks bekommen ``results`` selbst.
+    """
+    return {name: error_text_status(errors[name].caller_message)
+            if name in errors and status == error_status(errors[name]) else status
+            for name, status in results.items()}
 
 
 def error_text_status(text: Any) -> str:
@@ -242,6 +254,19 @@ def read_only_error(server_name: str) -> HTTPException:
     )
 
 
+def no_target_error(server_name: str, info: dict[str, str]) -> HTTPException:
+    """``writable_targets_for_zone`` ohne Ziele: Primary read-only -> 403, nicht geladen -> 503, unbekannt -> 404."""
+    hint = str(info.get(server_name) or "")
+    if hint == INFO_READ_ONLY:
+        return read_only_error(server_name)
+    reason = not_loaded_reason(hint)
+    if reason is not None:
+        return HTTPException(status_code=503,
+                             detail=M("Server '{server}' ist nicht geladen ({reason}).",
+                                      server=server_name, reason=reason))
+    return HTTPException(status_code=404, detail=M("Server '{server}' nicht gefunden", server=server_name))
+
+
 def skipped_status(hint: str) -> str:
     """``skipped (<hinweis>)`` zu einem ``info``-Eintrag."""
     return N("skipped ({hint})", hint=hint)
@@ -289,6 +314,11 @@ class FanoutResult:
     @property
     def summary(self) -> dict:
         return summarize_results(self.results, self.info)
+
+    @property
+    def caller_summary(self) -> dict:
+        """``summary`` fuer die Antwort (siehe :func:`caller_results`)."""
+        return summarize_results(caller_results(self.results, self.errors), self.info)
 
 
 # =============================================================================
@@ -550,7 +580,7 @@ def create_builder(name: str, rtype: str, ttl: int, records: Iterable[Any]) -> R
 
     def build(server_name: str, zone_json: dict) -> list[dict]:
         rr = _find_rrset(zone_json, name, rtype)
-        combined = [_item(r) for r in ((rr or {}).get("records") or [])]
+        combined = merge_equal_values(rtype, [_item(r) for r in ((rr or {}).get("records") or [])], name=name)
         index = ValueIndex(combined, rtype, _origin_of(zone_json, name))
         for item in new_items:
             hit = index.find(item["content"])
@@ -564,25 +594,44 @@ def create_builder(name: str, rtype: str, ttl: int, records: Iterable[Any]) -> R
     return build
 
 
+def _replace_value(existing: list[dict], hit: int, new_content: str, disabled: bool, name: str,
+                   rtype: str) -> list[dict]:
+    """Bestand mit ``new_content`` an der Stelle ``hit``; doppelte Werte wie in :func:`update_builder` beschrieben."""
+    old = existing[hit]["content"]
+    key = value_key(rtype, new_content)
+    copies: set[int] = set()
+    if len(existing) > 1 and key == value_key(rtype, old):
+        copies = {i for i, r in enumerate(existing) if i != hit and value_key(rtype, r["content"]) == key}
+    if copies:
+        # Woertlich gleiche Exemplare lassen sich nicht unterscheiden, dann gilt die Anfrage
+        was_disabled = all(r["disabled"] for r in existing if r["content"] == old)
+        if disabled and was_disabled and any(not existing[i]["disabled"] for i in copies):
+            disabled = False
+        logger.warning("%s %s: Wert doppelt gespeichert, wird zusammengefasst (%s)", name, rtype,
+                       "deaktiviert" if disabled else "aktiv")
+    updated = [{"content": new_content, "disabled": disabled} if i == hit else r
+               for i, r in enumerate(existing) if i not in copies]
+    return merge_equal_values(rtype, updated, name=name, pinned=hit - sum(1 for i in copies if i < hit))
+
+
 def update_builder(name: str, rtype: str, old_content: str, new_content: str, ttl: int,
                    disabled: bool = False) -> RRsetBuilder:
     """Aendern: Wert ``old_content`` durch ``new_content`` ersetzen; fehlt er -> ``None``
     (``skipped (no matching content)``). SOA: ein vorhandener Eintrag wird immer ersetzt.
 
     Gesucht wird exakt, sonst ueber ``content_key`` (Server verschiedener Versionen speichern denselben Wert in
-    verschiedener Schreibweise, P8). Die uebrigen Werte behalten die Schreibweise des Servers."""
+    verschiedener Schreibweise, P8). Die uebrigen Werte behalten die Schreibweise des Servers.
+
+    Doppelte Werte (``merge_equal_values``): bleibt der Wert selbst gleich (TTL, aktiv/deaktiviert), gilt die Aenderung
+    fuer alle seine Exemplare; war das bearbeitete schon deaktiviert, bleibt ein aktives Doppel aktiv. Ein neuer Wert
+    ersetzt nur das bearbeitete Exemplar."""
 
     def build(server_name: str, zone_json: dict) -> Optional[list[dict]]:
         rr = _find_rrset(zone_json, name, rtype)
-        existing = (rr or {}).get("records") or []
-        updated = []
+        existing = [_item(r) for r in ((rr or {}).get("records") or [])]
         hit = find_value(existing, rtype, old_content, _origin_of(zone_json, name))
         found = hit is not None
-        for i, ex in enumerate(existing):
-            if i == hit:
-                updated.append({"content": new_content, "disabled": bool(disabled)})
-            else:
-                updated.append({"content": ex.get("content"), "disabled": bool(ex.get("disabled", False))})
+        updated = _replace_value(existing, hit, new_content, bool(disabled), name, rtype) if found else []
         if (rtype or "").upper() == "SOA" and existing and not found:
             updated = [{"content": new_content, "disabled": bool(disabled)}]
             found = True
@@ -613,7 +662,7 @@ def delete_builder(name: str, rtype: str, content: Optional[str] = None) -> RRse
         hit = find_value(records, rtype, content, _origin_of(zone_json, name))
         if hit is None:
             return None
-        remaining = [r for i, r in enumerate(records) if i != hit]
+        remaining = merge_equal_values(rtype, [_item(r) for i, r in enumerate(records) if i != hit], name=name)
         if not remaining:
             return delete_rrsets(name, rtype)
         replace = {
@@ -621,7 +670,7 @@ def delete_builder(name: str, rtype: str, content: Optional[str] = None) -> RRse
             "type": rtype,
             "ttl": rr.get("ttl"),
             "changetype": "REPLACE",
-            "records": [{"content": r.get("content"), "disabled": bool(r.get("disabled", False))} for r in remaining],
+            "records": remaining,
         }
         if rr.get("comments"):
             replace["comments"] = rr["comments"]

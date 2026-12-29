@@ -47,6 +47,8 @@ current_token_scope: ContextVar[Optional[TokenScope]] = ContextVar("current_toke
 # Fuer Audit-Spalten actor_username/client_ip (E-F7-1)
 actor_username_ctx: ContextVar[Optional[str]] = ContextVar("actor_username", default=None)
 client_ip_ctx: ContextVar[Optional[str]] = ContextVar("client_ip", default=None)
+# Darf der Aufrufer Interna sehen (Adresse eines PowerDNS-Servers)? Ohne Anfrage immer nein.
+effective_admin_ctx: ContextVar[bool] = ContextVar("effective_admin", default=False)
 
 
 def get_auth_via() -> Optional[str]:
@@ -63,6 +65,11 @@ def get_actor_username() -> Optional[str]:
 
 def get_client_ip_ctx() -> Optional[str]:
     return client_ip_ctx.get()
+
+
+def caller_is_admin() -> bool:
+    """``core.auth.is_effective_admin`` des angemeldeten Aufrufers; Hintergrundaufgaben und DynDNS/ACME: False."""
+    return effective_admin_ctx.get()
 
 
 def audit_auth_context() -> Optional[dict]:
@@ -88,3 +95,4 @@ def reset_request_context() -> None:
     current_token_scope.set(None)
     actor_username_ctx.set(None)
     client_ip_ctx.set(None)
+    effective_admin_ctx.set(False)

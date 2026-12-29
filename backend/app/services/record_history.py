@@ -36,7 +36,7 @@ from app.core.timeutil import iso_utc, to_naive_utc
 from app.i18n import M
 from app.models.models import AuditLog, User
 from app.services.audit import ZONE_SCOPED_RESOURCE_TYPES, public_details, public_error_message
-from app.services.rrsets import find_value, norm_name, rrset_snapshot, snapshot_fingerprint
+from app.services.rrsets import find_value, merge_equal_values, norm_name, rrset_snapshot, snapshot_fingerprint
 from app.services.webhook_events import MAX_CHANGES_IN_PAYLOAD, compact_rrset
 
 logger = logging.getLogger(__name__)
@@ -364,8 +364,9 @@ def inverse_rrsets(items: Iterable[RollbackItem]) -> list[dict]:
             "type": item.type,
             "ttl": int(item.target.get("ttl") or 0),
             "changetype": "REPLACE",
-            "records": [{"content": str(r.get("content", "")), "disabled": bool(r.get("disabled", False))}
-                        for r in item.target.get("records") or []],
+            "records": merge_equal_values(
+                item.type, [{"content": str(r.get("content", "")), "disabled": bool(r.get("disabled", False))}
+                            for r in item.target.get("records") or []], name=item.name),
         }
         if item.current is None and item.target.get("comments"):
             rr["comments"] = list(item.target["comments"])

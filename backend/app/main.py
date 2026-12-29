@@ -52,7 +52,7 @@ from app.i18n import (
 )
 from app.models.models import User
 from app.services import background, metrics_runtime, sso_ldap
-from app.services.pdns_client import PowerDNSAPIError, pdns_http_error, pdns_manager
+from app.services.pdns_client import CODE_UNREACHABLE, PowerDNSAPIError, pdns_http_error, pdns_manager
 
 # Configure logging (optional JSON-Zeilen für Log-Aggregatoren, LOG_FORMAT=json)
 _LOG_LEVEL = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
@@ -156,11 +156,16 @@ async def _warn_missing_base_url() -> None:
     """Ab 2.4.1 werden Reset-Links nur aus der konfigurierten Basis-URL gebaut – ohne sie gehen keine
     Passwort-vergessen-Mails raus. Beim Start deutlich darauf hinweisen."""
     try:
+        from app.services.password_reset_mail import is_loopback_url
         from app.services.system_settings import get_setting
 
         async with async_session() as session:
             base = await get_setting(session, "app_base_url")
-        if not (base or "").strip() and not (settings.WEBAUTHN_ORIGIN or "").strip():
+        if is_loopback_url(base):  # bis 3.0.1 beim Setup ueber einen SSH-Tunnel so gespeichert
+            logger.warning(
+                "App-Basis-URL ist %s: Links in E-Mails fuehren beim Empfaenger auf dessen eigenen Rechner. "
+                "Bitte unter Einstellungen -> Profil -> Oeffentliche Basis-URL die richtige Adresse eintragen.", base)
+        elif not (base or "").strip() and not (settings.WEBAUTHN_ORIGIN or "").strip():
             logger.warning(
                 "Keine App-Basis-URL konfiguriert: Passwort-Reset-Mails werden NICHT versendet. "
                 "Bitte unter Einstellungen -> Profil -> Oeffentliche Basis-URL eintragen "
@@ -433,18 +438,18 @@ install_exception_handlers(app)
 @app.exception_handler(PowerDNSAPIError)
 async def pdns_error_handler(request: Request, exc: PowerDNSAPIError):
     """Fehler, die ein Endpunkt nicht selbst abfaengt. Bekannte Ursachen (``exc.code``) wie dort: Status und Objekt
-    aus ``pdns_http_error``; sonst bei 5xx keine Interna."""
+    aus ``pdns_http_error``; sonst bei 5xx keine Interna, bei Verbindungsfehlern zusaetzlich ``code``."""
     logger.warning("PowerDNS error for client: server=%s status=%s detail=%s", exc.server, exc.status_code, exc.detail)
     status, detail = exc.status_code, exc.detail
-    if exc.code is not None:
+    if exc.code not in (None, CODE_UNREACHABLE):
         known = pdns_http_error(exc)
         status, detail = known.status_code, known.detail
     elif status >= 500:
         detail = PDNS_UNREACHABLE_DETAIL
-    return LocalizedJSONResponse(
-        status_code=status,
-        content={"error": "PowerDNS API Error", "server": exc.server, "detail": detail},
-    )
+    content = {"error": "PowerDNS API Error", "server": exc.server, "detail": detail}
+    if exc.code == CODE_UNREACHABLE:
+        content["code"] = exc.code
+    return LocalizedJSONResponse(status_code=status, content=content)
 
 
 @app.exception_handler(ValueError)

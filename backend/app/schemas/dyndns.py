@@ -9,7 +9,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.i18n import M, Text
+from app.i18n import M, Text, Tree
 
 TypeLit = Literal["A", "AAAA"]
 TYPE_ORDER = ("A", "AAAA")
@@ -55,7 +55,7 @@ class DynDnsHostResult(BaseModel):
     ips: list[str] = Field(default_factory=list)
     changes: list[DynDnsChange] = Field(default_factory=list)
     fanout: Optional[dict[str, Text]] = None
-    ptr: Optional[list[dict]] = None
+    ptr: Tree[Optional[list[dict]]] = None  # Ergebnisse der PTR-Pflege, ``detail`` ist Text
     detail: Optional[Text] = None
     repair: Optional[bool] = None  # True: nur veraltete Peer-Server nachgezogen [D5]
 

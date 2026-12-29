@@ -6,7 +6,6 @@
   "app/routers/zones.py": {
     "created; dnssec-error: ": "Praefix, den die Oberflaeche auswertet (dnssecModel.parseCreateResult); der Text dahinter ist uebersetzbar",
     "created; dnssec-skipped": "Statuswert, die Oberflaeche zeigt einen eigenen Text (dnssecModel.parseCreateResult)",
-    "skipped (read-only)": "Statuswert (API-Vertrag); nur bei ausdruecklicher Serverwahl per API, die Oberflaeche sendet keine",
     "synced (zone already present)": "steht nur im Audit-Eintrag, bleibt wie gespeichert",
     "synced (Zone existiert bereits, z. B. gemeinsame Datenbank)": "steht nur im Audit-Eintrag, bleibt deutsch",
     "{re.sub('[^a-z0-9._-]', '_', base.lower())}.txt": "Dateiname des Exports",

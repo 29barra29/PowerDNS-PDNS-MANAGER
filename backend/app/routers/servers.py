@@ -3,7 +3,7 @@
 Sichtbarkeit (F14 3.10, E-F14-1 [S5]):
 - ``zone_count`` zaehlt nur die fuer den Aufrufer sichtbaren Zonen (``effective_zone_filter``:
   Benutzer-Zonenrechte geschnitten mit dem Token-Scope; Admin ohne Scope = alle).
-- ``url`` (interne PowerDNS-Adresse) und Server-Statistiken (Ringpuffer mit Querynamen ALLER Zonen)
+- ``url`` (interne PowerDNS-Adresse, auch in Fehlertexten) und Server-Statistiken (Ringpuffer mit Querynamen ALLER Zonen)
   nur fuer ``is_effective_admin``; ein auf Zonen beschraenkter Token bekommt fuer die Statistik 403.
 """
 import asyncio
@@ -26,6 +26,7 @@ from app.core.names import normalize_zone_name
 from app.i18n import M
 from app.models.models import User, ServerConfig
 from app.services.pdns_client import (
+    pdns_http_error,
     pdns_manager,
     PowerDNSAPIError,
     STATUS_PROBE_TIMEOUT,
@@ -123,7 +124,7 @@ async def get_server_info(
         stats = await client.get_statistics() if admin else []
         zones = await client.list_zones()
     except PowerDNSAPIError as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail)
+        raise pdns_http_error(e)
 
     out = {
         "name": server_name,
@@ -152,4 +153,4 @@ async def get_server_statistics(
     try:
         return await client.get_statistics()
     except PowerDNSAPIError as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail)
+        raise pdns_http_error(e)

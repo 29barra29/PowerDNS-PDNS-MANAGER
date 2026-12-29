@@ -37,7 +37,7 @@ from app.services import fanout
 from app.services.audit import write_audit
 from app.services.pdns_client import (
     PowerDNSAPIError,
-    http_detail_text,
+    audit_error_text,
     pdns_http_error,
     pdns_manager,
     zone_read_error,
@@ -309,7 +309,7 @@ async def rollback_change(
         else:
             exc = HTTPException(status_code=502, detail=NO_TARGET_DETAIL)
         await write_audit(
-            db, "RECORD_ROLLBACK", "record", res_name, status="error", error_message=http_detail_text(exc.detail),
+            db, "RECORD_ROLLBACK", "record", res_name, status="error", error_message=audit_error_text(exc),
             details=change.details, user_id=current_user.id, server_name=server_name, zone_name=zone,
             revert_of_id=audit_id,
         )
@@ -337,7 +337,7 @@ async def rollback_change(
     )
     details = {"revert_audit_id": new_log.id if new_log else None,
                "rolled_back": [{"name": i.name, "type": i.type} for i in writes],
-               "skipped": skipped, "forced": forced, "fanout": fan.summary,
+               "skipped": skipped, "forced": forced, "fanout": fan.caller_summary,
                "primary_outcome": fan.primary_outcome}
     if ptr is not None:
         details["ptr"] = ptr.results

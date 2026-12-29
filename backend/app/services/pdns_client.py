@@ -17,6 +17,7 @@ from fastapi import HTTPException
 
 from app.core import metrics as prom
 from app.core.config import settings
+from app.core.request_context import caller_is_admin
 from app.i18n import M, N
 from app.services.pdns_content import (
     adapt_svcb_params,
@@ -25,7 +26,7 @@ from app.services.pdns_content import (
     lossy_name_escape,
     needs_svcb_adaption,
 )
-from app.services.rrsets import find_value
+from app.services.rrsets import find_value, merge_equal_values
 
 logger = logging.getLogger(__name__)
 
@@ -159,29 +160,32 @@ class PowerDNSClient:
                 except httpx.ConnectError as e:
                     status_label = "connect_error"
                     self._version_state = None
-                    logger.error(f"[{self.name}] Connection failed: {e}")
+                    logger.error(f"[{self.name}] Connection to {self.url} failed: {e}")
                     raise PowerDNSAPIError(
                         status_code=503,
-                        detail=M("Cannot connect to PowerDNS server '{server}' at {url}",
-                                 server=self.name, url=self.url),
+                        detail=M("Cannot connect to PowerDNS server '{server}'", server=self.name),
                         server=self.name,
+                        code=CODE_UNREACHABLE,
+                        internal=M("Cannot connect to PowerDNS server '{server}' at {url}",
+                                   server=self.name, url=self.url),
                     )
                 except httpx.TimeoutException as e:
                     status_label = "timeout"
                     self._version_state = None
-                    logger.error(f"[{self.name}] Request timeout: {e}")
+                    logger.error(f"[{self.name}] Request timeout ({self.url}): {type(e).__name__} {e}")
                     raise PowerDNSAPIError(
                         status_code=504,
                         detail=M("Timeout connecting to PowerDNS server '{server}'", server=self.name),
                         server=self.name,
                         transport_error=True,
+                        code=CODE_UNREACHABLE,
                     )
                 except httpx.HTTPError as e:
                     # ReadError, RemoteProtocolError, UnsupportedProtocol, ProxyError, ... (nach
                     # ConnectError/TimeoutException, die beide Unterklassen von HTTPError sind)
                     status_label = "transport_error"
                     self._version_state = None
-                    logger.error(f"[{self.name}] Transport error: {type(e).__name__}: {e}")
+                    logger.error(f"[{self.name}] Transport error ({self.url}): {type(e).__name__}: {e}")
                     raise PowerDNSAPIError(
                         status_code=502,
                         detail=M(
@@ -191,6 +195,7 @@ class PowerDNSClient:
                         ),
                         server=self.name,
                         transport_error=True,
+                        code=CODE_UNREACHABLE,
                     )
         finally:
             prom.observe_pdns_request(self.name, method, status_label, time.perf_counter() - t0)
@@ -501,7 +506,7 @@ class PowerDNSClient:
                             "changetype": "REPLACE",
                             "records": [
                                 {"content": r.get("content"), "disabled": bool(r.get("disabled", False))}
-                                for r in remaining
+                                for r in merge_equal_values(record_type, remaining, name=name)
                             ],
                         }
                         if rrset.get("comments"):
@@ -619,6 +624,7 @@ class PowerDNSClient:
 CODE_LUA_UPDATES_DISABLED = "lua_updates_disabled"
 CODE_RECORD_UNREADABLE = "zone_record_unreadable"
 CODE_NAME_ESCAPE = "name_escape_unsupported"
+CODE_UNREACHABLE = "pdns_unreachable"  # keine (vollstaendige) Antwort: Verbindungsfehler, Zeitueberschreitung
 
 PDNS_MESSAGE_MAX = 500
 PDNS_ERRORS_MAX = 5  # Eintraege aus ``errors[]`` (5.1), die in den Fehlertext uebernommen werden
@@ -632,6 +638,13 @@ _UNREADABLE_CANDIDATES = ("TXT", "NAPTR", "A", "AAAA", "SPF", "CAA", "HTTPS", "S
 _ILL_FORMED_RE = re.compile(r"ill-formed record contents found for (\S+?):?(?:\s|$)", re.I)  # ab 5.1 (422)
 _PARSE_FAILED_RE = re.compile(r"parsing record content \(try 'pdnsutil", re.I)  # bis 5.0 (500, ohne Namen)
 _LUA_REFUSED_TEXT = "update of lua records is not allowed"
+
+
+PDNS_LOG_HINT = M("Den Grund nennt das Log von PowerDNS auf diesem Server.")
+REMEDY_NAMED = M("Du kannst ihn mit allen seinen Werten löschen (in der Zonenansicht oder über die API des Panels: DELETE "
+                 "ohne content) oder direkt auf dem Server korrigieren.")
+REMEDY_UNNAMED = M("Du kannst ihn mit allen seinen Werten über die API des Panels löschen (DELETE ohne content) oder "
+                   "direkt auf dem Server korrigieren.")
 
 
 def _is_lua_refusal(message: str) -> bool:
@@ -678,9 +691,14 @@ class PowerDNSAPIError(Exception):
     ``detail`` ist immer lesbarer Text: steckt der Fehler in einem JSON-Body, steht hier dessen ``error`` samt den
     Gruenden aus ``errors[]``; der unveraenderte Body liegt in ``raw_detail``. Fuer HTTP-Antworten
     :func:`pdns_http_error` bzw. :attr:`user_message` verwenden.
+
+    ``internal``: derselbe Text mit der internen Adresse des Servers. Alle anderen Texte der Ausnahme (auch ``str``)
+    kommen ohne sie aus – sie landen in Webhooks, Zwischenspeichern und Antworten an Nutzer ohne Adminrechte. Die Adresse
+    sehen nur Admins (:attr:`caller_message`) und das Audit-Log (:attr:`audit_message`).
     """
 
-    def __init__(self, status_code: int, detail: str, server: str = "unknown", *, transport_error: bool = False):
+    def __init__(self, status_code: int, detail: str, server: str = "unknown", *, transport_error: bool = False,
+                 code: Optional[str] = None, internal: Optional[str] = None):
         messages = _pdns_error_messages(detail)
         self.status_code = status_code
         self.raw_detail = detail
@@ -688,6 +706,8 @@ class PowerDNSAPIError(Exception):
         self.detail = _join_messages(messages) if messages else detail
         self.server = server
         self.transport_error = bool(transport_error)
+        self._code = code
+        self._internal = internal
         super().__init__(f"[{server}] PowerDNS API Error {status_code}: {self.detail}")
 
     @property
@@ -711,6 +731,8 @@ class PowerDNSAPIError(Exception):
     @property
     def code(self) -> Optional[str]:
         """Maschinenlesbarer Code oder ``None`` (kein Fehler mit eigener Behandlung)."""
+        if self._code is not None:
+            return self._code
         if self.status_code == 422:
             if any(_is_lua_refusal(m) for m in self.messages):
                 return CODE_LUA_UPDATES_DISABLED
@@ -731,11 +753,22 @@ class PowerDNSAPIError(Exception):
             return M(
                 "PowerDNS auf Server '{server}' kann einen gespeicherten Record nicht auswerten: {reason}. Solange er "
                 "so in der Datenbank steht, gibt PowerDNS die ganze Zone nicht aus. Werte dieses Records lassen sich "
-                "im Panel weder ändern noch ergänzen. Du kannst ihn mit allen seinen Werten über die API des Panels "
-                "löschen (DELETE ohne content) oder direkt auf dem Server korrigieren.",
+                "im Panel weder ändern noch ergänzen. {remedy}",
                 server=self.server, reason=self.unreadable_reason,
+                # Der Knopf in der Zonenansicht braucht den Namen, den PowerDNS erst ab 5.1 nennt
+                remedy=REMEDY_NAMED if self.unreadable_record else REMEDY_UNNAMED,
             )
         return self.pdns_message
+
+    @property
+    def audit_message(self) -> str:
+        """Text fuer Log und Audit-Eintrag (nur fuer Admins sichtbar): bei Verbindungsfehlern mit der Adresse."""
+        return self.user_message if self._internal is None else self._internal
+
+    @property
+    def caller_message(self) -> str:
+        """Text fuer die Antwort auf die laufende Anfrage: die Adresse des Servers nur, wenn ein Admin fragt."""
+        return self.audit_message if caller_is_admin() else self.user_message
 
 
 class NameEscapeError(PowerDNSAPIError):
@@ -749,11 +782,8 @@ class NameEscapeError(PowerDNSAPIError):
               "verändern. Es wurde nichts geschrieben.",
               name=rrset_name, type=rtype, value=value, server=server),
             server,
+            code=CODE_NAME_ESCAPE,
         )
-
-    @property
-    def code(self) -> Optional[str]:
-        return CODE_NAME_ESCAPE
 
 
 def lua_updates_disabled_text(server: str) -> str:
@@ -766,24 +796,35 @@ def lua_updates_disabled_text(server: str) -> str:
     )
 
 
-def pdns_error_text(exc: PowerDNSAPIError) -> str:
-    """Einheitlicher Fehlertext fuer Antworten: ``PowerDNS (<server>): <meldung>``."""
-    if exc.code is not None:
-        return exc.user_message  # nennt den Server selbst
+def pdns_error_text(exc: PowerDNSAPIError, *, caller: bool = False, audit: bool = False) -> str:
+    """Einheitlicher Fehlertext: ``PowerDNS (<server>): <meldung>``, ohne die Adresse des Servers.
+
+    ``caller``: Text fuer die laufende Anfrage (Admins sehen die Adresse). ``audit``: immer mit Adresse.
+    """
+    if exc.code is not None:  # der Text nennt den Server selbst
+        return exc.audit_message if audit else exc.caller_message if caller else exc.user_message
     return N("PowerDNS ({server}): {message}", server=getattr(exc, "server", "unknown"), message=exc.pdns_message)
+
+
+class PdnsHTTPException(HTTPException):
+    """Antwort zu einem PowerDNS-Fehler; ``audit_text`` ist der Text fuer das Audit-Log (:func:`audit_error_text`)."""
+
+    def __init__(self, status_code: int, detail: Any, audit_text: str):
+        super().__init__(status_code=status_code, detail=detail)
+        self.audit_text = audit_text
 
 
 def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
     """PowerDNS-Fehler als HTTP-Antwort: lesbarer Text, bei bekannten Ursachen ein Objekt mit ``code``.
 
     ``lua_updates_disabled`` -> 409, unlesbarer Record -> 422 (bis 5.0 meldet PowerDNS dafuer 500), sonst der Status von
-    PowerDNS (ohne Status 502). ``extra`` ergaenzt das Objekt.
+    PowerDNS (ohne Status 502). ``extra`` ergaenzt das Objekt. Die Adresse des Servers steht nur in Antworten an Admins.
     """
     code = exc.code
     status = exc.status_code or 502
     if code is None:
-        return HTTPException(status_code=status, detail=exc.user_message)
-    detail: dict[str, Any] = {"message": exc.user_message, "code": code, "server": exc.server}
+        return PdnsHTTPException(status, exc.caller_message, exc.audit_message)
+    detail: dict[str, Any] = {"message": exc.caller_message, "code": code, "server": exc.server}
     if code == CODE_LUA_UPDATES_DISABLED:
         status = 409
     elif code == CODE_RECORD_UNREADABLE:
@@ -791,7 +832,7 @@ def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
     if exc.unreadable_record:
         detail["record"] = exc.unreadable_record
     detail.update({k: v for k, v in extra.items() if v is not None})
-    return HTTPException(status_code=status, detail=detail)
+    return PdnsHTTPException(status, detail, exc.audit_message)
 
 
 async def zone_read_error(client: PowerDNSClient, zone_id: str, exc: PowerDNSAPIError) -> HTTPException:
@@ -802,10 +843,15 @@ async def zone_read_error(client: PowerDNSClient, zone_id: str, exc: PowerDNSAPI
 
 
 def http_detail_text(detail: Any) -> str:
-    """Lesbarer Text eines ``HTTPException.detail`` (Text oder Objekt mit ``message``), z. B. fuer das Audit-Log."""
+    """Lesbarer Text eines ``HTTPException.detail`` (Text oder Objekt mit ``message``)."""
     if isinstance(detail, dict):
         return str(detail.get("message") or detail.get("code") or detail)
     return str(detail)
+
+
+def audit_error_text(exc: HTTPException) -> str:
+    """Fehlertext fuer das Audit-Log: wie :func:`http_detail_text`, bei Verbindungsfehlern mit der Adresse."""
+    return getattr(exc, "audit_text", None) or http_detail_text(exc.detail)
 
 
 def parse_version(value: Any) -> Optional[Version]:

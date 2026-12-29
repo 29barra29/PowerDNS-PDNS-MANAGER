@@ -47,7 +47,8 @@ from app.services import access_revocation, login_session, user_guard
 from app.services import panel_token as ptk
 from app.services.audit import write_audit
 from app.services.password_reset_mail import (
-    ADMIN_VALID_MINUTES, SELF_SERVICE_VALID_MINUTES, ResetMailError, reset_mail_available, send_password_reset_mail,
+    ADMIN_VALID_MINUTES, SELF_SERVICE_VALID_MINUTES, ResetMailError, reset_mail_available, resolve_public_base_url,
+    send_password_reset_mail,
 )
 from app.core.auth import (
     get_session_user, get_admin_session_user, totp_verify_once, decode_password_reset_payload, password_version,
@@ -713,10 +714,7 @@ async def _send_welcome_email_safe(user_id: int, base_url: str) -> None:
                 select(SystemSetting.value).where(SystemSetting.key == "app_name")
             )
             app_name = (name_row.scalar_one_or_none() or app_settings.APP_NAME or "PDNS Manager").strip()
-            base_row = await session.execute(
-                select(SystemSetting.value).where(SystemSetting.key == "app_base_url")
-            )
-            real_base = (base_row.scalar_one_or_none() or "").strip() or base_url
+            real_base = await resolve_public_base_url(session) or base_url
 
             lang = pick_language(user.preferred_language, app_settings.DEFAULT_LANGUAGE)
             subject, body_html, body_text = render_welcome_email(

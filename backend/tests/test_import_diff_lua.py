@@ -149,8 +149,10 @@ def test_parse_error_line_number_unchanged_by_rewrite():
     blank = HEADER + "\n" * block.count("\n") + tail
     a = zid.build_import_diff("example.com", with_lua, None)["parse_error"]
     b = zid.build_import_diff("example.com", blank, None)["parse_error"]
-    assert a and b and a.startswith("<string>:")
-    assert a == b
+    # 3.0.2: "Zeile N: ..." mit der Zeile der Datei; vorher "<string>:N:", gezaehlt mit den Zeilen, die vor dem Lesen
+    # eingefuegt werden
+    line = (HEADER + block).count("\n") + 1
+    assert a == b and a.startswith(f"Zeile {line}: ")
 
 
 def test_parse_error_branch_has_lua_keys():

@@ -273,7 +273,7 @@ async def present_challenge(
         for rr in rrsets:
             existing_values += [r.get("content") for r in rr.get("records", []) if r.get("content")]
 
-        merged = list(existing_values)
+        merged = list(dict.fromkeys(existing_values))  # ein doppelt gespeicherter Wert sperrt sonst das RRset (422)
         if new_value not in merged:
             merged.append(new_value)
 
@@ -344,7 +344,7 @@ async def cleanup_challenge(
             results.append({"server": server_name, "ok": True, "noop": True})
             continue
 
-        remaining = [v for v in existing_values if v != drop_value]
+        remaining = [v for v in dict.fromkeys(existing_values) if v != drop_value]
 
         try:
             if remaining:
