@@ -153,7 +153,7 @@ async def _follow_up(db, client, zone_id: str, ctx: svc.ZoneDnssecContext, user:
     """Serial-Erhoehung + NOTIFY nach einer erfolgreichen Aenderung [D10] (wirft nie)."""
     # kind aus dem bereits geladenen Kontext ("" = unbekannt -> keine Serial-Erhoehung, kein zweiter Abruf)
     return await svc.after_key_change(db, client, zone_id, bump_serial=bump_serial, kind=ctx.kind or "", user=user,
-                                      trigger=trigger)
+                                      trigger=trigger, serial_auto=svc.server_bumps_serial(ctx.meta, ctx.version))
 
 
 async def _emit_key_change_events(db, user: User, zone_norm: str, server_name: str, data: dict, *,
@@ -206,8 +206,7 @@ async def _apply_key_change(db, user: User, server_name: str, zone_id: str, key_
         "force": bool(force), "overridden": overridden, "via": via,
     }
     try:
-        await svc.update_key(client, zone_id, key, active=new_active,
-                             published=(new_published if new_published != key.published_eff else None), ctx=ctx)
+        await svc.update_key(client, zone_id, key, active=new_active, published=new_published, ctx=ctx)
     except PowerDNSAPIError as e:
         await _audit(db, action, zone_norm, server_name, user.id, details, status="error",
                      error_message=pdns_error_text(e))
@@ -707,7 +706,8 @@ async def update_nsec3(
             status_code=e.exc.status_code,
             detail=(f"NSEC/NSEC3-Einstellung gespeichert, aber Rectify fehlgeschlagen: "
                     f"{svc.public_pdns_error(e.exc)}. Bitte erneut speichern oder "
-                    f"'pdnsutil rectify-zone {zone_norm}' ausführen."),
+                    f"'pdnsutil rectify-zone {zone_norm}' ausführen (ab PowerDNS 5.0 auch: "
+                    f"'pdnsutil zone rectify {zone_norm}')."),
         )
     except PowerDNSAPIError as e:
         await _audit(db, "DNSSEC_NSEC3_UPDATE", zone_norm, server_name, current_user.id,

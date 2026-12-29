@@ -32,7 +32,13 @@ from app.services import dnssec_logic as logic
 from app.services import fanout, webhook_outbox
 from app.services.audit import write_audit
 from app.services.dnssec_parse import compute_key_tag, normalize_dnskey, parse_ds_line
-from app.services.pdns_client import STATUS_PROBE_TIMEOUT, PowerDNSAPIError, pdns_error_text, pdns_manager
+from app.services.pdns_client import (
+    CODE_NAME_ESCAPE,
+    STATUS_PROBE_TIMEOUT,
+    PowerDNSAPIError,
+    pdns_error_text,
+    pdns_manager,
+)
 from app.services.rrsets import rrset_snapshot
 
 logger = logging.getLogger(__name__)
@@ -392,10 +398,14 @@ async def create_key(client, zone_id: str, body, ctx: ZoneDnssecContext) -> tupl
 
 async def update_key(client, zone_id: str, key: logic.KeyView, *, active: bool, published: Optional[bool],
                      ctx: ZoneDnssecContext) -> None:
-    """``PUT /cryptokeys/{id}``: ``active`` immer (PowerDNS < 4.3), ``published`` nur wenn geaendert und unterstuetzt."""
+    """``PUT /cryptokeys/{id}``: immer ``active`` (PowerDNS < 4.3) und, wenn unterstuetzt, ``published``.
+
+    Fehlt ``published``, setzt PowerDNS es auf ``true`` – das Deaktivieren haette einen unveroeffentlichten Schluessel
+    veroeffentlicht (F9). ``published=None`` sendet deshalb den bisherigen Wert.
+    """
     body: dict[str, Any] = {"active": bool(active)}
-    if published is not None and ctx.supports_published is not False:
-        body["published"] = bool(published)
+    if ctx.supports_published is not False:
+        body["published"] = key.published_eff if published is None else bool(published)
     await client.update_cryptokey(zone_id, key.id, body)
 
 
@@ -652,13 +662,32 @@ async def build_status(db: AsyncSession, user, server_name: str, zone_id: str, c
 # =============================================================================================
 # Nach Schluesselaenderungen: Serial erhoehen + NOTIFY [D10]
 # =============================================================================================
+# Ab 5.0 erhoeht PowerDNS das Serial nach Schluesselaenderungen selbst (sofern SOA-EDIT-API gesetzt ist)
+SERVER_BUMPS_SERIAL_MIN = (5, 0, 0)
+
+
 def no_follow_up() -> dict:
-    return {"serial_bumped": False, "serial": None, "serial_error": None, "notified": False, "notify_error": None}
+    """Leeres Ergebnis. ``serial_bumped`` meint die Erhoehung durch das Panel, ``serial_auto`` die durch PowerDNS."""
+    return {"serial_bumped": False, "serial_auto": False, "serial": None, "serial_error": None, "notified": False,
+            "notify_error": None}
+
+
+def server_bumps_serial(meta: Optional[dict], version: Optional[str]) -> bool:
+    """Erhoeht PowerDNS das Serial dieser Zone nach Schluesselaenderungen selbst? (ab 5.0, auch bei Native-Zonen)"""
+    parsed = logic.parse_pdns_version(version)
+    kind = str((meta or {}).get("kind") or "").strip().lower()
+    return (parsed is not None and parsed >= SERVER_BUMPS_SERIAL_MIN and kind not in ("slave", "consumer", "secondary")
+            and bool(str((meta or {}).get("soa_edit_api") or "").strip()))
 
 
 async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: Optional[bool],
-                           kind: Optional[str] = None, user=None, trigger: Optional[str] = None) -> dict:
+                           kind: Optional[str] = None, user=None, trigger: Optional[str] = None,
+                           serial_auto: bool = False) -> dict:
     """Serial + 1 (SOA-REPLACE, Fan-out Betriebsart A nur auf dem Server ``client``) und NOTIFY.
+
+    ``serial_auto``: PowerDNS hat das Serial schon selbst erhoeht (:func:`server_bumps_serial`). Hat der SOA dann einen
+    Namen mit maskiertem Punkt, den PowerDNS ab 5.1 beim Schreiben veraendern wuerde (P6), schreibt das Panel nicht und
+    sendet nur das NOTIFY.
 
     Nur bei Zonen vom Typ Master/Producer und ``bump_serial is not False`` (``None`` = Standard: ja). Audits:
     ``UPDATE`` (resource_type ``record``, SOA vorher/nachher, ``source: "dnssec"``) und ``ZONE_NOTIFY``; Fehler
@@ -666,6 +695,7 @@ async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: 
     Ohne Serial-Erhoehung kein NOTIFY.
     """
     out = no_follow_up()
+    out["serial_auto"] = bool(serial_auto)
     if bump_serial is False:
         return out
     zone_norm = normalize_zone_name(zone)
@@ -690,6 +720,10 @@ async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: 
             db, server, zone, rrsets=payload, expected_after=payload, targets=[(server, client)], info={},
             before_state={(zone_norm, "SOA"): before},
         )
+        if serial_auto and res.primary_error is not None and res.primary_error.code == CODE_NAME_ESCAPE:
+            out["serial"] = old_serial
+            await _notify_after_change(db, client, zone, out, serial=old_serial, user_id=user_id, trigger=trigger)
+            return out
     except (PowerDNSAPIError, ValueError) as exc:
         text = pdns_error_text(exc) if isinstance(exc, PowerDNSAPIError) else str(exc)
         out["serial_error"] = text
@@ -731,7 +765,15 @@ async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: 
             "serial_before": old_serial, "serial_after": new_serial,
         },
     )
+    await _notify_after_change(db, client, zone, out, serial=new_serial, user_id=user_id, trigger=trigger)
+    return out
 
+
+async def _notify_after_change(db: AsyncSession, client, zone: str, out: dict, *, serial: Optional[int], user_id,
+                               trigger: Optional[str]) -> None:
+    """NOTIFY nach einer DNSSEC-Aenderung samt Audit; Ergebnis in ``out`` (``notified``/``notify_error``)."""
+    zone_norm = normalize_zone_name(zone)
+    server = str(getattr(client, "name", "?"))
     try:
         await client.notify_zone(zone)
     except PowerDNSAPIError as exc:
@@ -741,11 +783,10 @@ async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: 
                           details={"server": server, "status_code": exc.status_code, "source": "dnssec",
                                    "trigger": trigger})
         logger.warning("DNSSEC: NOTIFY fuer %s auf %s fehlgeschlagen: %s", zone_norm, server, exc.status_code)
-        return out
+        return
     out["notified"] = True
     await write_audit(db, "ZONE_NOTIFY", "zone", zone_norm, user_id=user_id, server_name=server, zone_name=zone_norm,
-                      details={"server": server, "source": "dnssec", "trigger": trigger, "serial": new_serial})
-    return out
+                      details={"server": server, "source": "dnssec", "trigger": trigger, "serial": serial})
 
 
 # =============================================================================================
