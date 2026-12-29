@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Literal, Optional
 
@@ -43,10 +44,11 @@ from app.services.rrsets import (
     ValueIndex,
     find_value,
     norm_name,
-    rrset_snapshot,
+    rrset_snapshots,
     snapshot_fingerprint,
     snapshot_from_rrset_payload,
 )
+from app.services.zone_lock import zone_write_lock
 
 logger = logging.getLogger(__name__)
 
@@ -295,20 +297,15 @@ class FanoutResult:
 # Nachpruefung nach Transportfehler [D3]
 # =============================================================================
 def _keys_of(rrsets: Iterable[dict]) -> list[tuple[str, str]]:
-    keys: list[tuple[str, str]] = []
-    for r in rrsets:
-        k = (norm_name(r.get("name", "")), str(r.get("type", "")).upper())
-        if k not in keys:
-            keys.append(k)
-    return keys
+    return list(dict.fromkeys((norm_name(r.get("name", "")), str(r.get("type", "")).upper()) for r in rrsets))
 
 
 async def _read_current(client: PowerDNSClient, zone_id: str, keys: list[tuple[str, str]]) -> dict:
     if len(keys) > REREAD_ZONE_THRESHOLD:
         zone = await client.get_zone(zone_id, timeout=REREAD_TIMEOUT)
-        return {k: rrset_snapshot(zone, k[0], k[1]) for k in keys}
+        return rrset_snapshots(zone, keys)
     rrsets = await client.get_rrsets_for_keys(zone_id, keys, timeout=REREAD_TIMEOUT)
-    return {k: rrset_snapshot(rrsets, k[0], k[1]) for k in keys}
+    return rrset_snapshots(rrsets, keys)
 
 
 async def verify_after_transport_error(
@@ -408,9 +405,11 @@ async def apply_rrsets(
         is_primary = name == primary
         if not is_primary and require_primary and not res.primary_success:
             break  # kein Peer-Write ohne bestaetigten Primary (f52)
-        await _apply_one(res, name, client, zone_id, rrsets, build, expected_after if is_primary else None,
-                         timeout, is_primary, read_rrset, before_state if is_primary else None, success_status,
-                         blind_rrsets)
+        # Betriebsart B liest den Bestand und schreibt ihn geaendert zurueck; dazwischen darf niemand anderes schreiben
+        async with zone_write_lock(name, zone_id) if build is not None else nullcontext():
+            await _apply_one(res, name, client, zone_id, rrsets, build, expected_after if is_primary else None,
+                             timeout, is_primary, read_rrset, before_state if is_primary else None, success_status,
+                             blind_rrsets)
     return res
 
 
@@ -509,7 +508,7 @@ async def _apply_one(
                 res.primary_success = True
                 res.primary_outcome = "ok"
             return
-        before = {k: rrset_snapshot(zone_json, k[0], k[1]) for k in _keys_of(payload)}
+        before = rrset_snapshots(zone_json, _keys_of(payload))
     else:
         payload = list(rrsets or [])
     await _write(payload, before)

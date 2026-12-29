@@ -196,3 +196,27 @@ def test_http_password_change_gate_db(fresh_db):
             return (await s.execute(select(User.must_change_password).where(User.id == u.id))).scalar_one()
 
     assert _run(flag_now()) in (False, 0)
+
+
+def test_two_requests_with_one_token_at_the_same_time(fresh_db):
+    """MariaDB ab 11.6.2 brach den zweiten mit Fehler 1020 ab, die Anfrage endete mit 500 (``DB_INIT_COMMAND``)."""
+    from app.core.database import async_session
+    from app.core.timeutil import utcnow
+    from app.models.models import PanelToken
+    from app.services import panel_token as ptk
+
+    _, user_id = _run(_make_users("t14p_" + uuid.uuid4().hex[:6]))
+
+    async def scenario():
+        async with async_session() as s:
+            token, _ = await ptk.create_token(s, user_id, "ci")
+            await s.commit()
+            token_id = token.id
+        async with async_session() as first, async_session() as second:
+            rows = [(await s.execute(select(PanelToken).where(PanelToken.id == token_id))).scalar_one()
+                    for s in (first, second)]
+            for row, s in zip(rows, (first, second)):
+                assert ptk.touch_last_used(row, "192.0.2.1", utcnow())
+                await s.commit()
+
+    _run(scenario())

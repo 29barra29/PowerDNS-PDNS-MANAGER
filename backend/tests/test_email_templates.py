@@ -157,3 +157,33 @@ def test_welcome_mail_plain_text_becomes_paragraphs():
     subject, body_html, _ = _welcome("", subject="", lang="de")
     assert subject == "Willkommen bei PDNS Manager, Anna!"
     assert body_html.startswith("<p>Hallo Anna,</p><p>dein Konto") and "<p>Viele Grüße<br>Dein PDNS Manager-Team</p>" in body_html
+
+
+# --- Kopfzeilen beim Versand ---------------------------------------------------------------------------------
+@pytest.mark.parametrize("name", ["PDNS Manager", "Büro Müller", "Müller, Hans", "Meier, Hans", "ДНС управа", "Főnök"])
+def test_sender_address_stays_readable_for_every_name(monkeypatch, name):
+    """Umlaut im Absendernamen: die Adresse wurde mitkodiert, der Absender war ungueltig."""
+    import email
+    import smtplib
+    from email import policy
+
+    from app.services import email_service
+
+    sent = []
+
+    class Smtp:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def send_message(self, msg, to_addrs=None):
+            sent.append(msg.as_bytes())
+
+        def quit(self):
+            pass
+
+    monkeypatch.setattr(smtplib, "SMTP", Smtp)
+    email_service.send_email({"enabled": True, "host": "mail.example.com", "port": 25, "encryption": "none",
+                              "from_name": name, "from_email": "noreply@example.com"},
+                             "anna@example.com", "Betreff", "<p>x</p>", "x")
+    (address,) = email.message_from_bytes(sent[0], policy=policy.default)["From"].addresses
+    assert (address.display_name, address.addr_spec) == (name, "noreply@example.com")

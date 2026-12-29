@@ -297,6 +297,20 @@ async def test_p7_unloaded_server_is_skipped(monkeypatch):
 
 
 # ------------------------------------------------------------------------------------------------ [D9]
+@pytest.mark.parametrize("content", [False, True])
+async def test_d9_equal_rrsets_are_not_canonicalized(monkeypatch, content):
+    """Kanonisieren ist teuer; bei grossen Zonen steht sonst das Panel. Nur verschieden Geschriebenes zaehlt."""
+    many = [rr(f"h{i}.example.com.", "TXT", f'"wert {i}"') for i in range(50)]
+    servers(monkeypatch, ns1=zone_json(extra=[*many, rr("u.example.com.", "TXT", '"B\\195\\188ro"')]),
+            ns2=zone_json(extra=[*many, rr("u.example.com.", "TXT", '"Büro"')], serial=2026100700, edited=2026100701))
+    calls = []
+    original = rrsets.content_key
+    monkeypatch.setattr(rrsets, "content_key", lambda *a: calls.append(a) or original(*a))
+    peer = by(await check(content=content, writable={"ns1", "ns2"}), "ns2")
+    assert peer.status == "ok" and peer.content_match is True and peer.content_diff_count == 0
+    assert len(calls) == 2  # nur u.example.com. auf beiden Seiten
+
+
 async def test_d9_two_writable_servers_same_content_different_serial(monkeypatch):
     c = servers(monkeypatch, ns1=zone_json(), ns2=zone_json(serial=2026100700, edited=2026100701))
     res = await check(writable={"ns1", "ns2"})

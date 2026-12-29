@@ -27,7 +27,7 @@ import hashlib
 import logging
 import secrets
 from datetime import datetime, timezone
-from typing import Iterable, List, Optional, Tuple
+from typing import Callable, Iterable, List, Optional, Tuple
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.i18n import M
 from app.models.models import AcmeToken, ServerConfig
 from app.services.pdns_client import pdns_manager, PowerDNSAPIError
+from app.services.zone_lock import zone_write_lock
 
 logger = logging.getLogger(__name__)
 
@@ -235,6 +236,33 @@ async def _writable_clients_for_zone(db: AsyncSession, zone: str):
     return out
 
 
+async def _change_txt(server_name: str, client, zone: str, record_name: str,
+                      change: Callable[[list[dict]], Optional[list[dict]]]) -> dict:
+    """TXT-RRset auf einem Server aendern: ``change`` macht aus den vorhandenen Werten die neuen.
+
+    Leere Liste = RRset loeschen, ``None`` = nichts zu tun. Unter der Zonen-Sperre: Domain und Wildcard teilen sich den
+    Namen, zwei gleichzeitige Aufrufe duerfen sich nicht gegenseitig den Wert loeschen.
+    """
+    async with zone_write_lock(server_name, zone):
+        try:
+            # nur das eigene RRset: ein anderer unlesbarer Record (PowerDNS 5.1) darf Zertifikate nicht blockieren
+            rrsets = await client.get_rrsets(zone, record_name, "TXT", timeout=30.0)
+            stored: dict[str, dict] = {}  # ein doppelt gespeicherter Wert sperrt sonst das RRset (422), aktiv gewinnt
+            for r in (r for rr in rrsets for r in rr.get("records", []) if r.get("content")):
+                rec = stored.setdefault(r["content"], {"content": r["content"], "disabled": True})
+                rec["disabled"] = rec["disabled"] and bool(r.get("disabled", False))
+            records = change(list(stored.values()))
+            if records is None:
+                return {"server": server_name, "ok": True, "noop": True}
+            rrset = {"name": record_name, "type": "TXT", "changetype": "DELETE"}
+            if records:
+                rrset.update(ttl=ACME_TTL_SECONDS, changetype="REPLACE", records=records)
+            await client.update_records(zone, [rrset])
+        except PowerDNSAPIError as exc:
+            return {"server": server_name, "ok": False, "error": exc.detail}
+    return {"server": server_name, "ok": True, **({"values": len(records)} if records else {"deleted": True})}
+
+
 async def present_challenge(
     db: AsyncSession,
     *,
@@ -260,34 +288,13 @@ async def present_challenge(
     if not clients:
         raise RuntimeError(M("Keine schreibfaehigen PowerDNS-Server fuer Zone {zone}", zone=zone))
 
-    results = []
-    for server_name, client in clients:
-        try:
-            # nur das eigene RRset: ein anderer unlesbarer Record (PowerDNS 5.1) darf Zertifikate nicht blockieren
-            rrsets = await client.get_rrsets(zone, record_name, "TXT", timeout=30.0)
-        except PowerDNSAPIError as exc:
-            results.append({"server": server_name, "ok": False, "error": exc.detail})
-            continue
+    def add(records: list[dict]) -> list[dict]:
+        found = [r for r in records if r["content"] == new_value]
+        for r in found:
+            r["disabled"] = False
+        return records if found else [*records, {"content": new_value, "disabled": False}]
 
-        existing_values: list[str] = []
-        for rr in rrsets:
-            existing_values += [r.get("content") for r in rr.get("records", []) if r.get("content")]
-
-        merged = list(existing_values)
-        if new_value not in merged:
-            merged.append(new_value)
-
-        try:
-            await client.update_records(zone, [{
-                "name": record_name,
-                "type": "TXT",
-                "ttl": ACME_TTL_SECONDS,
-                "changetype": "REPLACE",
-                "records": [{"content": v, "disabled": False} for v in merged],
-            }])
-            results.append({"server": server_name, "ok": True, "values": len(merged)})
-        except PowerDNSAPIError as exc:
-            results.append({"server": server_name, "ok": False, "error": exc.detail})
+    results = [await _change_txt(name, client, zone, record_name, add) for name, client in clients]
 
     if not any(r["ok"] for r in results):
         raise RuntimeError(M("ACME-TXT konnte auf keinem Server gesetzt werden: {ergebnisse}", ergebnisse=results))
@@ -327,44 +334,10 @@ async def cleanup_challenge(
         # bereits weg ist (manuell entfernt). certbot will das ueberleben.
         return {"zone": zone, "record": record_name, "servers": []}
 
-    results = []
-    for server_name, client in clients:
-        try:
-            # nur das eigene RRset: ein anderer unlesbarer Record (PowerDNS 5.1) darf Zertifikate nicht blockieren
-            rrsets = await client.get_rrsets(zone, record_name, "TXT", timeout=30.0)
-        except PowerDNSAPIError as exc:
-            results.append({"server": server_name, "ok": False, "error": exc.detail})
-            continue
+    def drop(records: list[dict]) -> Optional[list[dict]]:
+        return [r for r in records if r["content"] != drop_value] if records else None
 
-        existing_values: list[str] = []
-        for rr in rrsets:
-            existing_values += [r.get("content") for r in rr.get("records", []) if r.get("content")]
-
-        if not existing_values:
-            results.append({"server": server_name, "ok": True, "noop": True})
-            continue
-
-        remaining = [v for v in existing_values if v != drop_value]
-
-        try:
-            if remaining:
-                await client.update_records(zone, [{
-                    "name": record_name,
-                    "type": "TXT",
-                    "ttl": ACME_TTL_SECONDS,
-                    "changetype": "REPLACE",
-                    "records": [{"content": v, "disabled": False} for v in remaining],
-                }])
-                results.append({"server": server_name, "ok": True, "values": len(remaining)})
-            else:
-                await client.update_records(zone, [{
-                    "name": record_name,
-                    "type": "TXT",
-                    "changetype": "DELETE",
-                }])
-                results.append({"server": server_name, "ok": True, "deleted": True})
-        except PowerDNSAPIError as exc:
-            results.append({"server": server_name, "ok": False, "error": exc.detail})
+    results = [await _change_txt(name, client, zone, record_name, drop) for name, client in clients]
 
     return {
         "zone": zone,
