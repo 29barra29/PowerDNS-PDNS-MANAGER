@@ -1,5 +1,5 @@
-name: Feature Request
-description: Schlage eine neue Funktion für PDNS Manager vor
+name: Feature Request / Funktion vorschlagen
+description: Schlage eine neue Funktion für PDNS Manager vor / Suggest a new feature for PDNS Manager
 title: "[FEATURE] "
 labels: ["enhancement", "triage"]
 assignees: []
@@ -8,81 +8,74 @@ body:
   - type: markdown
     attributes:
       value: |
-        Danke für deinen Vorschlag zur Verbesserung des PDNS Managers!
-        Bitte beschreibe deine Idee so detailliert wie möglich.
+        **Deutsch:** Danke für deinen Vorschlag! Bitte beschreibe deine Idee so genau wie möglich, gern auf Deutsch oder Englisch.
+        **English:** Thanks for your suggestion! Please describe your idea as precisely as possible, in English or German.
 
   - type: textarea
     id: problem
     attributes:
-      label: Problem/Motivation
-      description: Welches Problem möchtest du lösen?
-      placeholder: |
-        Ich möchte gerne...
-        Es wäre hilfreich wenn...
+      label: Problem, Motivation
+      description: Welches Problem möchtest du lösen? / Which problem would you like to solve?
     validations:
       required: true
 
   - type: textarea
     id: solution
     attributes:
-      label: Lösungsvorschlag
-      description: Wie stellst du dir die Lösung vor?
-      placeholder: Beschreibe deine Idee...
+      label: Lösungsvorschlag / Suggested solution
+      description: Wie stellst du dir die Lösung vor? / What should the solution look like?
     validations:
       required: true
 
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternative Lösungen
-      description: Hast du andere Ansätze in Betracht gezogen?
+      label: Alternative Lösungen / Alternatives
+      description: Hast du andere Ansätze in Betracht gezogen? / Have you considered other approaches?
 
   - type: dropdown
     id: priority
     attributes:
-      label: Priorität
-      description: Wie wichtig ist diese Funktion für dich?
+      label: Priorität / Priority
+      description: Wie wichtig ist diese Funktion für dich? / How important is this feature to you?
       options:
         - Nice to have
-        - Wichtig
-        - Kritisch für meine Nutzung
+        - Wichtig / Important
+        - Kritisch für meine Nutzung / Critical for my use
     validations:
       required: true
 
   - type: dropdown
     id: area
     attributes:
-      label: Bereich
+      label: Bereich / Area
       multiple: true
       options:
-        - Zone Management
-        - Record Management
+        - Zonen / Zones
+        - Records
         - DNSSEC
-        - Benutzerverwaltung
+        - Benutzer und Rechte / Users and permissions
         - Dashboard
         - API
-        - Setup/Installation
-        - Dokumentation
+        - Installation, Setup, Update
+        - Dokumentation / Documentation
         - Performance
-        - Sicherheit
-        - UI/UX
+        - Sicherheit / Security
+        - Oberfläche / User interface
     validations:
       required: true
 
   - type: textarea
     id: examples
     attributes:
-      label: Beispiele
-      description: Kennst du andere Tools mit ähnlichen Features?
-      placeholder: |
-        - PowerDNS-Admin hat...
-        - Cloudflare macht das so...
+      label: Beispiele / Examples
+      description: Kennst du andere Tools mit ähnlichen Funktionen? / Do you know other tools with similar features?
 
   - type: checkboxes
     id: contribution
     attributes:
-      label: Mitarbeit
+      label: Mitarbeit / Contribution
       options:
-        - label: Ich würde gerne bei der Implementierung helfen
-        - label: Ich kann beim Testen helfen
-        - label: Ich kann Dokumentation beisteuern
+        - label: Ich würde gerne bei der Implementierung helfen / I would like to help with the implementation
+        - label: Ich kann beim Testen helfen / I can help with testing
+        - label: Ich kann Dokumentation beisteuern / I can contribute documentation

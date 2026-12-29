@@ -87,21 +87,23 @@ jobs:
       - name: Generate changelog
         id: changelog
         run: |
+          # Image-Namen muessen klein geschrieben sein, der Repo-Name enthaelt Grossbuchstaben.
+          IMAGE="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
           cat << EOF > CHANGELOG.md
           ## PDNS Manager ${{ steps.get_version.outputs.VERSION }}
 
           ### Docker Images
           \`\`\`bash
           # Pull the latest image
-          docker pull ghcr.io/${{ github.repository }}:latest
+          docker pull ${IMAGE}:latest
 
           # Or specific version
-          docker pull ghcr.io/${{ github.repository }}:${{ steps.get_version.outputs.VERSION }}
+          docker pull ${IMAGE}:${{ steps.get_version.outputs.VERSION }}
           \`\`\`
 
           ### Installation
           \`\`\`bash
-          # Quick install
+          # Quick install (asks for German or English)
           curl -sSLO https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh && bash install.sh
 
           # Or clone and setup
@@ -114,9 +116,14 @@ jobs:
           ### What's New
           - Check the [commit history](https://github.com/${{ github.repository }}/commits/${{ steps.get_version.outputs.VERSION }}) for details
 
+          ### Update
+          \`\`\`bash
+          ./update.sh
+          \`\`\`
+
           ### Full Documentation
-          - [README](https://github.com/${{ github.repository }}/blob/main/README.md)
-          - [Installation Guide](https://github.com/${{ github.repository }}/blob/main/INSTALL.md)
+          - README: [Deutsch](https://github.com/${{ github.repository }}/blob/main/README.md) · [English](https://github.com/${{ github.repository }}/blob/main/README.en.md)
+          - Installation: [Deutsch](https://github.com/${{ github.repository }}/blob/main/INSTALL.md) · [English](https://github.com/${{ github.repository }}/blob/main/INSTALL.en.md)
           - [Security Policy](https://github.com/${{ github.repository }}/blob/main/SECURITY.md)
           EOF
 
