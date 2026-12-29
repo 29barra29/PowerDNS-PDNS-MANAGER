@@ -13,12 +13,13 @@ import {
 } from 'lucide-react';
 import api, { extractErrorMessage, uiLanguageHeader } from '../api';
 import LanguageDropdown from '../components/LanguageDropdown';
+import { installDocUrl } from '../lib/docLinks.js';
 
 // Erlaubte Zeichen im Benutzernamen (wie RegisterPublic/Setup im Backend: ^[A-Za-z0-9._-]+$)
 const USERNAME_RE = /^[A-Za-z0-9._-]+$/;
 
 export default function SetupWizard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -434,7 +435,7 @@ export default function SetupWizard() {
                   )}
 
                   <div className="p-5 bg-accent/10 border border-accent/20 rounded-lg">
-                    <p className="text-accent text-sm">
+                    <p className="text-accent-light text-sm">
                       {t('setup.pdnsHint')}
                     </p>
                   </div>
@@ -487,7 +488,7 @@ export default function SetupWizard() {
 
           {/* Help text */}
           <div className="mt-8 text-center text-xs text-text-muted">
-            <p>{t('setup.needHelp')} <a href="https://github.com/29barra29/PowerDNS-PDNS-MANAGER/blob/main/INSTALL.md" target="_blank" rel="noopener noreferrer" className="text-accent hover:text-accent-hover transition-colors">{t('setup.documentation')}</a></p>
+            <p>{t('setup.needHelp')} <a href={installDocUrl(i18n.resolvedLanguage || i18n.language)} target="_blank" rel="noopener noreferrer" className="text-accent-light hover:text-text-primary underline underline-offset-2 transition-colors">{t('setup.documentation')}</a></p>
             <p className="mt-2">{(appInfo.app_tagline || t('login.tagline'))}{appInfo.app_version ? ` • v${appInfo.app_version}` : ''}</p>
             {appInfo.app_creator ? <p>{appInfo.app_creator}</p> : null}
           </div>

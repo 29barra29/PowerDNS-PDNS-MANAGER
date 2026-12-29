@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Server, Plus, Trash2, Pencil, Loader2, AlertCircle, AlertTriangle, CheckCircle2, RefreshCw, Wifi, WifiOff, Eye, EyeOff, X, Zap } from 'lucide-react'
 import api from '../../../api'
 import ModalErrorBanner from '../../ModalErrorBanner'
+import { daemonTypeLabel } from '../../../lib/daemonType.js'
 import { useDialogFocus } from '../../../lib/useDialogFocus'
 import { useSettings } from '../settingsContext'
 import ModalPortal from '../../common/ModalPortal'
@@ -241,7 +242,7 @@ export default function ServersTab() {
                 {/* Info-Box: DNS Server werden in der Datenbank gespeichert */}
                 <div className="p-4 rounded-xl bg-accent/5 border border-accent/20">
                     <p className="text-sm text-text-secondary">
-                        <strong className="text-accent-light">💡 {t('common.hint')}:</strong> {t('settings.serversHint')}
+                        <strong className="text-accent-light">💡 {t('common.hint')}:</strong> {t('settings.serversHint')}{' '}
                         {t('settingsMore.serversManagedHint')}
                     </p>
                 </div>
@@ -444,7 +445,7 @@ export default function ServersTab() {
                                         type="button"
                                         onClick={handleRevealApiKey}
                                         disabled={revealingKey}
-                                        className="mt-1 text-xs text-accent-light hover:text-accent flex items-center gap-1"
+                                        className="mt-1 text-xs text-left text-accent-light hover:text-text-primary flex items-center gap-1"
                                     >
                                         {revealingKey ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3" />}
                                         {t('settings.revealExistingApiKey')}
@@ -497,7 +498,7 @@ export default function ServersTab() {
                                                 </div>
                                                 <div className="text-xs space-y-0.5 text-text-secondary">
                                                     <p>{t('settingsMore.version')}: {testResult.server_info.version}</p>
-                                                    <p>{t('dashboard.type')}: {testResult.server_info.daemon_type}</p>
+                                                    <p>{t('dashboard.type')}: {daemonTypeLabel(testResult.server_info.daemon_type, t)}</p>
                                                     <p>{t('settings.zonesCount')}: {testResult.server_info.zone_count}</p>
                                                 </div>
                                             </div>
