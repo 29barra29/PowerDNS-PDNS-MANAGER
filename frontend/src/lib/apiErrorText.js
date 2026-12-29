@@ -3,7 +3,6 @@
 //
 // Das Backend liefert bei bekannten Ursachen `detail: { message, code, … }`. Die Oberflaeche zeigt dafuer ihren
 // eigenen, uebersetzten Text; ohne bekannten Code gilt die Meldung des Backends (err.message).
-import { formatFanoutErrors } from './fanout.js'
 import { translateLuaDenied } from './luaRecord.js'
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -27,9 +26,10 @@ export function serverErrorText(server, message, t) {
     return String(message ?? '')
 }
 
-/** Liste [{ server, message }] mit uebersetzten Texten (fuer formatFanoutErrors) */
-export function translateServerErrors(list, t) {
-    return (list || []).map((e) => ({ ...e, message: serverErrorText(e.server, e.message, t) }))
+/** Zeile "ns2: <Fehler>"; uebersetzte Texte nennen den Server schon selbst. */
+export function serverErrorLine({ server, message }, t) {
+    const text = serverErrorText(server, message, t)
+    return text === String(message ?? '') ? `${server}: ${text}` : text
 }
 
 /** results/details einer Zonenaktion -> Fehler je Server [{ server, message }] (Werte mit "error:") */
@@ -62,7 +62,7 @@ export function apiErrorText(err, t) {
                 server: name, message: String(v ?? '').replace(/^error:\s*/, ''),
             }))
             const title = t('zones.importFailed')
-            return list.length ? `${title}\n${translateServerErrors(list, t).map((e) => `${e.server}: ${e.message}`).join('\n')}` : title
+            return [title, ...list.map((e) => serverErrorLine(e, t))].join('\n')
         }
         default:
             return translateLuaDenied(fallback, t)
@@ -94,5 +94,5 @@ export function fanoutStatusText(server, status, t) {
 
 /** Fehler eines Fan-outs als eine Zeile: "ns2: … · ns3: …" */
 export function fanoutErrorText(errors, t) {
-    return formatFanoutErrors(translateServerErrors(errors, t))
+    return (errors || []).map((e) => serverErrorLine(e, t)).join(' · ')
 }

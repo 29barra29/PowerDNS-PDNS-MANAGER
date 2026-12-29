@@ -294,7 +294,7 @@ test('Ergebnis: Peer ohne passenden Wert ist eine Warnung, LUA-Sperre eines Peer
         fanout: { ns1: 'saved', ns2: 'skipped (no matching content)', ns3: 'error: enable-lua-record-updates=no' },
     })
     assert.equal(b.warning, 'zoneDetail.fanoutNoMatch{"servers":"ns2"}')
-    assert.match(b.error, /ns3: lua\.updatesDisabledError/)
+    assert.match(b.error, /"lua\.updatesDisabledError\{.*ns3/)
 })
 
 test('Quelltext: Bulk-Modal sendet bulkApplyBody mit dem angezeigten Wert und abonniert /ptr/config', () => {

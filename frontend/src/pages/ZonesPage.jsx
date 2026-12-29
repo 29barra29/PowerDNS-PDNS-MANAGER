@@ -8,7 +8,7 @@ import api from '../api'
 import ModalErrorBanner from '../components/ModalErrorBanner'
 import DnssecOptionsFields from '../components/dnssec/DnssecOptionsFields'
 import ModalPortal from '../components/common/ModalPortal'
-import { apiErrorText, resultErrors, serverErrorText } from '../lib/apiErrorText.js'
+import { apiErrorText, resultErrors, serverErrorLine, serverErrorText } from '../lib/apiErrorText.js'
 import { toPunycode } from '../lib/dnsName.js'
 import { useDialogFocus } from '../lib/useDialogFocus'
 import {
@@ -318,8 +318,7 @@ export default function ZonesPage() {
             // DNSSEC-Warnung (created; dnssec-error|dnssec-skipped): Dialog bleibt offen, damit sie sichtbar ist
             const dnssecWarning = hasDnssecWarning(details)
             if (hasError) {
-                setCreateError(resultErrors(details)
-                    .map((e) => `${e.server}: ${serverErrorText(e.server, e.message, t)}`).join('\n'))
+                setCreateError(resultErrors(details).map((e) => serverErrorLine(e, t)).join('\n'))
             }
 
             // Template-Records (nur ohne Server-Fehler)

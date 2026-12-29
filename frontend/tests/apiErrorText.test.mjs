@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    apiErrorText, errorCode, fanoutErrorText, fanoutStatusText, resultErrors, serverErrorText,
+    apiErrorText, errorCode, fanoutErrorText, fanoutStatusText, resultErrors, serverErrorLine, serverErrorText,
 } from '../src/lib/apiErrorText.js'
 import { LUA_DENIED_MESSAGES } from '../src/lib/luaRecord.js'
 
@@ -34,7 +34,7 @@ test('zone_import_failed: Grund je Server, bekannte Ursachen uebersetzt', () => 
         message: 'Import fehlgeschlagen', code: 'zone_import_failed',
         results: { ns1: 'error: Nameserver is not canonical', ns2: 'LUA … enable-lua-record-updates …' },
     })
-    assert.equal(apiErrorText(err, t), 'zones.importFailed\nns1: Nameserver is not canonical\nns2: lua.updatesDisabledError{"server":"ns2"}')
+    assert.equal(apiErrorText(err, t), 'zones.importFailed\nns1: Nameserver is not canonical\nlua.updatesDisabledError{"server":"ns2"}')
     assert.equal(apiErrorText(apiError(502, { message: 'x', code: 'zone_import_failed' }), t), 'zones.importFailed')
 })
 
@@ -49,9 +49,10 @@ test('ohne bekannten Code gilt die Meldung des Backends', () => {
 
 test('Peers: Fehler im Fan-out mit enable-lua-record-updates werden uebersetzt, andere bleiben', () => {
     assert.equal(serverErrorText('ns2', 'Zeitüberschreitung', t), 'Zeitüberschreitung')
+    assert.equal(serverErrorLine({ server: 'ns2', message: 'boom' }, t), 'ns2: boom')
     assert.equal(fanoutErrorText([
         { server: 'ns2', message: 'needs enable-lua-record-updates=yes' }, { server: 'ns3', message: 'boom' },
-    ], t), 'ns2: lua.updatesDisabledError{"server":"ns2"} · ns3: boom')
+    ], t), 'lua.updatesDisabledError{"server":"ns2"} · ns3: boom')
     assert.deepEqual(resultErrors({ ns1: 'imported', ns2: 'error: boom', ns3: null }), [{ server: 'ns2', message: 'boom' }])
     assert.deepEqual(resultErrors(undefined), [])
 })

@@ -8,7 +8,7 @@ const dns = require('node:dns').promises
 const { PanelApi, uniqueZone, pdns } = require('../fixtures/api')
 const { db } = require('../fixtures/db')
 const { t, exact, pattern } = require('../fixtures/i18n')
-const { zonePath, modal, field, dialog, rowWith } = require('../fixtures/ui')
+const { zonePath, modal, field, dialog, rowWith, acceptNextConfirm } = require('../fixtures/ui')
 
 const bare = (zone) => zone.replace(/\.$/, '')
 
@@ -54,6 +54,55 @@ test.describe('Welle 3 (nach Integration)', () => {
     await expect(page.getByText(t('zoneDetail.recordCreated', { type: 'LUA', name: `lua.${bare(zone)}` }))).toBeVisible()
     await expect(rowWith(page, 'pickwrandom')).toBeVisible()
     await expect.poll(async () => (await adminApi.rrsetContents('ns2', zone, `lua.${zone}`, 'LUA')).join(' ')).toContain('pickwrandom')
+  })
+
+  // PowerDNS 5.1 im Auslieferungszustand; Status und Ablehnung kommen aus page.route, damit der Test auf jeder Version laeuft
+  test('LUA-Aenderungen gesperrt (3.0.2): Warnbox, Tabelle, Loeschrueckfrage, Einstellungen und Fehler im Dialog', async ({ page, adminApi }) => {
+    const zone = uniqueZone('ui-lualock')
+    zones.push(zone)
+    await adminApi.createZone(zone)
+    const seeded = await pdns.luaUpdates('ns1')
+    if (seeded) await pdns.replace('ns1', zone, `alt.${zone}`, 'LUA', ['A "pickrandom({\'192.0.2.1\'})"'])
+    await page.route('**/api/v1/lua/server-status*', async (route) => {
+      const res = await route.fetch()
+      const body = await res.json()
+      body.servers = body.servers.map((s) => ({ ...s, record_updates: s.name === 'ns1' ? false : null, version: s.name === 'ns1' ? '5.1.0' : '5.0.1' }))
+      await route.fulfill({ response: res, json: body })
+    })
+    const refused = (route) => route.fulfill({
+      status: 409,
+      json: { detail: { message: 'deutsche Meldung des Backends', code: 'lua_updates_disabled', server: 'ns1' } },
+    })
+
+    await page.goto(zonePath(zone))
+    if (seeded) {
+      await expect(page.getByText(t('lua.tableUpdatesOff', { servers: 'ns1' }))).toBeVisible()
+      await page.route(`**/api/v1/records/ns1/${encodeURIComponent(zone)}/delete`, refused)
+      const question = acceptNextConfirm(page)
+      await rowWith(page, 'pickrandom').getByRole('button', { name: t('zoneDetail.deleteRecord') }).click()
+      expect(await question).toContain(t('lua.deleteBlockedNote', { servers: 'ns1' }))
+      await expect(page.getByText(t('lua.updatesDisabledError', { server: 'ns1' }))).toBeVisible()
+      await expect(rowWith(page, 'pickrandom')).toBeVisible()
+    }
+
+    await page.getByRole('main').getByRole('button', { name: t('zoneDetail.addRecord') }).first().click()
+    const add = dialog(page, t('zoneDetail.addRecord'))
+    await field(add, t('zoneDetail.recordType')).selectOption('LUA')
+    const warn = add.getByRole('note').filter({ hasText: t('lua.warnTitle') })
+    await expect(warn).toContainText(t('lua.statusUpdatesOff', { server: 'ns1' }))
+    await expect(warn).toContainText(t('lua.settings.updatesHint'))
+    await field(add, t('zoneDetail.nameRelative')).fill('neu')
+    await field(add, t('lua.fieldCode')).fill("pickrandom({'192.0.2.1'})")
+    await page.route(`**/api/v1/records/ns1/${encodeURIComponent(zone)}`, (route) => (route.request().method() === 'POST' ? refused(route) : route.fallback()))
+    await add.getByRole('button', { name: exact(t('common.save')) }).click()
+    await expect(add.getByRole('alert').filter({ hasText: t('lua.updatesDisabledError', { server: 'ns1' }) })).toBeFocused()
+    await expect(page.getByText('deutsche Meldung des Backends')).toHaveCount(0)
+
+    await page.goto('/settings?tab=dns')
+    const table = page.getByRole('table').filter({ hasText: t('lua.settings.colUpdates') })
+    await expect(table.locator('tr').filter({ hasText: 'ns1' })).toContainText('PowerDNS 5.1.0')
+    await expect(table.locator('tr').filter({ hasText: 'ns2' })).toContainText(t('lua.settings.valueNotNeeded'))
+    await expect(page.getByText(t('lua.settings.updatesHint'))).toBeVisible()
   })
 
   test('WS-F5-FE: Secrets-Status im Reiter "Sicherheit"', async ({ page }) => {

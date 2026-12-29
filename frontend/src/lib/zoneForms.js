@@ -1,6 +1,6 @@
 // Hilfen fuer die Dialoge "Neue Zone" und "Zone importieren" (3.0.2), ohne React/i18n-Import, per `node --test`
 // pruefbar (tests/zoneForms.test.mjs). `t` kommt vom Aufrufer.
-import { apiErrorText, resultErrors, serverErrorText } from './apiErrorText.js'
+import { apiErrorText, resultErrors, serverErrorLine, serverErrorText } from './apiErrorText.js'
 import { normalizeRecordName, toPunycode } from './dnsName.js'
 import { fanoutErrors } from './fanout.js'
 import { NAME_ERROR_KEYS } from './recordContent.js'
@@ -42,7 +42,7 @@ export function importOutcome(details) {
 export function importProblemText(outcome, zone, t) {
     if (outcome.ok) return ''
     if (!outcome.failed.length) return t('zones.importNothing', { zone })
-    const lines = outcome.failed.map((e) => `${e.server}: ${serverErrorText(e.server, e.message, t)}`)
+    const lines = outcome.failed.map((e) => serverErrorLine(e, t))
     const done = [...outcome.imported, ...outcome.existing]
     const title = done.length ? t('zones.importPartial', { servers: done.join(', ') }) : t('zones.importFailed')
     return [title, ...lines].join('\n')

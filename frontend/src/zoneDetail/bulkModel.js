@@ -6,7 +6,7 @@
 //           manage_ptr }
 //   Vorschau = { zone, server, source, mode, blocking, issues[], changes[], summary, ops|null, peers[], skipped_servers }
 import { ALL_RECORD_TYPE_KEYS } from '../constants/dnsRecordTypes.js'
-import { translateServerErrors } from '../lib/apiErrorText.js'
+import { serverErrorLine } from '../lib/apiErrorText.js'
 import { decodeRecordContent } from '../lib/dnsText.js'
 import { fanoutErrors, fanoutNoMatch, fanoutWarnings, formatFanoutWarnings } from '../lib/fanout.js'
 import { ptrMessages, summarizePtr } from '../lib/ptrResults.js'
@@ -440,7 +440,7 @@ export function appliedBanners(t, details) {
     const noMatch = fanoutNoMatch(d)
     if (noMatch.length) warnings.push(t('zoneDetail.fanoutNoMatch', { servers: noMatch.join(', ') }))
     if (ptr.warning) warnings.push(ptr.warning)
-    const errorList = translateServerErrors(fanoutErrors(d), t).map((e) => `${e.server}: ${e.message}`).join('; ')
+    const errorList = fanoutErrors(d).map((e) => serverErrorLine(e, t)).join('; ')
     return {
         success,
         error: outcome.hasErrors ? t('bulk.fanoutErrors', { list: errorList }) : '',

@@ -39,7 +39,7 @@ test('importProblemText: Teilerfolg, Fehlschlag (altes Backend antwortet 200) un
     assert.equal(text({ ns1: 'imported' }), '')
     assert.equal(text({ ns1: 'imported', ns2: 'error: boom', ns3: 'synced' }), 'zones.importPartial{"servers":"ns1, ns3"}\nns2: boom')
     assert.equal(text({ ns1: 'error: boom', ns2: 'error: enable-lua-record-updates' }),
-        'zones.importFailed\nns1: boom\nns2: lua.updatesDisabledError{"server":"ns2"}')
+        'zones.importFailed\nns1: boom\nlua.updatesDisabledError{"server":"ns2"}')
     assert.equal(text({ ns1: 'synced' }), 'zones.importNothing{"zone":"example.com"}')
 })
 

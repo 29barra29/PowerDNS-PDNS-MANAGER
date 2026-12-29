@@ -209,7 +209,7 @@ export default function LuaSettingsCard() {
                                 <tr className="border-b border-border/50 text-text-muted text-left">
                                     <th className="p-2 font-medium">{t('lua.settings.colServer')}</th>
                                     <th className="p-2 font-medium font-mono">{t('lua.settings.colLua')}</th>
-                                    <th className="p-2 font-medium">{t('lua.settings.colUpdates')}</th>
+                                    <th className="p-2 font-medium font-mono">{t('lua.settings.colUpdates')}</th>
                                     <th className="p-2 font-medium">{t('lua.settings.colGeoip')}</th>
                                     <th className="p-2 font-medium font-mono">{t('lua.settings.colEcs')}</th>
                                     <th className="p-2 font-medium">{t('lua.settings.colExecLimit')}</th>
