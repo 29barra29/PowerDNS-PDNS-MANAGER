@@ -1,0 +1,4 @@
+{
+  "reason": "3.0.2 UI: Spaltenkopf der LUA-Karte ist der Name der PowerDNS-Einstellung (wie colLua)",
+  "global": ["lua.settings.colUpdates"]
+}
