@@ -13,6 +13,7 @@ import {
     soaTimings, withForce,
 } from '../../zoneDetail/dnssecModel.js'
 import ModalPortal from '../common/ModalPortal'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // Rollover-Assistent (F4 §2.5 KSK/CSK, §2.6 ZSK) – zustandslos: die Phase kommt aus status.rollover, Zeitstempel aus
 // status.key_history, Wartezeiten aus den geladenen Records. Plan WS-F4-B/WS-F4-C [D10]:
@@ -24,7 +25,7 @@ import ModalPortal from '../common/ModalPortal'
 //    der Schritt "nicht geprueft" und verlangt die Checkbox;
 //  - DS-Schritte: Elternzonen-Pruefung (GET …/parent-ds) als Information, Pflicht-Checkboxen bleiben.
 // Fokus/ESC/Tab-Falle ueber lib/useDialogFocus (eigener Rahmen statt DnssecDialog).
-// Props: { server, zoneId, zoneName, status, records, loading, onClose, onChanged(details) -> Promise, onFinished(msg) }
+// Props: { server, zoneId, zoneName, status, records, loading, onClose, onChanged() -> Promise, onFinished(msg) }
 
 function RolloverDialogFrame({ title, onClose, busy, children }) {
     const { t } = useTranslation()
@@ -181,15 +182,14 @@ export default function DnssecRolloverModal({ server, zoneId, zoneName, status, 
             collected.warnings.push(...f.warnings)
             return res
         }
-        let lastDetails = null
         try {
-            lastDetails = await action(collect)
+            await action(collect)
         } catch (err) {
-            setModalError(err.message || String(err))
+            setModalError(apiErrorText(err, t))
         }
         setFollowUp(collected)
         try {
-            await onChanged(lastDetails)
+            await onChanged()
         } finally {
             setBusy(false)
         }
@@ -245,7 +245,7 @@ export default function DnssecRolloverModal({ server, zoneId, zoneName, status, 
             const res = await api.getDnskeyCheck(server, zoneId, { keyTags: newKey?.key_tag != null ? [newKey.key_tag] : [] })
             update((prev) => ({ ...prev, busy: '', results: { ...prev.results, [name]: res } }))
         } catch (err) {
-            const message = t('dnssec.checkRequestFailed', { error: err.message || String(err) })
+            const message = t('dnssec.checkRequestFailed', { error: apiErrorText(err, t) })
             update((prev) => ({ ...prev, busy: '', errors: { ...prev.errors, [name]: message } }))
         }
     }

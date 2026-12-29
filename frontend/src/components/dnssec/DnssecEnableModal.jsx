@@ -9,6 +9,7 @@ import {
     DEFAULT_DNSSEC_OPTIONS, NSEC3_MAX_ITERATIONS, algorithmOptions, bumpSerialValue, buildDnssecPayload,
     isPrimaryKind, validateDnssecOptions, visiblePeers,
 } from '../../zoneDetail/dnssecModel.js'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // "DNSSEC aktivieren" (F4 §2.2): Optionen, Hinweis bei weiteren Servern mit dieser Zone, Fehler im Dialog.
 // Props: { server, zoneId, zoneName, status, onClose, onDone(res) }
@@ -41,7 +42,7 @@ export default function DnssecEnableModal({ server, zoneId, zoneName, status, on
             onDone(res)
         } catch (err) {
             setBusy(false)
-            setModalError(err.message || String(err))
+            setModalError(apiErrorText(err, t))
         }
     }
 

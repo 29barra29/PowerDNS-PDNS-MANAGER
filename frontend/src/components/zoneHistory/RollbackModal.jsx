@@ -9,6 +9,7 @@ import {
     canConfirmRollback, conflictCount, displayName, isRollbackConflict, planItemAsChange, rollbackTargets,
 } from '../audit/historyModel.js'
 import ModalPortal from '../common/ModalPortal'
+import { apiErrorText, fanoutStatusText } from '../../lib/apiErrorText.js'
 
 // Rollback-Dialog (F7 §2.4, §6.1). Laedt die Vorschau (GET .../rollback-preview), zeigt Plan, Konflikte,
 // Zielserver und Ausnahmen; bei Konflikten Pflicht-Checkbox -> force. 409 beim Bestaetigen laedt die Vorschau
@@ -26,6 +27,9 @@ export default function RollbackModal({ server, zoneId, zoneKey, entry, onClose,
     const [force, setForce] = useState(false)
     const [busy, setBusy] = useState(false)
     const seq = useRef(0)
+    // fuer loadPreview: ein Sprachwechsel darf nicht neu laden
+    const tRef = useRef(t)
+    useEffect(() => { tRef.current = t }, [t])
 
     const loadPreview = useCallback(async () => {
         const my = ++seq.current
@@ -39,7 +43,7 @@ export default function RollbackModal({ server, zoneId, zoneKey, entry, onClose,
         } catch (err) {
             if (my !== seq.current) return
             setPreview(null)
-            setLoadError(err.message || String(err))
+            setLoadError(apiErrorText(err, tRef.current))
         } finally {
             if (my === seq.current) setLoading(false)
         }
@@ -72,7 +76,7 @@ export default function RollbackModal({ server, zoneId, zoneKey, entry, onClose,
                 await loadPreview()
                 return
             }
-            setSubmitError(err.message || String(err))
+            setSubmitError(apiErrorText(err, t))
         }
     }
 
@@ -183,7 +187,7 @@ export default function RollbackModal({ server, zoneId, zoneKey, entry, onClose,
                                                 key={tg.server}
                                                 className={`px-2 py-0.5 rounded-full border ${tg.write ? 'border-success/30 bg-success/10 text-success' : 'border-border text-text-muted'}`}
                                             >
-                                                {tg.server}: {tg.write ? t('history.targetWrite') : tg.status}
+                                                {tg.server}: {tg.write ? t('history.targetWrite') : fanoutStatusText(tg.server, tg.status, t)}
                                             </li>
                                         ))}
                                     </ul>

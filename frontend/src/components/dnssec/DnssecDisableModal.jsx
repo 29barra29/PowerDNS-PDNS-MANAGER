@@ -10,6 +10,7 @@ import {
     bumpSerialValue, currentSepTags, isPrimaryKind, visiblePeers, withForce,
 } from '../../zoneDetail/dnssecModel.js'
 import ModalPortal from '../common/ModalPortal'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // "DNSSEC deaktivieren" (F4 §2.9): Reihenfolge (erst DS beim Registrar entfernen, TTL abwarten), Pflicht-Checkbox.
 // Teil B (WS-F4-C): Knopf "Elternzone pruefen" (GET …/parent-ds); ohne Freigabe der DNS-Pruefungen nur der manuelle
@@ -94,7 +95,7 @@ export default function DnssecDisableModal({ server, zoneId, zoneName, status, o
             onDone(res)
         } catch (err) {
             setBusy(false)
-            setModalError(err.message || String(err))
+            setModalError(apiErrorText(err, t))
             onReload?.() // Teilfehler: Schluessel koennen schon geloescht sein
         }
     }

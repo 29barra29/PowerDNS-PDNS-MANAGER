@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2 } from 'lucide-react'
-import { luaServersWithoutGeoip, luaStatusLine } from '../../lib/luaRecord.js'
+import { luaServersWithoutGeoip, luaStatusLine, luaUpdatesBlockedServers } from '../../lib/luaRecord.js'
 
 // Warnbox unter dem LUA-Editor (F15 6.5-3, immer offen): vier Hinweise und der LUA-Status je relevantem Server
 // (aktueller Server + schreibbare, erreichbare Peers). Nutzt der Code Geo-Funktionen, ist der geoip-Hinweis fett und
-// Server ohne geoip-Backend bekommen eine eigene Zeile.
+// Server ohne geoip-Backend bekommen eine eigene Zeile. Server, die Aenderungen an LUA-Records ablehnen
+// (enable-lua-record-updates=no, ab PowerDNS 5.1), stehen rot darunter mit dem Hinweis auf die Einstellung.
 const KIND_CLASS = {
     enabled: 'text-success',
     disabled: 'text-danger',
@@ -13,6 +14,7 @@ const KIND_CLASS = {
 
 export default function LuaWarningBox({ status, loading = false, error = '', relevantServers = [], geo = false }) {
     const { t } = useTranslation()
+    const updatesBlocked = luaUpdatesBlockedServers(status, relevantServers)
     const noGeoip = geo ? luaServersWithoutGeoip(status, relevantServers) : []
     return (
         <div role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-200 p-3 text-xs space-y-2">
@@ -44,10 +46,16 @@ export default function LuaWarningBox({ status, loading = false, error = '', rel
                             else text = t('lua.statusUnknown', { server: name, error: line.error || '—' })
                             return <li key={name} className={KIND_CLASS[line.kind]}>{text}</li>
                         })}
+                        {updatesBlocked.map((name) => (
+                            <li key={`updates-${name}`} className="text-danger font-medium">{t('lua.statusUpdatesOff', { server: name })}</li>
+                        ))}
                         {noGeoip.map((name) => (
                             <li key={`geo-${name}`} className="text-amber-200">{t('lua.statusNoGeoip', { server: name })}</li>
                         ))}
                     </ul>
+                )}
+                {!loading && !error && updatesBlocked.length > 0 && (
+                    <p className="mt-1.5 leading-relaxed">{t('lua.settings.updatesHint')}</p>
                 )}
             </div>
         </div>

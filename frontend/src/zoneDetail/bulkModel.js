@@ -6,7 +6,9 @@
 //           manage_ptr }
 //   Vorschau = { zone, server, source, mode, blocking, issues[], changes[], summary, ops|null, peers[], skipped_servers }
 import { ALL_RECORD_TYPE_KEYS } from '../constants/dnsRecordTypes.js'
-import { fanoutWarnings, formatFanoutWarnings } from '../lib/fanout.js'
+import { translateServerErrors } from '../lib/apiErrorText.js'
+import { decodeRecordContent } from '../lib/dnsText.js'
+import { fanoutErrors, fanoutNoMatch, fanoutWarnings, formatFanoutWarnings } from '../lib/fanout.js'
 import { ptrMessages, summarizePtr } from '../lib/ptrResults.js'
 
 // Nicht auswaehlbar: SOA (nur Einzeleditor) und die von PowerDNS erzeugten DNSSEC-Typen.
@@ -333,6 +335,7 @@ export function issueI18n(issue) {
     if (issue?.name && values.name == null) values.name = issue.name
     if (issue?.type && values.type == null) values.type = issue.type
     if (typeof values.name === 'string') values.name = values.name.replace(/\.$/, '')
+    if (typeof values.content === 'string') values.content = decodeRecordContent(values.type, values.content)
     return { key: `bulk.issue.${code}`, values }
 }
 
@@ -434,10 +437,13 @@ export function appliedBanners(t, details) {
     if (outcome.hasDrift) warnings.push(t('bulk.peerDrift', { servers: outcome.driftServers }))
     const notLoaded = fanoutWarnings(d)
     if (notLoaded.length) warnings.push(t('zoneDetail.fanoutNotLoaded', { servers: formatFanoutWarnings(notLoaded) }))
+    const noMatch = fanoutNoMatch(d)
+    if (noMatch.length) warnings.push(t('zoneDetail.fanoutNoMatch', { servers: noMatch.join(', ') }))
     if (ptr.warning) warnings.push(ptr.warning)
+    const errorList = translateServerErrors(fanoutErrors(d), t).map((e) => `${e.server}: ${e.message}`).join('; ')
     return {
         success,
-        error: outcome.hasErrors ? t('bulk.fanoutErrors', { list: outcome.errorList }) : '',
+        error: outcome.hasErrors ? t('bulk.fanoutErrors', { list: errorList }) : '',
         warning: warnings.join('\n'),
     }
 }

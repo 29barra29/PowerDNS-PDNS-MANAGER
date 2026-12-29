@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertTriangle, ExternalLink, Info, Loader2 } from 'lucide-react'
 import { useDateFormat } from '../../lib/useDateFormat'
 import { auditActionLabel, resourceTypeLabel } from '../../constants/auditActions'
+import { fanoutStatusText } from '../../lib/apiErrorText.js'
 import RrsetChangeDiff from './RrsetChangeDiff'
 import {
     actorInfo, displayName, entryChangeCount, entryChanges, entryVersion, fanoutRows, historyFlags, legacyFields,
@@ -121,7 +122,8 @@ export default function AuditEntryDetails({
 
             {entry.error_message && (
                 <div>
-                    <div className="text-xs font-medium text-text-muted mb-1">{t('audit.detailError')}</div>
+                    {/* Protokollierte Meldung im Wortlaut (Server/PowerDNS), deshalb nicht uebersetzt */}
+                    <div className="text-xs font-medium text-text-muted mb-1">{t('audit.detailErrorOriginal')}</div>
                     <div className="p-3 rounded-lg bg-danger/10 border border-danger/30 text-danger text-xs break-words whitespace-pre-line">
                         {entry.error_message}
                     </div>
@@ -219,7 +221,7 @@ export default function AuditEntryDetails({
                                 {fan.map((row) => (
                                     <tr key={row.server} className="border-b border-border/30">
                                         <td className="py-1 pr-3 text-text-primary">{row.server}</td>
-                                        <td className={`py-1 font-mono break-all ${FANOUT_STYLE[row.level]}`}>{row.status}</td>
+                                        <td className={`py-1 break-words ${FANOUT_STYLE[row.level]}`} title={row.status}>{fanoutStatusText(row.server, row.status, t)}</td>
                                     </tr>
                                 ))}
                             </tbody>

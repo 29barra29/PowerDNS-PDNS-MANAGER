@@ -10,6 +10,7 @@ import {
     noteText, recordCell, resultNotices, serialTone, sourceLabel, statusBadgeClass, statusLabelKey, summaryInfo,
     visibleNoteCodes,
 } from '../propagationModel.js'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // Tab "Propagation" der Zonenansicht (F12 §2.1/§6.5, Plan B.14; Workstream WS-F12F13-FE).
 // Fuer alle, die die Zone sehen (Backend prueft Lesezugriff). Der Tab wird bei jedem Oeffnen neu gemountet
@@ -62,7 +63,7 @@ export default function PropagationTab({ ctx }) {
             setStale(false)
         } catch (err) {
             if (seq !== seqRef.current || err?.name === 'AbortError') return
-            setError(err?.message || String(err))
+            setError(apiErrorText(err, t))
             setStale(!!resultRef.current)
         } finally {
             if (seq === seqRef.current) setLoading(false)

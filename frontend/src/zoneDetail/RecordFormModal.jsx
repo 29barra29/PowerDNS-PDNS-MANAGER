@@ -11,14 +11,16 @@ import { useDialogFocus } from '../lib/useDialogFocus'
 import { NAME_ERROR_KEYS, rrsetValueCount, selectOptions } from '../lib/recordContent.js'
 import { TTL_MAX, TTL_MIN, isValidTtl, parseTtl } from '../lib/ttl.js'
 import {
-    FIELD_VALIDATORS, getApexWarning, buildQuickTemplates, RECORD_TYPES, MULTI_VALUE_OK, defaultFieldSet, getRecordDef,
+    FIELD_VALIDATORS, getApexWarning, buildQuickTemplates, RECORD_TYPES, MULTI_VALUE_OK, contentForSave,
+    defaultFieldSet, getRecordDef, parseRecordFields,
 } from './zoneDetailModel'
 import { useZoneDetail } from './zoneDetailContext'
 import {
     collectExtensions, extensionsAt, initialExtStates, mergeRequestBody, notifyExtensions, validateExtensions,
 } from './formExtensions.js'
 import ModalPortal from '../components/common/ModalPortal'
-import { translateLuaDenied } from '../lib/luaRecord.js'
+import { apiErrorText } from '../lib/apiErrorText.js'
+import { decodeRecordContent, recordContentKey } from '../lib/dnsText.js'
 
 // Record-Dialog (Anlegen / Bearbeiten / Klonen / Schnellvorlage).
 // Wird von der Shell bei jedem Oeffnen neu gemountet (key = request.seq), d. h. jeder Aufruf startet frisch.
@@ -34,16 +36,6 @@ import { translateLuaDenied } from '../lib/luaRecord.js'
 // Felder, die Erweiterungen ueber setForm aendern duerfen ('disabled' ist ein Kernfeld, F07)
 const FORM_PATCH_KEYS = ['type', 'name', 'ttl', 'fieldsList']
 
-function parseContent(type, content, { warn = false } = {}) {
-    const def = getRecordDef(type)
-    try {
-        return { ...defaultFieldSet(def), ...(def.parse ? def.parse(content) : {}) }
-    } catch (e) {
-        if (warn) console.warn('Could not parse record content:', e)
-        return defaultFieldSet(def)
-    }
-}
-
 /** TTL eines bestehenden Records: unter dem Minimum wird mit TTL_MIN vorbelegt (Hinweis ttlBelowMin, F8-F01). */
 function initialTtl(record) {
     const n = Number(record?.ttl)
@@ -51,24 +43,29 @@ function initialTtl(record) {
     return { ttl: record?.ttl === undefined || record?.ttl === null ? '3600' : String(record.ttl), ttlBelowMin: null }
 }
 
-/** Startzustand aus der Anfrage { mode: 'add'|'edit'|'clone', record } (2.4.1: openAddModal/openEdit/openClone). */
+/**
+ * Startzustand aus der Anfrage { mode: 'add'|'edit'|'clone', record } (2.4.1: openAddModal/openEdit/openClone).
+ * sourceContent: Wert, aus dem die Felder stammen (Bearbeiten und Klonen); unveraenderte Felder speichern genau ihn.
+ */
 function initialForm(request, relativeName) {
     const r = request?.record
     if (request?.mode === 'edit' && r) {
         return {
             mode: 'edit', isEdit: true, type: r.type, name: relativeName(r.name), ...initialTtl(r),
-            fieldsList: [parseContent(r.type, r.content, { warn: true })], oldContent: r.content, disabled: !!r.disabled,
+            fieldsList: [parseRecordFields(r.type, r.content)], oldContent: r.content, sourceContent: r.content,
+            disabled: !!r.disabled,
         }
     }
     if (request?.mode === 'clone' && r) {
         return {
             mode: 'clone', isEdit: false, type: r.type, name: relativeName(r.name), ...initialTtl(r),
-            fieldsList: [parseContent(r.type, r.content)], oldContent: '', disabled: !!r.disabled,
+            fieldsList: [parseRecordFields(r.type, r.content)], oldContent: '', sourceContent: r.content,
+            disabled: !!r.disabled,
         }
     }
     return {
         mode: 'add', isEdit: false, type: 'A', name: '@', ttl: '3600', ttlBelowMin: null,
-        fieldsList: [defaultFieldSet(getRecordDef('A'))], oldContent: '', disabled: false,
+        fieldsList: [defaultFieldSet(getRecordDef('A'))], oldContent: '', sourceContent: '', disabled: false,
     }
 }
 
@@ -104,13 +101,15 @@ export default function RecordFormModal({ request }) {
         record, mode: request?.mode || 'add', type: record?.type || 'A', zone: zoneInfo,
     }))
     const [modalError, setModalError] = useState('')
+    // zaehlt die Speicherversuche: Das Fehlerbanner rollt bei jedem Versuch ins Bild und bekommt den Fokus
+    const [submitSeq, setSubmitSeq] = useState(1)
     const [saving, setSaving] = useState(false)
     const formRef = useRef(null)
     const typeSelectRef = useRef(null)
     const titleId = useId()
 
     const {
-        type: addType, name: addName, ttl: addTTL, fieldsList: dynFieldsList, isEdit, oldContent,
+        type: addType, name: addName, ttl: addTTL, fieldsList: dynFieldsList, isEdit, oldContent, sourceContent,
         disabled: addDisabled, ttlBelowMin,
     } = form
     const setAddName = (v) => setFormState((f) => ({ ...f, name: v }))
@@ -140,7 +139,7 @@ export default function RecordFormModal({ request }) {
     /** Schnellvorlage einfügen */
     function applyQuickTemplate(tpl) {
         setFormState({
-            mode: 'template', isEdit: false, oldContent: '', disabled: false, ttlBelowMin: null,
+            mode: 'template', isEdit: false, oldContent: '', sourceContent: '', disabled: false, ttlBelowMin: null,
             type: tpl.type, name: tpl.name, ttl: tpl.ttl,
             fieldsList: [{ ...defaultFieldSet(getRecordDef(tpl.type)), ...tpl.fields }],
         })
@@ -164,7 +163,7 @@ export default function RecordFormModal({ request }) {
     }, [isEdit, record, addName, zoneName])
     const fqdn = nameResult.fqdn || ''
     const nameError = nameResult.error
-        ? t(NAME_ERROR_KEYS[nameResult.error] || 'zoneDetail.invalidHostname', { zone: zoneName })
+        ? t(NAME_ERROR_KEYS[nameResult.error] || 'zoneDetail.invalidHostname', { zone: zoneName, suggestion: nameResult.suggestion })
         : ''
     const isApex = !!fqdn && fqdn.toLowerCase() === zoneKey
 
@@ -180,10 +179,11 @@ export default function RecordFormModal({ request }) {
         return v(value, set)
     }
 
-    /** Existiert ein Record mit (name,type,content) bereits? Name ohne Gross-/Kleinschreibung. */
+    /** Existiert ein Record mit (name,type,content) bereits? Name ohne Gross-/Kleinschreibung, "ü" = "\195\188". */
     function findDuplicate(type, content) {
         const key = fqdn.toLowerCase()
-        return records.find(r => r.name.toLowerCase() === key && r.type === type && r.content === content)
+        const wanted = recordContentKey(type, content)
+        return records.find(r => r.name.toLowerCase() === key && r.type === type && recordContentKey(type, r.content) === wanted)
     }
 
     const def = getRecordDef(addType)
@@ -219,6 +219,7 @@ export default function RecordFormModal({ request }) {
         if (saving) return
         setSaving(true)
         setModalError('')
+        setSubmitSeq((n) => n + 1)
 
         if (nameError) {
             setModalError(nameError)
@@ -270,8 +271,11 @@ export default function RecordFormModal({ request }) {
 
         // Werte bauen
         const contents = []
-        for (const set of dynFieldsList) {
-            try { contents.push(def.build(set)) } catch (err) {
+        for (let i = 0; i < dynFieldsList.length; i++) {
+            try {
+                // das erste Wert-Set stammt beim Bearbeiten/Klonen aus dem bestehenden Wert
+                contents.push(contentForSave(addType, dynFieldsList[i], i === 0 ? sourceContent : ''))
+            } catch (err) {
                 setModalError(t('zoneDetail.valueBuildFailed', { message: err.message || String(err) }))
                 setSaving(false)
                 return
@@ -286,7 +290,7 @@ export default function RecordFormModal({ request }) {
                     setModalError(t('zoneDetail.duplicateRecord', {
                         type: addType,
                         name: dup.name.replace(/\.$/, ''),
-                        value: c,
+                        value: decodeRecordContent(addType, c),
                     }))
                     setSaving(false)
                     return
@@ -332,7 +336,7 @@ export default function RecordFormModal({ request }) {
             }
             closeModal()
             // Fan-out auf Peer-Server: Teilfehler nicht verschlucken (Primary war ok, Peer nicht).
-            reportFanout(res?.details)
+            reportFanout(res?.details, { name: fqdn, type: addType })
             const displayName = fqdn.replace(/\.$/, '')
             setSuccess(isEdit
                 ? t('zoneDetail.recordUpdated', { type: addType, name: displayName })
@@ -340,7 +344,7 @@ export default function RecordFormModal({ request }) {
             notifyExtensions(exts, extStates, res, extForm, ctx)
             loadZone()
         } catch (err) {
-            setModalError(translateLuaDenied(err.message, t))
+            setModalError(apiErrorText(err, t))
         } finally {
             setSaving(false)
         }
@@ -431,6 +435,7 @@ export default function RecordFormModal({ request }) {
                         message={modalError}
                         title={isEdit ? t('zoneDetail.updateErrorTitle') : t('zoneDetail.createErrorTitle')}
                         onClose={() => setModalError('')}
+                        reveal={submitSeq}
                     />
 
                     {/* Apex-Warnung (live, nicht erst beim Submit) */}
@@ -454,7 +459,7 @@ export default function RecordFormModal({ request }) {
                                     disabled={isEdit}
                                     onChange={e => {
                                         const newType = e.target.value
-                                        setFormState(f => ({ ...f, type: newType, fieldsList: [defaultFieldSet(getRecordDef(newType))] }))
+                                        setFormState(f => ({ ...f, type: newType, sourceContent: '', fieldsList: [defaultFieldSet(getRecordDef(newType))] }))
                                     }}
                                     className="w-full h-10 px-3 text-sm rounded-lg border border-border bg-bg-primary text-text-primary disabled:opacity-50"
                                 >

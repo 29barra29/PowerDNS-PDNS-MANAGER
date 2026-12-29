@@ -175,6 +175,8 @@ test('Probleme: i18n-Key, Zeilenfehler, LUA-Policy disabled', () => {
         { key: 'bulk.issue.outside_zone', values: { name: 'x.org', zone: Z, line: 3 } })
     assert.equal(issueI18n({ code: 'lua_forbidden', params: { policy: 'disabled' } }).key, 'bulk.issue.lua_forbidden_disabled')
     assert.equal(issueI18n({ code: 'lua_forbidden', params: { policy: 'admin' } }).key, 'bulk.issue.lua_forbidden')
+    assert.deepEqual(issueI18n({ code: 'lua_updates_disabled', severity: 'error', params: { server: 'ns1' } }).key, 'bulk.issue.lua_updates_disabled')
+    assert.equal(issueI18n({ code: 'duplicate', params: { type: 'TXT', content: '"B\\195\\188ro"' } }).values.content, '"Büro"')
     assert.equal(needsLinePrefix({ code: 'parse_error', line: 2 }), false)
     assert.equal(needsLinePrefix({ code: 'ttl_range', line: 2 }), true)
     assert.equal(needsLinePrefix({ code: 'ttl_range' }), false)
@@ -284,6 +286,15 @@ test('Ergebnis: appliedBanners ohne PTR-Pflege und ohne Aenderung', () => {
     const b = appliedBanners(tf, { changed_rrsets: 0, audit_id: null, fanout: { ns1: 'skipped (no changes needed)' } })
     assert.deepEqual(b, { success: 'bulk.nothingApplied', error: '', warning: '' })
     assert.deepEqual(appliedBanners(tf, undefined), { success: 'bulk.nothingApplied', error: '', warning: '' })
+})
+
+test('Ergebnis: Peer ohne passenden Wert ist eine Warnung, LUA-Sperre eines Peers wird uebersetzt', () => {
+    const b = appliedBanners(tf, {
+        changed_rrsets: 1, audit_id: 8,
+        fanout: { ns1: 'saved', ns2: 'skipped (no matching content)', ns3: 'error: enable-lua-record-updates=no' },
+    })
+    assert.equal(b.warning, 'zoneDetail.fanoutNoMatch{"servers":"ns2"}')
+    assert.match(b.error, /ns3: lua\.updatesDisabledError/)
 })
 
 test('Quelltext: Bulk-Modal sendet bulkApplyBody mit dem angezeigten Wert und abonniert /ptr/config', () => {

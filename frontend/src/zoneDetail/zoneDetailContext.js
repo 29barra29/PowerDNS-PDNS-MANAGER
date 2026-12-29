@@ -16,7 +16,7 @@ import { createContext, useCallback, useContext } from 'react'
 //                Stands (auch fuer Abonnenten, die im selben Render-Durchlauf erst gemountet wurden).
 //   Records      openAdd(), openEdit(record), openClone(record), closeRecordForm(), recordForm
 //                handleDelete(record, extra?) -> Promise<res|null>  (extra = zusaetzliche Body-Felder)
-//                reportFanout(details) -> { errors, warnings, hasErrors, hasWarnings } (setzt Fehler/Warnung)
+//                reportFanout(details, rrset?) -> { errors, warnings, hasErrors, hasWarnings } (setzt Fehler/Warnung)
 //                resolveName(name) -> FQDN mit Punkt (klein, normalisiert wie der Record-Dialog); '' bei ungueltigem
 //                Namen (Fehlertext zeigt der Dialog), relativeName(fqdn) -> '@' bzw. relativer Name
 //   Tabs         tabs, activeTab, setTab(id, params?, { replace }?), searchParams, setSearchParams

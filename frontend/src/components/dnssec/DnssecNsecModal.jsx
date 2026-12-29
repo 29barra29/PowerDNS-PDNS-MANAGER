@@ -9,6 +9,7 @@ import {
     NSEC3_MAX_ITERATIONS, buildNsecPayload, bumpSerialValue, formatNsec, isPrimaryKind, optionsFromStatus,
     validateDnssecOptions,
 } from '../../zoneDetail/dnssecModel.js'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // "NSEC/NSEC3 aendern" (F4 §2.8): vorbelegt mit dem aktuellen Stand; Fehler (409 Algorithmus ohne NSEC3,
 // Rectify-Fehler) im Dialog. Props: { server, zoneId, zoneName, status, onClose, onDone(res) }
@@ -39,7 +40,7 @@ export default function DnssecNsecModal({ server, zoneId, zoneName, status, onCl
             onDone(res)
         } catch (err) {
             setBusy(false)
-            setModalError(err.message || String(err))
+            setModalError(apiErrorText(err, t))
         }
     }
 

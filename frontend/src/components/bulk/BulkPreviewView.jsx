@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Info, XCircle } from 'lucide-react'
+import { decodeRecordContent } from '../../lib/dnsText.js'
 import {
     PREVIEW_ROW_LIMIT, blockingIssues, collapseKept, hasRemovals, issueI18n, opKey, previewChanges, relativeOwner,
     semanticsBanner, semanticsKey, ttlLabel, valueRows, warningIssues,
@@ -47,7 +48,7 @@ function ValueCell({ change, t }) {
                 return (
                     <li key={`${row.status}-${row.content}-${i}`} className={cls}>
                         <span aria-hidden="true" className="inline-block w-3">{sign}</span>
-                        {row.content}
+                        {decodeRecordContent(change.type, row.content)}
                         {row.disabled && row.status !== 'removed' && !row.flip && (
                             <span className="ml-1 font-sans text-[10px] text-warning">{t('bulk.valueDisabled')}</span>
                         )}

@@ -1,5 +1,7 @@
 import { useCallback, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import api from '../api'
+import { apiErrorText } from '../lib/apiErrorText.js'
 import { mergeStatusKeepPeers } from './dnssecModel.js'
 import { useZoneDetail } from './zoneDetailContext'
 
@@ -32,6 +34,7 @@ function currentSeq(owner) {
 }
 
 export default function useZoneDnssec() {
+    const { t } = useTranslation()
     const { server, zoneId, slotState, setSlotState } = useZoneDetail()
     const state = slotState[DNSSEC_STATUS_KEY] || INITIAL
 
@@ -49,12 +52,12 @@ export default function useZoneDnssec() {
             return next
         } catch (err) {
             if (seq !== currentSeq(setSlotState)) return null
-            const message = err?.message || String(err)
+            const message = apiErrorText(err, t)
             // Status eines frueheren Ladens bleibt sichtbar; der Fehler steht daneben (Karte zeigt beides)
             setSlotState(DNSSEC_STATUS_KEY, (prev) => ({ ...INITIAL, ...prev, loading: false, error: message }))
             return null
         }
-    }, [server, zoneId, setSlotState])
+    }, [server, zoneId, setSlotState, t])
 
     return { status: state.status, loading: state.loading, error: state.error, reload }
 }

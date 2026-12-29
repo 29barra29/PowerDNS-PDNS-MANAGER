@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Minus, Plus } from 'lucide-react'
+import { decodeRecordContent } from '../../lib/dnsText.js'
 import {
     changeKind, commentsChanged, diffRecords, displayName, ttlChange,
 } from './historyModel.js'
@@ -23,7 +24,7 @@ export default function RrsetChangeDiff({ change, zoneKey, t: tProp, labels, bad
     const t = tProp || tHook
     if (!change) return null
     const kind = changeKind(change)
-    const rows = diffRecords(change.before, change.after)
+    const rows = diffRecords(change.before, change.after, change.type)
     const ttl = ttlChange(change)
     const comments = commentsChanged(change)
     const beforeLabel = labels?.before || t('history.before')
@@ -72,7 +73,7 @@ export default function RrsetChangeDiff({ change, zoneKey, t: tProp, labels, bad
                             <span className="sr-only">
                                 {r.status === 'removed' ? '−' : r.status === 'added' ? '+' : ''}
                             </span>
-                            <span className="break-all whitespace-pre-wrap flex-1">{r.content}</span>
+                            <span className="break-all whitespace-pre-wrap flex-1">{decodeRecordContent(change.type, r.content)}</span>
                             {flipped ? (
                                 <span className="shrink-0 px-1 rounded border border-warning/40 text-warning font-sans">
                                     {r.disabledAfter ? `→ ${t('history.disabled')}` : `${t('history.disabled')} →`}

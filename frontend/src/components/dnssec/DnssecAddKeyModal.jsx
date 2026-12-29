@@ -7,6 +7,7 @@ import DnssecDialog, { DnssecDialogFooter, SerialBumpOption } from './DnssecDial
 import {
     MAX_KEYS_DEFAULT, RSA_BITS, RSA_BITS_DEFAULT, algorithmOptions, bumpSerialValue, findAlgorithm, isPrimaryKind,
 } from '../../zoneDetail/dnssecModel.js'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // "Schluessel hinzufuegen" (F4 §2.7) fuer Sonderfaelle, z. B. Algorithmuswechsel. Waehlt der Nutzer einen
 // Algorithmus, den kein aktiver Schluessel hat: Warnung addKeyAlgoWarn und Voreinstellung aktiv=an,
@@ -66,7 +67,7 @@ export default function DnssecAddKeyModal({ server, zoneId, zoneName, status, on
             onDone(res)
         } catch (err) {
             setBusy(false)
-            setModalError(err.message || String(err))
+            setModalError(apiErrorText(err, t))
         }
     }
 

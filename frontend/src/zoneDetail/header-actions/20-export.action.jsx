@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, Loader2 } from 'lucide-react'
 import api from '../../api'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // Kopf-Aktion "Export" (F2 §2.1): Zone als BIND-Zonendatei herunterladen. Immer sichtbar und aktiv – auch fuer
 // Leser und auf Servern mit "Speichern: Nein" (Export ist Lesen); das Backend prueft die Zonenrechte.
@@ -20,7 +21,7 @@ export default function ExportAction({ ctx }) {
             ctx.setSuccess(t('zoneDetail.exportSuccess', { file: filename, server: ctx.server }))
         } catch (err) {
             if (err?.name === 'AbortError') return
-            ctx.setError(err?.code === 'EMPTY_EXPORT' ? t('zoneDetail.exportEmpty') : err.message)
+            ctx.setError(err?.code === 'EMPTY_EXPORT' ? t('zoneDetail.exportEmpty') : apiErrorText(err, t))
         } finally {
             setExporting(false)
         }

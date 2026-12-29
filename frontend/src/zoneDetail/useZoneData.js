@@ -2,8 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api'
 import { normalizeRecordName } from '../lib/dnsName.js'
-import { fanoutSummary, formatFanoutErrors, formatFanoutWarnings } from '../lib/fanout.js'
-import { luaInactiveServers as inactiveLuaServers, relevantLuaServers } from '../lib/luaRecord.js'
+import { apiErrorText, fanoutErrorText } from '../lib/apiErrorText.js'
+import { decodeRecordContent } from '../lib/dnsText.js'
+import { fanoutNoMatch, fanoutSummary, formatFanoutWarnings, sameRrset } from '../lib/fanout.js'
+import {
+    luaInactiveServers as inactiveLuaServers, luaUpdatesBlockedServers as updatesBlockedLuaServers, relevantLuaServers,
+} from '../lib/luaRecord.js'
 import { effectiveManagePtr, isPtrType, loadPtrConfig } from '../lib/ptrPreference.js'
 import { applyPtrMessages } from '../lib/ptrResults.js'
 import { rrsetValueCount, truncateValue } from '../lib/recordContent.js'
@@ -14,7 +18,9 @@ import { rrsetValueCount, truncateValue } from '../lib/recordContent.js'
 //  - handleDelete(record, extra?) fragt mit dem konkreten Wert nach (letzter Wert des RRsets = ganzer Eintrag) und
 //    wertet das Fan-out-Ergebnis aus (lib/fanout.js), wie Anlegen/Aendern (F8-F09).
 //  - Peer-Fehler erscheinen rot als zoneDetail.fanoutPartialError, nicht geladene Server
-//    ('skipped (not loaded: ...)') als gelbe Warnung [D4].
+//    ('skipped (not loaded: ...)') als gelbe Warnung [D4]. Peers, auf denen der bisherige Wert nicht stand
+//    ('skipped (no matching content)'), werden mit dem eigenen Stand verglichen und nur bei Abweichung gemeldet:
+//    Bei gemeinsamer Datenbank ist die Aenderung dort laengst angekommen (3.0.2).
 //  - resolveName normalisiert wie der Record-Dialog (lib/dnsName.js, F8-F05).
 //  - PTR-Pflege (F11 §2.5 Schritt 5, WS-F9F11-FE): handleDelete sendet bei A/AAAA immer manage_ptr (Auswahl aus
 //    lib/ptrPreference.js, sonst Admin-Default; ein manage_ptr in `extra` gewinnt), ergaenzt die Rueckfrage um
@@ -23,7 +29,8 @@ import { rrsetValueCount, truncateValue } from '../lib/recordContent.js'
 //    Backend entscheidet ohnehin), luaStatus/luaStatusLoading/luaStatusError (GET /lua/server-status, hoechstens
 //    einmal je Seitenaufruf ueber ensureLuaStatus(): nach dem Laden, wenn die Zone LUA-Records hat, und wenn der
 //    Record-Dialog LUA zeigt), luaRelevantServers (aktueller Server + schreibbare, erreichbare Peers) und
-//    luaInactiveServers (davon mit enable-lua-records=no).
+//    luaInactiveServers (davon mit enable-lua-records=no) und luaUpdatesBlockedServers (davon mit
+//    enable-lua-record-updates=no, ab PowerDNS 5.1: weder aendern noch loeschen).
 // TTL (F01) und disabled (F07) setzt der Record-Dialog (RecordFormModal) aus dem Record der Anfrage.
 // Die Schnittstelle ist in zoneDetailContext.js beschrieben (LUA-Felder siehe oben).
 const LUA_POLICY_FALLBACK = Object.freeze({ policy: 'admin', can_write: false, reason: null })
@@ -59,6 +66,9 @@ export default function useZoneData(server, zoneId) {
     const formSeqRef = useRef(0)
     const listenersRef = useRef(new Set())
     const luaStatusRequested = useRef(false)
+    // fuer fetchZone: ein Sprachwechsel darf die Zone nicht neu laden
+    const tRef = useRef(t)
+    useEffect(() => { tRef.current = t }, [t])
 
     useEffect(() => {
         api.getMe().then((u) => { api.setUser(u); setMe(u) }).catch(() => {})
@@ -123,6 +133,10 @@ export default function useZoneData(server, zoneId) {
         () => inactiveLuaServers(luaStatus, luaRelevantServers),
         [luaStatus, luaRelevantServers]
     )
+    const luaUpdatesBlockedServers = useMemo(
+        () => updatesBlockedLuaServers(luaStatus, luaRelevantServers),
+        [luaStatus, luaRelevantServers]
+    )
     const serverCanWrite = currentServerInfo ? currentServerInfo.allow_writes !== false : true
     const userCanEdit = !me || me.role === 'admin' || me.zone_permissions?.[zoneKey] !== 'read'
     const canEdit = userCanEdit && serverCanWrite
@@ -148,7 +162,7 @@ export default function useZoneData(server, zoneId) {
             event = { seq, ok: true, silent, records: list, zoneMeta: meta, error: null }
         } else {
             const err = recRes.reason
-            setError(err?.message || String(err))
+            setError(apiErrorText(err, tRef.current))
             event = { seq, ok: false, silent, records: null, zoneMeta: null, error: err }
         }
         setLoading(false)
@@ -195,16 +209,31 @@ export default function useZoneData(server, zoneId) {
         })
     }, [])
 
-    /** Fan-out-Ergebnis (details bzw. details.fanout) auswerten: Fehler rot, nicht geladene Server gelb. */
-    const reportFanout = useCallback((details) => {
+    /** Peers ohne passenden Wert pruefen: nur melden, wenn das RRset dort wirklich anders aussieht als hier. */
+    const checkNoMatch = useCallback(async (servers, rrset) => {
+        const [own, ...peers] = await Promise.allSettled([server, ...servers].map((name) => api.listRecords(name, zoneId)))
+        const differing = servers.filter((_, i) => own.status !== 'fulfilled' || peers[i].status !== 'fulfilled'
+            || !sameRrset(own.value?.records, peers[i].value?.records, rrset))
+        if (!differing.length) return
+        const text = t('zoneDetail.fanoutNoMatch', { servers: differing.join(', ') })
+        setWarning((prev) => (prev ? `${prev}\n${text}` : text))
+    }, [t, server, zoneId])
+
+    /**
+     * Fan-out-Ergebnis (details bzw. details.fanout) auswerten: Fehler rot, nicht geladene Server gelb.
+     * rrset { name, type }: betroffener Eintrag, damit Peers ohne passenden Wert verglichen werden koennen.
+     */
+    const reportFanout = useCallback((details, rrset = null) => {
         const summary = fanoutSummary(details)
         // Wie 2.4.1: Teilfehler auf Peer-Servern nicht verschlucken (Primary war ok, Peer nicht).
-        if (summary.hasErrors) setError(t('zoneDetail.fanoutPartialError', { errors: formatFanoutErrors(summary.errors) }))
+        if (summary.hasErrors) setError(t('zoneDetail.fanoutPartialError', { errors: fanoutErrorText(summary.errors, t) }))
         setWarning(summary.hasWarnings
             ? t('zoneDetail.fanoutNotLoaded', { servers: formatFanoutWarnings(summary.warnings) })
             : '')
+        const noMatch = fanoutNoMatch(details)
+        if (noMatch.length && rrset) checkNoMatch(noMatch, rrset)
         return summary
-    }, [t])
+    }, [t, checkNoMatch])
 
     /** Relativer oder absoluter Name -> FQDN mit Punkt (klein); ungueltige Eingaben -> '' (Fehlertext: Dialog). */
     const resolveName = useCallback((name) => normalizeRecordName(name, zoneName).fqdn || '', [zoneName])
@@ -244,25 +273,29 @@ export default function useZoneData(server, zoneId) {
         // Letzter Wert des RRsets -> der ganze Eintrag verschwindet; die Rueckfrage sagt das ausdruecklich (F8-F09)
         const isLast = rrsetValueCount(records, name, type) <= 1
         let question = t(isLast ? 'zoneDetail.deleteLastValueConfirm' : 'zoneDetail.deleteValueConfirm', {
-            value: truncateValue(content, 80),
+            value: truncateValue(decodeRecordContent(type, content), 80),
             name: String(name || '').replace(/\.$/, ''),
             type,
         })
         if (body.manage_ptr === true) question = `${question}\n\n${t('ptr.deleteNote')}`
+        // LUA: Server, die das Loeschen voraussichtlich ablehnen, schon in der Rueckfrage nennen
+        if (type === 'LUA' && luaUpdatesBlockedServers.length) {
+            question = `${question}\n\n${t('lua.deleteBlockedNote', { servers: luaUpdatesBlockedServers.join(', ') })}`
+        }
         if (!window.confirm(question)) return null
         try {
             const res = await api.deleteRecord(server, zoneId, { ...body, name, type, content })
-            reportFanout(res?.details)
+            reportFanout(res?.details, { name, type })
             setSuccess(t('zoneDetail.recordDeleted', { type, name: name.replace(/\.$/, '') }))
             // PTR-Ergebnis: entfernte PTRs an die Erfolgsmeldung, Probleme ins gelbe Banner (F11 §2.5 Schritt 4)
             applyPtrMessages(t, res?.details, { setSuccess, setWarning })
             loadZone()
             return res
         } catch (err) {
-            setError(err.message)
+            setError(apiErrorText(err, t))
             return null
         }
-    }, [t, server, zoneId, zoneKey, records, reportFanout, loadZone])
+    }, [t, server, zoneId, zoneKey, records, reportFanout, loadZone, luaUpdatesBlockedServers])
 
     return {
         server, zoneId, zoneName, zoneKey,
@@ -275,5 +308,6 @@ export default function useZoneData(server, zoneId) {
         handleDelete, reportFanout, resolveName, relativeName,
         slotState, setSlotState,
         luaPolicy, luaStatus, luaStatusLoading, luaStatusError, ensureLuaStatus, luaRelevantServers, luaInactiveServers,
+        luaUpdatesBlockedServers,
     }
 }

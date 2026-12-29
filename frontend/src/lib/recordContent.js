@@ -2,14 +2,22 @@
 // damit sie per `node --test` geprueft werden koennen (tests/lib-f8.test.mjs). zoneDetailModel.js baut
 // RECORD_TYPES und die (uebersetzten) Validatoren darauf auf.
 
+import { decodeUtf8Escapes, hasNonAscii } from './dnsText.js'
+import { toPunycode } from './dnsName.js'
+
 // CAA-Tags fuer die Auswahl (RFC 8659 + RFC 9495 contactemail/contactphone, issuemail RFC 9495)
 export const CAA_TAGS = Object.freeze(['issue', 'issuewild', 'issuemail', 'iodef', 'contactemail', 'contactphone'])
 // Im Warnhinweis fuer ungewoehnliche Tags genannte, gebraeuchliche Tags
 export const CAA_COMMON_TAGS = Object.freeze(['issue', 'issuewild', 'iodef'])
 
-/** CAA-Wert bauen: Flag, Tag und Wert in Anfuehrungszeichen; " und \ im Wert werden escaped. */
+// \DDD fuer ein Byte ab 128 (kommt nur vor, wenn sich das Byte nicht als Zeichen darstellen laesst)
+const HIGH_BYTE_ESCAPE = '\\\\(?:12[89]|1[3-9]\\d|2[0-4]\\d|25[0-5])'
+const CAA_ESCAPE_RE = new RegExp(`${HIGH_BYTE_ESCAPE}|\\\\|"`, 'g')
+const CAA_UNESCAPE_RE = new RegExp(`(${HIGH_BYTE_ESCAPE})|\\\\(.)`, 'g')
+
+/** CAA-Wert bauen: Flag, Tag und Wert in Anfuehrungszeichen; " und \ im Wert werden escaped (\DDD ab 128 bleibt). */
 export function buildCaa({ flag, tag, val } = {}) {
-    const escaped = String(val ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+    const escaped = String(val ?? '').replace(CAA_ESCAPE_RE, (m) => (m.length > 1 ? m : `\\${m}`))
     return `${String(flag ?? '').trim()} ${String(tag ?? '').trim()} "${escaped}"`
 }
 
@@ -24,8 +32,9 @@ export function parseCaa(content) {
     if (!m) return { flag: '0', tag: 'issue', val: c }
     let val = m[3].trim()
     if (val.length >= 2 && val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1)
-    // Escapes in einem Durchlauf aufloesen (\\ und \" sowie jedes andere \x -> x)
-    val = val.replace(/\\(.)/g, '$1')
+    // Umlaute (\195\188) lesbar machen, danach Escapes in einem Durchlauf aufloesen (\\ und \" sowie jedes andere
+    // \x -> x); \DDD ab 128 bleibt stehen, sonst wuerden aus dem Byte drei Ziffern
+    val = decodeUtf8Escapes(val).replace(CAA_UNESCAPE_RE, (_, byte, ch) => byte || ch)
     return { flag: m[1], tag: m[2], val }
 }
 
@@ -52,7 +61,7 @@ export const SINGLE_LABEL_RE = /^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.?$/i
 
 /**
  * Hostname einordnen: 'empty' | 'root' ('.' = Null-Ziel, nur mit allowRoot) | 'valid' | 'singleLabel' (nur Warnung) |
- * 'invalid'.
+ * 'nonAscii' (Umlaute, laesst sich als Punycode schreiben – Vorschlag: toPunycode) | 'invalid'.
  */
 export function classifyHostname(value, { allowRoot = false } = {}) {
     const raw = String(value ?? '').trim()
@@ -61,7 +70,14 @@ export function classifyHostname(value, { allowRoot = false } = {}) {
     if (!s) return 'empty'
     if (FQDN_RE.test(`${s}.`)) return 'valid'
     if (SINGLE_LABEL_RE.test(s)) return 'singleLabel'
+    if (hasNonAscii(s) && toPunycode(s)) return 'nonAscii'
     return 'invalid'
+}
+
+/** Host-Ziel mit Punkt am Ende (leer bleibt leer). Ohne Punkt lehnt PowerDNS den Wert als nicht kanonisch ab. */
+export function withTrailingDot(host) {
+    const s = String(host ?? '').trim()
+    return !s || s.endsWith('.') ? s : `${s}.`
 }
 
 /** Wert fuer Rueckfragen kuerzen (Standard 80 Zeichen, mit …). */
@@ -86,4 +102,5 @@ export const NAME_ERROR_KEYS = Object.freeze({
     labelTooLong: 'zoneDetail.nameLabelTooLong',
     tooLong: 'zoneDetail.nameTooLong',
     outsideZone: 'zoneDetail.nameOutsideZone',
+    nonAscii: 'zoneDetail.nameNonAscii',
 })

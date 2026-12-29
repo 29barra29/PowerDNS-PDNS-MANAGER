@@ -9,6 +9,8 @@ import { filterRecords, normalizeRecordFilter, recordFilterTypes } from '../lib/
 import { getDefault, getManagePtr } from '../lib/ptrPreference.js'
 import { slotApplies } from '../lib/slots.js'
 import { formatTtl } from '../lib/ttl.js'
+import { apiErrorText } from '../lib/apiErrorText.js'
+import { decodeRecordContent } from '../lib/dnsText.js'
 import {
     EMPTY_SELECTION, PTR_FORWARD_TYPES, buildDeleteOps, buildDisabledOps, buildTtlOps, filterExistingSelection,
     firstSelectedTtl, headerState, isSelectable, nextModalId, recordKey, selectionStats, textEditorPrefill,
@@ -34,7 +36,10 @@ import { RECORD_TYPES } from './zoneDetailModel'
 // F15 (LUA): Filterleiste ueber den Karten (Name, Typ oder Wert; Typauswahl; ESC leert das Feld) - die Kopf-Checkbox
 // einer Typ-Karte wirkt nur auf sichtbare Zeilen, ausgeblendete Auswahl bleibt erhalten und wird gemeldet.
 // LUA-Karte: Chip, wenn ein relevanter Server enable-lua-records=no meldet (ctx.luaInactiveServers); Stift/Klon bei
-// LUA-Zeilen gesperrt ohne LUA-Schreibrecht (ctx.luaPolicy, Titel = Policy-Text). Loeschen bleibt erlaubt.
+// LUA-Zeilen gesperrt ohne LUA-Schreibrecht (ctx.luaPolicy, Titel = Policy-Text). Loeschen erlaubt das Panel immer;
+// ab PowerDNS 5.1 kann der Server es ablehnen (enable-lua-record-updates=no) – dafuer der zweite Chip
+// (ctx.luaUpdatesBlockedServers).
+// 3.0.2: Werte erscheinen lesbar ("\195\188" -> "ü", lib/dnsText.js); gesendet wird weiter der Originalwert.
 
 // Breite der Aktionsspalte: 2.4.1 w-28 fuer drei Icons, je weiterer Aktion etwas mehr.
 function actionColumnWidth(extraCount) {
@@ -62,7 +67,7 @@ export default function RecordsTable() {
     const ctx = useZoneDetail()
     const {
         records, canEdit, openAdd, openEdit, openClone, handleDelete, slots, zoneKey, server, zoneId, subscribeZoneLoaded,
-        luaPolicy, luaInactiveServers,
+        luaPolicy, luaInactiveServers, luaUpdatesBlockedServers,
     } = ctx
     const rowActions = slots?.rowActions || []
     const valueRenderers = slots?.valueRenderers || []
@@ -117,7 +122,7 @@ export default function RecordsTable() {
             setBulkModal({ id: nextModalId(), flow: 'selection', step: 'preview', request, preview })
         } catch (err) {
             if (err?.name === 'AbortError') return
-            const msg = err?.message || String(err)
+            const msg = apiErrorText(err, t)
             if (fromTtl) setTtlError(msg)
             else setBarError(msg)
         } finally {
@@ -202,7 +207,7 @@ export default function RecordsTable() {
 
     function renderValue(r) {
         const renderer = valueRenderers.find((entry) => slotApplies(entry, [r, ctx]))
-        if (!renderer) return r.content
+        if (!renderer) return decodeRecordContent(r.type, r.content)
         const Renderer = renderer.Component
         return <Renderer record={r} ctx={ctx} />
     }
@@ -282,6 +287,15 @@ export default function RecordsTable() {
                             <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-200">
                                 <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
                                 {t('lua.tableNotActive', { servers: luaInactiveServers.join(', ') })}
+                            </span>
+                        )}
+                        {type === 'LUA' && luaUpdatesBlockedServers?.length > 0 && (
+                            <span
+                                className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-danger/10 border border-danger/30 text-danger"
+                                title={t('lua.settings.updatesHint')}
+                            >
+                                <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                {t('lua.tableUpdatesOff', { servers: luaUpdatesBlockedServers.join(', ') })}
                             </span>
                         )}
                     </div>

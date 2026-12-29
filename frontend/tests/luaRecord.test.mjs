@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url'
 
 import {
     GEO_FUNCTIONS, LUA_MAX_CONTENT_LENGTH, LUA_TARGET_TYPES, LUA_TEMPLATES, LUA_TEMPLATE_GROUPS, analyzeLuaCode,
-    buildLuaContent, checkLuaBrackets, filterRecords, luaCodeOneLine, luaInactiveServers, luaServersWithoutGeoip,
-    luaStatusLine, luaTemplateById, normalizeRecordFilter, parseLuaContent, recordFilterTypes, relevantLuaServers,
+    buildLuaContent, checkLuaBrackets, filterRecords, luaChunkCount, luaCodeOneLine, luaInactiveServers,
+    luaServersWithoutGeoip, luaStatusLine, luaTemplateById, luaUpdatesBlockedServers, luaUpdatesState, normalizeRecordFilter, parseLuaContent, recordFilterTypes, relevantLuaServers,
     usesGeoFunctions,
 } from '../src/lib/luaRecord.js'
 import { ALL_RECORD_TYPE_KEYS } from '../src/constants/dnsRecordTypes.js'
@@ -152,6 +152,29 @@ test('luaStatusLine/luaInactiveServers/luaServersWithoutGeoip', () => {
     assert.deepEqual(luaServersWithoutGeoip(STATUS, ['ns1', 'ns2', 'ns3', 'ns4']), ['ns2'])
 })
 
+test('LUA-Aenderungen ab PowerDNS 5.1 (record_updates): nur false sperrt, null ist unbekannt', () => {
+    const status = { servers: [
+        { name: 'ns1', lua_records: 'yes', record_updates: true },
+        { name: 'ns2', lua_records: 'yes', record_updates: false },
+        { name: 'ns3', lua_records: 'no', record_updates: null },
+        { name: 'ns4', lua_records: null, record_updates: null },
+        { name: 'ns5', lua_records: 'shared' }, // Backend vor 3.0.2 liefert das Feld nicht
+    ] }
+    const names = status.servers.map((s) => s.name)
+    assert.deepEqual(luaUpdatesBlockedServers(status, names), ['ns2'])
+    assert.deepEqual(luaUpdatesBlockedServers(status, ['ns1', 'ns9']), [])
+    assert.deepEqual(luaUpdatesBlockedServers(null, ['ns2']), [])
+    assert.deepEqual(status.servers.map(luaUpdatesState), ['yes', 'no', 'notNeeded', 'unknown', 'notNeeded'])
+    assert.equal(luaUpdatesState(undefined), 'unknown')
+})
+
+test('luaChunkCount: Anzahl der Textteile', () => {
+    assert.equal(luaChunkCount('A "x"'), 1)
+    assert.equal(luaChunkCount('A "x" "y\\"z"'), 2)
+    assert.equal(luaChunkCount('A x'), 0)
+    assert.equal(luaChunkCount(null), 0)
+})
+
 // ------------------------------------------------------------------ Filter (F15 2.5)
 
 const RECORDS = [
@@ -171,6 +194,9 @@ test('filterRecords: Name, Typ oder Inhalt; Typauswahl exakt; Gross/klein egal',
     assert.deepEqual(filterRecords(RECORDS, { type: 'MX' }).map((r) => r.type), ['MX'])
     assert.deepEqual(filterRecords(RECORDS, { text: 'lua' }).map((r) => r.type), ['LUA'])
     assert.deepEqual(filterRecords(RECORDS, { text: 'nichts' }), [])
+    const umlaut = [{ name: 't.example.com.', type: 'TXT', content: '"B\\195\\188ro"' }]
+    assert.equal(filterRecords(umlaut, { text: 'büro' }).length, 1, 'Suche nach dem angezeigten Text')
+    assert.equal(filterRecords(umlaut, { text: '\\195' }).length, 1, 'Suche nach der Schreibweise von PowerDNS')
     assert.deepEqual(normalizeRecordFilter({ text: '  AbC ', type: '' }), { text: 'abc', type: '', active: true })
     assert.equal(normalizeRecordFilter(null).active, false)
 })

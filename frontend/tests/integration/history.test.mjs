@@ -45,6 +45,13 @@ test('diffRecords: Mengen-Diff nach content, Disabled-Wechsel, stabile Reihenfol
     assert.deepEqual(diffRecords(null, snap(60, 'x')).map((r) => r.status), ['added'])
 })
 
+test('diffRecords: "ü" und "\\195\\188" sind derselbe Wert, ausser bei LUA', () => {
+    const before = snap(300, '"Büro"')
+    const after = snap(300, '"B\\195\\188ro"')
+    assert.deepEqual(diffRecords(before, after, 'TXT').map((r) => r.status), ['unchanged'])
+    assert.deepEqual(diffRecords(before, after, 'LUA').map((r) => r.status), ['removed', 'added'])
+})
+
 test('ttlChange und commentsChanged', () => {
     assert.deepEqual(ttlChange({ before: snap(3600, 'a'), after: snap(300, 'a') }), { from: 3600, to: 300, changed: true })
     assert.deepEqual(ttlChange({ before: null, after: snap(300, 'a') }), { from: null, to: 300, changed: false })
@@ -140,6 +147,8 @@ test('fanoutRows/fanoutErrorServers: Stufen und Sortierung', () => {
     ])
     assert.deepEqual(fanoutErrorServers(v2Entry.details), ['ns2'])
     assert.deepEqual(fanoutRows(null), [])
+    // Der Peer hat die Aenderung nicht uebernommen: Warnung, nicht "uebersprungen" wie bei read-only (3.0.2)
+    assert.deepEqual(fanoutRows({ version: 2, fanout: { ns2: 'skipped (no matching content)' } }).map((r) => r.level), ['warning'])
 })
 
 test('otherDetailFields: bekannte v2-/Legacy-Felder ausgeblendet', () => {
@@ -265,6 +274,9 @@ test('rollbackOutcome und isRollbackConflict (F7 §3.5)', () => {
     assert.equal(isRollbackConflict({ status: 409 }), true)
     assert.equal(isRollbackConflict({ status: 422, code: 'rollback_conflict' }), true)
     assert.equal(isRollbackConflict({ status: 422, code: 'legacy_format' }), false)
+    // 409 mit anderem Code ist kein Konflikt: Der Dialog muss die Ursache zeigen
+    assert.equal(isRollbackConflict({ status: 409, code: 'rollback_conflict' }), true)
+    assert.equal(isRollbackConflict({ status: 409, code: 'lua_updates_disabled' }), false)
 })
 
 // ------------------------------------------------------------------ API-Modul gegen den Vertrag F7 §3

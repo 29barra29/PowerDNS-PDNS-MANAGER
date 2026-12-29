@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 
 import {
     CAA_COMMON_TAGS, CAA_TAGS, FQDN_RE, NAME_ERROR_KEYS, buildCaa, classifyHostname, defaultFieldSet, parseCaa,
-    rrsetValueCount, selectOptions, truncateValue,
+    rrsetValueCount, selectOptions, truncateValue, withTrailingDot,
 } from '../src/lib/recordContent.js'
 import { normalizeRecordName } from '../src/lib/dnsName.js'
 import { SEARCH_MAX_RESULTS, mergeSearchOutcomes, searchResultLink, searchResultZone } from '../src/lib/searchResults.js'
@@ -88,6 +88,20 @@ test('classifyHostname: einlabelig ist nur Warnung, "." nur mit allowRoot, Fehle
     assert.equal(classifyHostname(`${'a'.repeat(64)}.example.com`), 'invalid', 'Label > 63')
 })
 
+test('classifyHostname: Umlaute -> nonAscii (Punycode-Vorschlag moeglich), sonst invalid', () => {
+    assert.equal(classifyHostname('mail.müller.example'), 'nonAscii')
+    assert.equal(classifyHostname('MÜLLER.example.'), 'nonAscii')
+    assert.equal(classifyHostname('mail müller.example'), 'invalid')
+    assert.equal(classifyHostname('ü!.example'), 'invalid')
+})
+
+test('withTrailingDot: Punkt am Ende ergaenzen, leer bleibt leer', () => {
+    assert.equal(withTrailingDot(' mail.example.com '), 'mail.example.com.')
+    assert.equal(withTrailingDot('mail.example.com.'), 'mail.example.com.')
+    assert.equal(withTrailingDot('.'), '.')
+    assert.equal(withTrailingDot(undefined), '')
+})
+
 test('FQDN_RE: Gesamtlaenge hoechstens 253 Zeichen', () => {
     const label = 'a'.repeat(63)
     const ok = `${label}.${label}.${label}.${'b'.repeat(58)}.de` // 253 Zeichen
@@ -124,7 +138,8 @@ test('rrsetValueCount: Name ohne Gross-/Kleinschreibung und Punkt, nur gleicher 
 
 test('NAME_ERROR_KEYS deckt alle Fehlercodes von normalizeRecordName ab', () => {
     const codes = new Set()
-    for (const input of ['a b', 'a..b', `${'x'.repeat(64)}`, `${'abcdefghi.'.repeat(26)}x`, 'x.other.com.']) {
+    for (const input of ['a b', 'a..b', `${'x'.repeat(64)}`, `${'abcdefghi.'.repeat(26)}x`, 'x.other.com.',
+        'müller']) {
         const r = normalizeRecordName(input, 'test.de')
         assert.ok(r.error, input)
         codes.add(r.error)
@@ -161,6 +176,9 @@ test('mergeSearchOutcomes: zusammenfuehren, Fehler, Kappung, Abbruch', () => {
     assert.deepEqual(res.results[1]._servers, ['ns1'])
     assert.deepEqual(res.serverErrors, [{ server: 'ns3', message: 'Server nicht erreichbar (x)' }])
     assert.deepEqual(res.truncatedServers, ['ns1'])
+    // Fehler mit Maschinencode bleibt erhalten, damit die Seite ihn uebersetzen kann (apiErrorText)
+    const coded = Object.assign(new Error('x'), { code: 'zone_record_unreadable' })
+    assert.equal(mergeSearchOutcomes([{ server: 'ns1', status: 'rejected', reason: coded }]).serverErrors[0].error, coded)
     assert.equal(res.aborted, true)
     assert.equal(SEARCH_MAX_RESULTS, 100)
 })

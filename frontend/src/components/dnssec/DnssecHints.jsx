@@ -8,6 +8,7 @@ import {
 } from '../../zoneDetail/nsec3RecommendModel.js'
 import useZoneDnssec from '../../zoneDetail/useZoneDnssec'
 import { useZoneDetail } from '../../zoneDetail/zoneDetailContext'
+import { apiErrorText } from '../../lib/apiErrorText.js'
 
 // Hinweis-Kaesten aus status.hints (F4 §2.1 Nr. 5): danger rot, warning amber, info neutral; Reihenfolge
 // danger -> warning -> info. `exclude` = Codes, die hier nicht erscheinen (Standard: sha1_ds, nur im DS-Dialog).
@@ -50,10 +51,11 @@ function Nsec3RecommendButton({ nsec }) {
             setSuccess([t(details?.unchanged ? 'dnssec.unchanged' : 'dnssec.nsecSavedOk'), ...f.info].join(' '))
             focusStatus?.()
             if (f.warnings.length) setWarning(f.warnings.join('\n'))
-            if (details?.serial_bumped) loadZone({ silent: true })
             await reload({ peers: false })
+            // danach still die ganze Zone: Die SOA-Serial kann sich geaendert haben
+            loadZone({ silent: true })
         } catch (err) {
-            setError(err?.message || String(err))
+            setError(apiErrorText(err, t))
         } finally {
             setBusy(false)
         }

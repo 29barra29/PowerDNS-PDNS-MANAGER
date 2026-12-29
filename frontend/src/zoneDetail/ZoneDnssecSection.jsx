@@ -11,6 +11,7 @@ import DnssecRolloverModal from '../components/dnssec/DnssecRolloverModal'
 import { canManageDnssec, followUpMessages, keyTypeLabel, withForce } from './dnssecModel.js'
 import useZoneDnssec, { DNSSEC_MODAL_KEY, useZoneDnssecAutoload } from './useZoneDnssec'
 import { useZoneDetail } from './zoneDetailContext'
+import { apiErrorText } from '../lib/apiErrorText.js'
 
 // DNSSEC-Bereich der Zonenansicht (F4 §6.4, Plan WS-F4-B). Vertrag mit der Shell (unveraendert seit Welle 0b):
 //   - default export  ZoneDnssecSection -> Karte im Records-Tab (tabs/10-records.tab.jsx)
@@ -47,10 +48,14 @@ function useDnssecFeedback() {
         if (warnings.length) setWarning(warnings.join('\n'))
     }, [t, setSuccess, setWarning])
 
-    /** Nach einer Mutation: Status ohne Peer-Vergleich neu laden; bei Serial-Erhoehung auch die Records (SOA). */
-    const afterMutation = useCallback(async (details) => {
-        if (details?.serial_bumped) loadZone({ silent: true })
+    /**
+     * Nach einer Mutation: erst den Status ohne Peer-Vergleich (die Dialoge warten darauf), danach still die ganze
+     * Zone. Die Serial kann sich immer geaendert haben, auch ohne serial_bumped: Ab PowerDNS 5.0 erhoeht der Server
+     * sie bei Schluesselaenderungen selbst (3.0.2).
+     */
+    const afterMutation = useCallback(async () => {
         await reload({ peers: false })
+        loadZone({ silent: true })
     }, [loadZone, reload])
 
     return { t, dnssec, report, afterMutation }
@@ -73,9 +78,9 @@ export default function ZoneDnssecSection() {
                 : api.updateDnssecKey(server, zoneId, key.id, { ...ACTION_BODY[action], ...(force ? { force: true } : {}) })), t)
             if (res === null) return // Sicherheitsrueckfrage abgebrochen
             report(t(res.details?.unchanged ? 'dnssec.unchanged' : OK_KEYS[action], vars), res.details)
-            await afterMutation(res.details)
+            await afterMutation()
         } catch (err) {
-            setError(err.message || String(err))
+            setError(apiErrorText(err, t))
         } finally {
             setBusyKeyId(null)
         }
@@ -114,7 +119,7 @@ export function ZoneDnssecHost() {
     async function done(message, res, { extraWarnings = [], next = null } = {}) {
         setModal(next)
         report(message, res?.details, extraWarnings)
-        await afterMutation(res?.details)
+        await afterMutation()
     }
 
     switch (modal) {

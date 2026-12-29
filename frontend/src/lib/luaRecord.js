@@ -3,10 +3,13 @@
 // (backend/app/services/lua_records.py: LUA_TARGET_TYPES, LUA_MAX_CONTENT_LENGTH, GEO_FUNCTIONS,
 // check_lua_brackets) - der Sync-Test in backend/tests/test_lua_records.py und tests/luaRecord.test.mjs prueft das.
 //
-// Format eines LUA-Inhalts (PowerDNS): <Ziel-Typ> "<Lua-Code>" (der Code kann aus mehreren "…"-Abschnitten bestehen,
-// PowerDNS verbindet sie mit einem Leerzeichen). Das Panel speichert den Code immer einzeilig in einem Abschnitt.
+// Format eines LUA-Inhalts (PowerDNS): <Ziel-Typ> "<Lua-Code>" (der Code kann aus mehreren "…"-Abschnitten bestehen;
+// PowerDNS verbindet sie bis 4.9 mit einem Leerzeichen, ab 5.0 ohne – Einstellung lua-records-insert-whitespace).
+// Das Panel speichert geaenderten Code einzeilig in einem Abschnitt; unveraenderte Werte bleiben, wie sie sind.
 //
 // Ausserdem: Filter der Record-Tabelle (F15 2.5, allgemein fuer alle Typen) und Hilfen fuer den Server-Status.
+
+import { decodeRecordContent } from './dnsText.js'
 
 export const LUA_TARGET_TYPES = ['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'SRV', 'PTR', 'CAA', 'NAPTR', 'LOC', 'SPF', 'HTTPS', 'SVCB', 'SSHFP', 'TLSA']
 export const LUA_MAX_CONTENT_LENGTH = 4000
@@ -53,6 +56,12 @@ export function parseLuaContent(content) {
         return { rtype: m[1].toUpperCase(), code: chunks.join(' '), parsed: true }
     }
     return { rtype: m?.[1]?.toUpperCase() || 'A', code: (m ? m[2] : '') || s, parsed: false }
+}
+
+/** Anzahl der "…"-Teile eines LUA-Inhalts (0 = nicht lesbar). */
+export function luaChunkCount(content) {
+    const m = TYPE_RE.exec(String(content ?? ''))
+    return m && CHUNKS_RE.test(m[2]) ? [...m[2].matchAll(CHUNK_CONTENT_RE)].length : 0
 }
 
 /** Code einzeilig machen: Zeilen trimmen, Tabs -> Leerzeichen, leere Zeilen weglassen, mit ' ' verbinden. */
@@ -218,6 +227,24 @@ export function luaInactiveServers(status, relevant) {
     return (relevant || []).filter((name) => luaStatusFor(status, name)?.lua_records === 'no')
 }
 
+/**
+ * Relevante Server, die Aenderungen an LUA-Records ablehnen: ab PowerDNS 5.1 mit enable-lua-record-updates=no
+ * (Standard). record_updates null (Einstellung unbekannt, z. B. vor 5.1) zaehlt nicht. Betrifft auch das Loeschen.
+ */
+export function luaUpdatesBlockedServers(status, relevant) {
+    return (relevant || []).filter((name) => luaStatusFor(status, name)?.record_updates === false)
+}
+
+/**
+ * Anzeige von "LUA-Aenderungen" je Server: 'yes' | 'no' | 'notNeeded' | 'unknown'.
+ * notNeeded: Der Server hat seine LUA-Einstellung gemeldet, kennt enable-lua-record-updates aber nicht (vor 5.1).
+ */
+export function luaUpdatesState(entry) {
+    if (entry?.record_updates === true) return 'yes'
+    if (entry?.record_updates === false) return 'no'
+    return ['yes', 'no', 'shared'].includes(entry?.lua_records) ? 'notNeeded' : 'unknown'
+}
+
 /** Relevante Server ohne geoip-Backend (nur geoip_backend === false zaehlt, unbekannt nicht). */
 export function luaServersWithoutGeoip(status, relevant) {
     return (relevant || []).filter((name) => luaStatusFor(status, name)?.geoip_backend === false)
@@ -232,12 +259,13 @@ export function normalizeRecordFilter(filter) {
     return { text, type, active: !!(text || type) }
 }
 
-/** Treffer: Typ exakt (falls gewaehlt) UND Suchtext als Teilstring in Name, Typ oder Inhalt. */
+/** Treffer: Typ exakt (falls gewaehlt) UND Suchtext als Teilstring in Name, Typ oder Inhalt (roh und lesbar). */
 export function recordMatchesFilter(record, filter) {
     const f = normalizeRecordFilter(filter)
     if (f.type && record?.type !== f.type) return false
     if (!f.text) return true
-    return [record?.name, record?.type, record?.content].some((v) => String(v ?? '').toLowerCase().includes(f.text))
+    return [record?.name, record?.type, record?.content, decodeRecordContent(record?.type, record?.content)]
+        .some((v) => String(v ?? '').toLowerCase().includes(f.text))
 }
 
 export function filterRecords(records, filter) {

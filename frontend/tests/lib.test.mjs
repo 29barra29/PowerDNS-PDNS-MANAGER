@@ -2,11 +2,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { normalizeRecordName, relativeRecordName } from '../src/lib/dnsName.js'
+import { normalizeRecordName, relativeRecordName, toPunycode } from '../src/lib/dnsName.js'
 import { IPV4_RE, isValidIP, isValidIPv4, isValidIPv6 } from '../src/lib/ip.js'
 import { TTL_MAX, TTL_MIN, TTL_PRESETS, formatTtl, isValidTtl, parseTtl, splitTtl } from '../src/lib/ttl.js'
 import {
-    fanoutErrors, fanoutMap, fanoutSummary, fanoutWarnings, formatFanoutErrors, formatFanoutWarnings,
+    fanoutErrors, fanoutMap, fanoutNoMatch, fanoutSummary, fanoutWarnings, formatFanoutErrors, formatFanoutWarnings, sameRrset,
 } from '../src/lib/fanout.js'
 import {
     EMPTY_VALUE, formatDate, formatDateTime, formatRelative, parseDateValue, toIsoFromLocalInput, toLocalInputFromIso,
@@ -15,6 +15,18 @@ import { buildQuery } from '../src/lib/buildQuery.js'
 import { SECRET_MASK, isSecretMask } from '../src/constants/secrets.js'
 
 // ------------------------------------------------------------------ dnsName
+test('toPunycode: Umlaute, Punkt am Ende und Wildcard; ASCII und Ungueltiges -> null', () => {
+    assert.equal(toPunycode('müller.example'), 'xn--mller-kva.example')
+    assert.equal(toPunycode('MÜLLER.example.'), 'xn--mller-kva.example.')
+    assert.equal(toPunycode('*.müller.example'), '*.xn--mller-kva.example')
+    assert.equal(toPunycode('_dmarc.müller'), '_dmarc.xn--mller-kva')
+    for (const v of ['example.com', '', null, 'mül ler', 'mü/ller', 'mü@ller', 'a..ü..b:80']) assert.equal(toPunycode(v), null, String(v))
+})
+
+test('normalizeRecordName: Umlaute -> Fehler mit Punycode-Vorschlag', () => {
+    assert.deepEqual(normalizeRecordName('büro', 'test.de'), { error: 'nonAscii', suggestion: 'xn--bro-hoa' })
+})
+
 test('normalizeRecordName: Apex, Trim, relative und absolute Namen', () => {
     assert.deepEqual(normalizeRecordName('', 'test.de'), { fqdn: 'test.de.' })
     assert.deepEqual(normalizeRecordName('@', 'test.de.'), { fqdn: 'test.de.' })
@@ -126,6 +138,26 @@ test('fanoutErrors: flache Map und details.fanout', () => {
     assert.deepEqual(fanoutErrors({ a: 42, b: { nested: 'error: no' } }), [])
     assert.equal(formatFanoutErrors(fanoutErrors(flat)), 'ns2: HTTP 422 – bad')
     assert.equal(formatFanoutErrors([]), '')
+})
+
+test('fanoutNoMatch: Peers ohne den bisherigen Wert', () => {
+    const map = { ns1: 'saved', ns2: 'skipped (no matching content)', ns3: 'skipped (no changes needed)', ns4: 'error: x' }
+    assert.deepEqual(fanoutNoMatch(map), ['ns2'])
+    assert.deepEqual(fanoutNoMatch({ fanout: map }), ['ns2'])
+    assert.deepEqual(fanoutNoMatch(null), [])
+})
+
+test('sameRrset: gleiche Werte trotz anderer Reihenfolge, Schreibweise und Version', () => {
+    const r = (content, extra = {}) => ({ name: 'txt.example.com.', type: 'TXT', content, disabled: false, ...extra })
+    const key = { name: 'TXT.example.com', type: 'TXT' }
+    assert.equal(sameRrset([r('"a"'), r('"b"')], [r('"b"'), r('"a"')], key), true)
+    assert.equal(sameRrset([r('"B\\195\\188ro"')], [r('"Büro"')], key), true)
+    assert.equal(sameRrset([r('"p=x\\;y"')], [r('"p=x;y"')], key), true, '5.1 schreibt \\; als ;')
+    assert.equal(sameRrset([r('"a\\\\"')], [r('"a"')], key), false)
+    assert.equal(sameRrset([r('"a"')], [r('"a"', { disabled: true })], key), false)
+    assert.equal(sameRrset([r('"a"')], [], key), false)
+    assert.equal(sameRrset([r('"a"'), r('192.0.2.1', { type: 'A' })], [r('"a"')], key), true, 'andere Typen zaehlen nicht')
+    assert.equal(sameRrset([], undefined, key), true)
 })
 
 test('fanoutWarnings: skipped (not loaded: ...) ist eine Warnung [D4]', () => {
