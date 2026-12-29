@@ -21,7 +21,7 @@ import logging
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from fastapi.responses import PlainTextResponse, Response
 from sqlalchemy import select
 
 from app.core import metrics as prom
@@ -33,6 +33,7 @@ from app.core.database import DbRead, DbWrite
 from app.core.rate_limit import ip_key
 from app.core.request_origin import is_cross_site_browser_request
 from app.core.timeutil import utcnow
+from app.i18n import LocalizedJSONResponse, M
 from app.models.models import DynDnsToken, User
 from app.schemas.dyndns import (
     MAX_HOSTNAMES,
@@ -61,22 +62,22 @@ AUTH_HEADER_TEXT = 'Basic realm="PDNS Manager DynDNS", charset="UTF-8"'
 AUTH_HEADER_JSON = 'Basic realm="PDNS Manager DynDNS", charset="UTF-8", Bearer'
 MAX_BODY_BYTES = 16 * 1024
 
-MSG_BADAUTH = "Ungueltiger oder fehlender DynDNS-Token"
-MSG_TOKEN_IN_QUERY = ("Token im Query-String ist nicht erlaubt (landet in Logs). Ein gueltiger Token wurde deshalb "
-                      "deaktiviert – bitte neu erzeugen und per Basic-Auth oder Bearer senden.")
-MSG_CROSS_SITE = "Browser-Anfragen von fremden Seiten sind nicht erlaubt"
-MSG_DISABLED = "DynDNS ist vom Administrator deaktiviert"
-MSG_RATE = "Zu viele Anfragen – bitte spaeter erneut versuchen"
-MSG_ABUSE = "Zu viele Anfragen – der Token ueberschreitet das Limit um ein Vielfaches"
-MSG_NO_HOST = "Kein gueltiger Hostname angegeben"
-MSG_NUMHOST = f"Zu viele Hostnamen (maximal {MAX_HOSTNAMES})"
-MSG_INTERNAL = "Interner Fehler – bitte spaeter erneut versuchen"
-MSG_BAD_JSON = "Ungueltiger JSON-Body"
-MSG_TOKEN_NOT_FOUND = "Token nicht gefunden"
-MSG_FOREIGN_TOKEN = "Fremde DynDNS-Tokens koennen nur aktiviert/deaktiviert oder geloescht werden"
-MSG_SECRET_REVOKED = ("Das Secret dieses Tokens wurde aus Sicherheitsgruenden gesperrt (Token stand in einer URL "
-                      "oder Zugaenge wurden widerrufen) – bitte ein neues Secret erzeugen")
-MSG_ONE_TIME = "Dieser Token wird nur einmal angezeigt – bitte sicher speichern."
+MSG_BADAUTH = M("Ungueltiger oder fehlender DynDNS-Token")
+MSG_TOKEN_IN_QUERY = M("Token im Query-String ist nicht erlaubt (landet in Logs). Ein gueltiger Token wurde deshalb "
+                       "deaktiviert – bitte neu erzeugen und per Basic-Auth oder Bearer senden.")
+MSG_CROSS_SITE = M("Browser-Anfragen von fremden Seiten sind nicht erlaubt")
+MSG_DISABLED = M("DynDNS ist vom Administrator deaktiviert")
+MSG_RATE = M("Zu viele Anfragen – bitte spaeter erneut versuchen")
+MSG_ABUSE = M("Zu viele Anfragen – der Token ueberschreitet das Limit um ein Vielfaches")
+MSG_NO_HOST = M("Kein gueltiger Hostname angegeben")
+MSG_NUMHOST = M("Zu viele Hostnamen (maximal {n})", n=MAX_HOSTNAMES)
+MSG_INTERNAL = M("Interner Fehler – bitte spaeter erneut versuchen")
+MSG_BAD_JSON = M("Ungueltiger JSON-Body")
+MSG_TOKEN_NOT_FOUND = M("Token nicht gefunden")
+MSG_FOREIGN_TOKEN = M("Fremde DynDNS-Tokens koennen nur aktiviert/deaktiviert oder geloescht werden")
+MSG_SECRET_REVOKED = M("Das Secret dieses Tokens wurde aus Sicherheitsgruenden gesperrt (Token stand in einer URL "
+                       "oder Zugaenge wurden widerrufen) – bitte ein neues Secret erzeugen")
+MSG_ONE_TIME = M("Dieser Token wird nur einmal angezeigt – bitte sicher speichern.")
 
 UPDATE_PARAMS = ("hostname", "myip", "myipv4", "myipv6")
 
@@ -95,13 +96,14 @@ def _headers(*, retry_after: Optional[int] = None, auth: Optional[str] = None) -
 
 def _request_error(flavor: Flavor, code: str, status: int, detail: str, *, retry_after: Optional[int] = None,
                    auth: bool = False) -> Response:
-    """Request-weiter Fehler: Text = genau eine Zeile mit dem Code, JSON = ``{"result", "detail"}``."""
+    """Request-weiter Fehler: Text = genau eine Zeile mit dem Code (Protokoll, nie uebersetzt), JSON =
+    ``{"result", "detail"}``."""
     prom.record_dyndns(code)
     header = (AUTH_HEADER_TEXT if flavor == "text" else AUTH_HEADER_JSON) if auth else None
     headers = _headers(retry_after=retry_after, auth=header)
     if flavor == "text":
         return PlainTextResponse(code, status_code=status, headers=headers)
-    return JSONResponse({"result": code, "detail": detail}, status_code=status, headers=headers)
+    return LocalizedJSONResponse({"result": code, "detail": detail}, status_code=status, headers=headers)
 
 
 def _line(result: dict) -> str:
@@ -124,7 +126,7 @@ def _hosts_response(flavor: Flavor, results: list[dict], *, client_ip: Optional[
         result=dyndns_service.worst(codes), client_ip=client_ip, ip_source=ip_source,
         hosts=[DynDnsHostResult(**r) for r in results],
     )
-    return JSONResponse(body.model_dump(), status_code=status, headers=headers)
+    return LocalizedJSONResponse(body.model_dump(), status_code=status, headers=headers)
 
 
 # =====================================================================================================================
@@ -265,8 +267,8 @@ async def dyndns_update_post(request: Request, db: DbWrite):
                 raise ValueError("kein Objekt")
             body = DynDnsUpdateBody.model_validate(data)
         except ValueError:
-            return JSONResponse({"result": "badrequest", "detail": MSG_BAD_JSON}, status_code=400,
-                                headers=_headers())
+            return LocalizedJSONResponse({"result": "badrequest", "detail": MSG_BAD_JSON}, status_code=400,
+                                         headers=_headers())
         for key in UPDATE_PARAMS:
             value = getattr(body, key)
             if value is not None:
@@ -283,7 +285,7 @@ async def dyndns_whoami(request: Request, db: DbWrite):
         token, owner, err = await _authenticate(request, db, "json", client_ip, None)
         if err is not None:
             return err
-        return JSONResponse({
+        return LocalizedJSONResponse({
             "ok": True, "token_name": token.name, "token_prefix": token.token_prefix,
             "hostnames": dyndns_service.token_hostnames(token), "allowed_types": dyndns_service.token_types(token),
             "ttl": token.ttl, "update_ptr": bool(token.update_ptr), "client_ip": client_ip,
@@ -383,10 +385,10 @@ async def create_dyndns_token(data: DynDnsTokenCreate, db: DbWrite, current_user
         raise HTTPException(status_code=403, detail=MSG_DISABLED)
     name = data.name.strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Token-Name darf nicht leer sein")
+        raise HTTPException(status_code=400, detail=M("Token-Name darf nicht leer sein"))
     if await dyndns_service.count_tokens_of_user(db, current_user.id) >= dyndns_service.MAX_TOKENS_PER_USER:
-        raise HTTPException(status_code=400,
-                            detail=f"Maximal {dyndns_service.MAX_TOKENS_PER_USER} DynDNS-Tokens pro Benutzer")
+        raise HTTPException(status_code=400, detail=M("Maximal {n} DynDNS-Tokens pro Benutzer",
+                                                      n=dyndns_service.MAX_TOKENS_PER_USER))
     validated = await dyndns_service.validate_hostnames_for_user(db, current_user, data.hostnames)
     token, plain = await dyndns_service.create_token(
         db, user=current_user, name=name, hostnames=[v["hostname"] for v in validated],
@@ -425,7 +427,7 @@ async def update_dyndns_token(token_id: int, data: DynDnsTokenUpdate, db: DbWrit
     if data.name is not None:
         name = data.name.strip()
         if not name:
-            raise HTTPException(status_code=400, detail="Token-Name darf nicht leer sein")
+            raise HTTPException(status_code=400, detail=M("Token-Name darf nicht leer sein"))
         _set("name", name[:100])
     if data.hostnames is not None:
         validated = await dyndns_service.validate_hostnames_for_user(db, current_user, data.hostnames)
@@ -475,7 +477,7 @@ async def delete_dyndns_token(token_id: int, db: DbWrite, current_user: User = D
     await db.delete(token)
     await db.flush()
     await write_audit(db, "DYNDNS_TOKEN_DELETE", "dyndns_token", name, user_id=current_user.id, details=details)
-    return {"message": "DynDNS-Token geloescht"}
+    return {"message": M("DynDNS-Token geloescht")}
 
 
 @router.get("/admin/tokens")

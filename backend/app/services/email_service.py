@@ -14,6 +14,7 @@ from email.mime.multipart import MIMEMultipart
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import is_unreadable
+from app.i18n import M
 from app.services.system_settings import get_settings, set_settings
 
 logger = logging.getLogger(__name__)
@@ -30,7 +31,7 @@ SMTP_KEYS = [
     "smtp_enabled",
 ]
 
-SMTP_PASSWORD_UNREADABLE = (
+SMTP_PASSWORD_UNREADABLE = M(
     "SMTP-Passwort kann nicht entschlüsselt werden – bitte unter Einstellungen → SMTP neu eintragen."
 )
 
@@ -90,10 +91,10 @@ async def save_smtp_settings(db: AsyncSession, settings: dict):
 def send_email(smtp_settings: dict, to_email: str, subject: str, body_html: str, body_text: str = None):
     """Send an email using the configured SMTP settings. Runs synchronously."""
     if not smtp_settings.get("enabled"):
-        raise RuntimeError("SMTP ist nicht aktiviert. Bitte zuerst in den Einstellungen konfigurieren.")
+        raise RuntimeError(M("SMTP ist nicht aktiviert. Bitte zuerst in den Einstellungen konfigurieren."))
     
     if not smtp_settings.get("host"):
-        raise RuntimeError("Kein SMTP-Server konfiguriert.")
+        raise RuntimeError(M("Kein SMTP-Server konfiguriert."))
 
     if is_unreadable(smtp_settings.get("password")):
         raise RuntimeError(SMTP_PASSWORD_UNREADABLE)
@@ -102,7 +103,7 @@ def send_email(smtp_settings: dict, to_email: str, subject: str, body_html: str,
     # dem To-Header bedienen (Mail-Relay ueber fremde Adressen).
     to_email = (to_email or "").strip()
     if not to_email or to_email.count("@") != 1 or any(ch in to_email for ch in ",;<>\"' \t\r\n"):
-        raise RuntimeError("Ungueltige Empfaengeradresse.")
+        raise RuntimeError(M("Ungueltige Empfaengeradresse."))
 
     msg = MIMEMultipart("alternative")
     msg["From"] = f"{smtp_settings.get('from_name', 'PDNS Manager')} <{smtp_settings['from_email']}>"
@@ -137,7 +138,7 @@ def send_email(smtp_settings: dict, to_email: str, subject: str, body_html: str,
         return True
     except Exception as e:
         logger.error(f"Failed to send email to {to_email}: {e}")
-        raise RuntimeError(f"E-Mail-Versand fehlgeschlagen: {str(e)}")
+        raise RuntimeError(M("E-Mail-Versand fehlgeschlagen: {fehler}", fehler=e))
 
 
 # ----------------------------------------------------------------------------
@@ -183,7 +184,7 @@ def _test_smtp_connection_sync(smtp_settings: dict):
     encryption = smtp_settings.get("encryption", "starttls")
 
     if not host:
-        return {"success": False, "error": "Kein SMTP-Server angegeben."}
+        return {"success": False, "error": M("Kein SMTP-Server angegeben.")}
 
     if is_unreadable(smtp_settings.get("password")):
         return {"success": False, "error": SMTP_PASSWORD_UNREADABLE}
@@ -202,11 +203,11 @@ def _test_smtp_connection_sync(smtp_settings: dict):
             server.login(username, password)
         
         server.quit()
-        return {"success": True, "message": f"Verbindung zu {host}:{port} erfolgreich!"}
+        return {"success": True, "message": M("Verbindung zu {host}:{port} erfolgreich!", host=host, port=port)}
     except smtplib.SMTPAuthenticationError:
-        return {"success": False, "error": "Anmeldung fehlgeschlagen – Benutzername oder Passwort falsch."}
+        return {"success": False, "error": M("Anmeldung fehlgeschlagen – Benutzername oder Passwort falsch.")}
     except Exception as e:
-        return {"success": False, "error": f"Verbindung fehlgeschlagen: {str(e)}"}
+        return {"success": False, "error": M("Verbindung fehlgeschlagen: {fehler}", fehler=e)}
 
 
 async def test_smtp_connection(smtp_settings: dict):

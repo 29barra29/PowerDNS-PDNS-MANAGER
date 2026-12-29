@@ -27,6 +27,7 @@ from sqlalchemy import func, select
 from app.core.auth import get_current_user, get_session_user
 from app.core.database import DbRead, DbWrite
 from app.core.timeutil import iso_utc, utcnow
+from app.i18n import M
 from app.models.models import User, Webhook, WebhookDelivery
 from app.schemas.webhooks import (
     DeliveryDetailOut,
@@ -46,18 +47,18 @@ ROUTER_ORDER = 30
 
 router = APIRouter(prefix="/auth/me/webhooks", tags=["Webhooks"])
 
-CREATED_WARNING = (
+CREATED_WARNING = M(
     "Das Shared Secret wird nur jetzt angezeigt – bitte beim Empfänger hinterlegen. "
     "Bei Verlust „Secret erneuern“ nutzen."
 )
-NOT_FOUND = "Webhook nicht gefunden"
-DELIVERY_NOT_FOUND = "Zustellung nicht gefunden"
+NOT_FOUND = M("Webhook nicht gefunden")
+DELIVERY_NOT_FOUND = M("Zustellung nicht gefunden")
 TEST_COOLDOWN_SECONDS = 10.0
 # Gleichzeitige synchrone Tests (ein Versand dauert bis zu webhook_sender.TOTAL_TIMEOUT): je Benutzer einer,
 # im Prozess insgesamt TEST_MAX_CONCURRENT – sonst sofort 429 (kein Warten, keine Warteschlange).
 TEST_MAX_CONCURRENT = 4
-TEST_BUSY_USER = "Es läuft bereits ein Webhook-Test – bitte warten, bis er abgeschlossen ist"
-TEST_BUSY_GLOBAL = "Zu viele gleichzeitige Webhook-Tests – bitte in einigen Sekunden erneut versuchen"
+TEST_BUSY_USER = M("Es läuft bereits ein Webhook-Test – bitte warten, bis er abgeschlossen ist")
+TEST_BUSY_GLOBAL = M("Zu viele gleichzeitige Webhook-Tests – bitte in einigen Sekunden erneut versuchen")
 STATS_KEYS = ("queued", "in_progress", "failed", "succeeded", "dead", "cancelled")
 SCOPES = ("own", "zones")
 
@@ -208,8 +209,8 @@ async def create_my_webhook(
     from app.services.audit import write_audit
 
     if await webhook_service.count_webhooks(db, current_user.id) >= webhook_service.MAX_WEBHOOKS_PER_USER:
-        raise HTTPException(status_code=400,
-                            detail=f"Maximal {webhook_service.MAX_WEBHOOKS_PER_USER} Webhooks pro Benutzer")
+        raise HTTPException(status_code=400, detail=M("Maximal {n} Webhooks pro Benutzer",
+                                                      n=webhook_service.MAX_WEBHOOKS_PER_USER))
     events = _normalized_events(data.events)
     url = await _validated_url(data.url)
     wh = await webhook_service.create_webhook(db, current_user.id, data.name, url, events,
@@ -315,7 +316,7 @@ async def delete_my_webhook(
     await write_audit(db, "WEBHOOK_DELETE", "webhook", name, user_id=current_user.id, details={
         "webhook_id": webhook_id, "url_host": host, "deleted_deliveries": deleted,
     })
-    return {"message": "Webhook gelöscht", "deleted_deliveries": deleted}
+    return {"message": M("Webhook gelöscht"), "deleted_deliveries": deleted}
 
 
 # --------------------------------------------------------------------------- 3.5 Test senden
@@ -353,7 +354,8 @@ async def test_my_webhook(
     now_mono = time.monotonic()
     wait = _cooldown_left(wh.id, now_mono)
     if wait:
-        raise HTTPException(status_code=429, detail=f"Bitte {wait} Sekunden warten, bevor du erneut einen Test sendest")
+        raise HTTPException(status_code=429, detail=M(
+            "Bitte {sekunden} Sekunden warten, bevor du erneut einen Test sendest", sekunden=wait))
     if current_user.id in _tests_running:
         raise HTTPException(status_code=429, detail=TEST_BUSY_USER)
     if len(_tests_running) >= TEST_MAX_CONCURRENT:
@@ -393,9 +395,11 @@ async def test_my_webhook(
         _tests_running.discard(current_user.id)
     success = d.status == "succeeded"
     if success:
-        message = f"Test erfolgreich (HTTP {d.last_status_code}, {d.last_duration_ms} ms)"
+        message = M("Test erfolgreich (HTTP {status}, {ms} ms)", status=d.last_status_code, ms=d.last_duration_ms)
     else:
-        message = f"Test fehlgeschlagen: {d.last_error or d.last_error_code or 'unbekannter Fehler'}"
+        # last_error ist hier noch die Msg des Versands (gespeichert wird ihr deutscher Text)
+        message = M("Test fehlgeschlagen: {grund}",
+                    grund=d.last_error or d.last_error_code or M("unbekannter Fehler"))
     active = bool(wh.is_active) if wh is not None else False
     return {"success": success, "message": message, "delivery": delivery_out(d, webhook_active=active)}
 
@@ -476,4 +480,4 @@ async def retry_my_webhook_delivery(
     await write_audit(db, "WEBHOOK_DELIVERY_RETRY", "webhook", wh.name, user_id=current_user.id, details={
         "webhook_id": wh.id, "delivery_id": d.delivery_id, "event": d.event, "previous_status": previous,
     })
-    return {"message": "Zustellung neu eingeplant", "delivery": delivery_out(d, webhook_active=bool(wh.is_active))}
+    return {"message": M("Zustellung neu eingeplant"), "delivery": delivery_out(d, webhook_active=bool(wh.is_active))}

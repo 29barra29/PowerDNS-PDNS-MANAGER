@@ -1,0 +1,545 @@
+{
+  "Zieladresse geändert – bitte das Passwort/Secret erneut eingeben.": {
+    "en": "The target address has changed – please enter the password/secret again.",
+    "sr": "Odredišna adresa je promenjena – ponovo unesite lozinku/tajnu.",
+    "hr": "Odredišna adresa je promijenjena – ponovno unesite lozinku/tajnu.",
+    "bs": "Odredišna adresa je promijenjena – ponovo unesite lozinku/tajnu.",
+    "hu": "A célcím megváltozott – add meg újra a jelszót/titkot."
+  },
+  "Einstellungen aktualisiert": {
+    "en": "Settings updated",
+    "sr": "Podešavanja su ažurirana",
+    "hr": "Postavke su ažurirane",
+    "bs": "Postavke su ažurirane",
+    "hu": "Beállítások frissítve"
+  },
+  "Basis-URL darf keine Leer-/Steuerzeichen enthalten": {
+    "en": "The base URL must not contain spaces or control characters",
+    "sr": "Osnovni URL ne sme da sadrži razmake ni kontrolne znakove",
+    "hr": "Osnovni URL ne smije sadržavati razmake ni kontrolne znakove",
+    "bs": "Osnovni URL ne smije sadržavati razmake ni kontrolne znakove",
+    "hu": "Az alap-URL nem tartalmazhat szóközt vagy vezérlőkaraktert"
+  },
+  "Ungültige Basis-URL": {
+    "en": "Invalid base URL",
+    "sr": "Neispravan osnovni URL",
+    "hr": "Neispravan osnovni URL",
+    "bs": "Neispravan osnovni URL",
+    "hu": "Érvénytelen alap-URL"
+  },
+  "Basis-URL muss http(s)://host[:port] enthalten": {
+    "de": "Die Basis-URL muss die Form http(s)://host[:port] haben",
+    "en": "The base URL must have the form http(s)://host[:port]",
+    "sr": "Osnovni URL mora da ima oblik http(s)://host[:port]",
+    "hr": "Osnovni URL mora imati oblik http(s)://host[:port]",
+    "bs": "Osnovni URL mora imati oblik http(s)://host[:port]",
+    "hu": "Az alap-URL-nek http(s)://host[:port] formájúnak kell lennie"
+  },
+  "Logo ist zu groß (max. 2 MB)": {
+    "en": "The logo is too large (max. 2 MB)",
+    "sr": "Logotip je prevelik (maks. 2 MB)",
+    "hr": "Logotip je prevelik (maks. 2 MB)",
+    "bs": "Logotip je prevelik (maks. 2 MB)",
+    "hu": "A logó túl nagy (max. 2 MB)"
+  },
+  "Nur PNG, JPG, WEBP oder SVG erlaubt": {
+    "en": "Only PNG, JPG, WEBP or SVG allowed",
+    "sr": "Dozvoljeni su samo PNG, JPG, WEBP ili SVG",
+    "hr": "Dopušteni su samo PNG, JPG, WEBP ili SVG",
+    "bs": "Dozvoljeni su samo PNG, JPG, WEBP ili SVG",
+    "hu": "Csak PNG, JPG, WEBP vagy SVG engedélyezett"
+  },
+  "Logo hochgeladen": {
+    "en": "Logo uploaded",
+    "sr": "Logotip je otpremljen",
+    "hr": "Logotip je prenesen",
+    "bs": "Logotip je prenesen",
+    "hu": "Logó feltöltve"
+  },
+  "Server '{name}' existiert bereits": {
+    "de": "Server „{name}“ existiert bereits",
+    "en": "Server “{name}” already exists",
+    "sr": "Server „{name}“ već postoji",
+    "hr": "Poslužitelj „{name}” već postoji",
+    "bs": "Server „{name}“ već postoji",
+    "hu": "Már létezik „{name}” nevű szerver"
+  },
+  "Server '{name}' hinzugefuegt": {
+    "de": "Server „{name}“ hinzugefügt",
+    "en": "Server “{name}” added",
+    "sr": "Server „{name}“ je dodat",
+    "hr": "Poslužitelj „{name}” je dodan",
+    "bs": "Server „{name}“ je dodan",
+    "hu": "Szerver hozzáadva: „{name}”"
+  },
+  "Server '{name}' aktualisiert": {
+    "de": "Server „{name}“ aktualisiert",
+    "en": "Server “{name}” updated",
+    "sr": "Server „{name}“ je ažuriran",
+    "hr": "Poslužitelj „{name}” je ažuriran",
+    "bs": "Server „{name}“ je ažuriran",
+    "hu": "Szerver frissítve: „{name}”"
+  },
+  "Server '{name}' geloescht": {
+    "de": "Server „{name}“ gelöscht",
+    "en": "Server “{name}” deleted",
+    "sr": "Server „{name}“ je obrisan",
+    "hr": "Poslužitelj „{name}” je izbrisan",
+    "bs": "Server „{name}“ je obrisan",
+    "hu": "Szerver törölve: „{name}”"
+  },
+  "Server-Konfiguration nicht gefunden": {
+    "en": "Server configuration not found",
+    "sr": "Konfiguracija servera nije pronađena",
+    "hr": "Konfiguracija poslužitelja nije pronađena",
+    "bs": "Konfiguracija servera nije pronađena",
+    "hu": "A szerver konfigurációja nem található"
+  },
+  "Der API-Key dieses Servers kann nicht entschlüsselt werden (Schlüssel fehlt oder passt nicht). Bitte den API-Key neu eintragen.": {
+    "en": "The API key of this server cannot be decrypted (the encryption key is missing or does not match). Please enter the API key again.",
+    "sr": "API ključ ovog servera nije moguće dešifrovati (ključ za šifrovanje nedostaje ili ne odgovara). Ponovo unesite API ključ.",
+    "hr": "API ključ ovog poslužitelja nije moguće dešifrirati (ključ za šifriranje nedostaje ili ne odgovara). Ponovno unesite API ključ.",
+    "bs": "API ključ ovog servera nije moguće dešifrovati (ključ za šifrovanje nedostaje ili ne odgovara). Ponovo unesite API ključ.",
+    "hu": "Ennek a szervernek az API-kulcsa nem fejthető vissza (a titkosítási kulcs hiányzik vagy nem egyezik). Add meg újra az API-kulcsot."
+  },
+  "Für diesen Server ist kein API-Key gespeichert.": {
+    "en": "No API key is stored for this server.",
+    "sr": "Za ovaj server nije sačuvan API ključ.",
+    "hr": "Za ovaj poslužitelj nije spremljen API ključ.",
+    "bs": "Za ovaj server nije sačuvan API ključ.",
+    "hu": "Ehhez a szerverhez nincs mentett API-kulcs."
+  },
+  "Audit-Eintrag konnte nicht geschrieben werden – der API-Key wird nicht angezeigt.": {
+    "de": "Der Protokolleintrag konnte nicht geschrieben werden – der API-Key wird nicht angezeigt.",
+    "en": "The audit entry could not be written – the API key is not shown.",
+    "sr": "Unos u dnevnik revizije nije uspeo – API ključ se ne prikazuje.",
+    "hr": "Unos u zapisnik revizije nije uspio – API ključ se ne prikazuje.",
+    "bs": "Unos u dnevnik revizije nije uspio – API ključ se ne prikazuje.",
+    "hu": "A naplóbejegyzést nem sikerült rögzíteni – az API-kulcs nem jelenik meg."
+  },
+  "API-Key ungueltig (401 Unauthorized)": {
+    "de": "API-Key ungültig (401 Unauthorized)",
+    "en": "Invalid API key (401 Unauthorized)",
+    "sr": "Neispravan API ključ (401 Unauthorized)",
+    "hr": "Neispravan API ključ (401 Unauthorized)",
+    "bs": "Neispravan API ključ (401 Unauthorized)",
+    "hu": "Érvénytelen API-kulcs (401 Unauthorized)"
+  },
+  "Zugriff verweigert (403 Forbidden)": {
+    "en": "Access denied (403 Forbidden)",
+    "sr": "Pristup je odbijen (403 Forbidden)",
+    "hr": "Pristup je odbijen (403 Forbidden)",
+    "bs": "Pristup je odbijen (403 Forbidden)",
+    "hu": "Hozzáférés megtagadva (403 Forbidden)"
+  },
+  "Server-Fehler: HTTP {status}": {
+    "en": "Server error: HTTP {status}",
+    "sr": "Greška servera: HTTP {status}",
+    "hr": "Pogreška poslužitelja: HTTP {status}",
+    "bs": "Greška servera: HTTP {status}",
+    "hu": "Szerverhiba: HTTP {status}"
+  },
+  "nicht angegeben": {
+    "en": "not specified",
+    "sr": "nije navedeno",
+    "hr": "nije navedeno",
+    "bs": "nije navedeno",
+    "hu": "nincs megadva"
+  },
+  "Verbindung zu {url} fehlgeschlagen. Ist der Server erreichbar?": {
+    "en": "Connection to {url} failed. Is the server reachable?",
+    "sr": "Povezivanje sa {url} nije uspelo. Da li je server dostupan?",
+    "hr": "Povezivanje s {url} nije uspjelo. Je li poslužitelj dostupan?",
+    "bs": "Povezivanje s {url} nije uspjelo. Da li je server dostupan?",
+    "hu": "Nem sikerült kapcsolódni ide: {url}. Elérhető a szerver?"
+  },
+  "Zeitueberschreitung bei {url}. Server antwortet nicht.": {
+    "de": "Zeitüberschreitung bei {url}. Der Server antwortet nicht.",
+    "en": "Timed out waiting for {url}. The server is not responding.",
+    "sr": "Isteklo je vreme čekanja na {url}. Server ne odgovara.",
+    "hr": "Isteklo je vrijeme čekanja na {url}. Poslužitelj ne odgovara.",
+    "bs": "Isteklo je vrijeme čekanja na {url}. Server ne odgovara.",
+    "hu": "Időtúllépés: {url}. A szerver nem válaszol."
+  },
+  "Unbekannter Fehler: {fehler}": {
+    "en": "Unknown error: {fehler}",
+    "sr": "Nepoznata greška: {fehler}",
+    "hr": "Nepoznata pogreška: {fehler}",
+    "bs": "Nepoznata greška: {fehler}",
+    "hu": "Ismeretlen hiba: {fehler}"
+  },
+  "SMTP-Einstellungen gespeichert": {
+    "en": "SMTP settings saved",
+    "sr": "SMTP podešavanja sačuvana",
+    "hr": "SMTP postavke spremljene",
+    "bs": "SMTP postavke sačuvane",
+    "hu": "SMTP-beállítások elmentve"
+  },
+  "Test-E-Mail an {email} gesendet!": {
+    "en": "Test email sent to {email}!",
+    "sr": "Probni e-mail je poslat na {email}!",
+    "hr": "Testni e-mail je poslan na {email}!",
+    "bs": "Testni e-mail je poslan na {email}!",
+    "hu": "Teszt e-mail elküldve ide: {email}!"
+  },
+  "SMTP-Passwort kann nicht entschlüsselt werden – bitte unter Einstellungen → SMTP neu eintragen.": {
+    "de": "Das SMTP-Passwort kann nicht entschlüsselt werden – bitte unter Einstellungen → E-Mail (SMTP) neu eintragen.",
+    "en": "The SMTP password cannot be decrypted – please enter it again under Settings → Email (SMTP).",
+    "sr": "SMTP lozinku nije moguće dešifrovati – ponovo je unesite u meniju Podešavanja → E-mail (SMTP).",
+    "hr": "SMTP lozinku nije moguće dešifrirati – ponovno je unesite u izborniku Postavke → E-mail (SMTP).",
+    "bs": "SMTP lozinku nije moguće dešifrovati – ponovo je unesite u meniju Postavke → E-mail (SMTP).",
+    "hu": "Az SMTP-jelszó nem fejthető vissza – add meg újra a Beállítások → E-mail (SMTP) menüben."
+  },
+  "SMTP ist nicht aktiviert. Bitte zuerst in den Einstellungen konfigurieren.": {
+    "en": "SMTP is not enabled. Please configure it in the settings first.",
+    "sr": "SMTP nije uključen. Prvo ga podesite u podešavanjima.",
+    "hr": "SMTP nije uključen. Najprije ga konfigurirajte u postavkama.",
+    "bs": "SMTP nije uključen. Prvo ga podesite u postavkama.",
+    "hu": "Az SMTP nincs bekapcsolva. Előbb add meg az adatait a beállításokban."
+  },
+  "Kein SMTP-Server konfiguriert.": {
+    "en": "No SMTP server configured.",
+    "sr": "SMTP server nije podešen.",
+    "hr": "SMTP poslužitelj nije konfiguriran.",
+    "bs": "SMTP server nije podešen.",
+    "hu": "Nincs beállítva SMTP-szerver."
+  },
+  "Kein SMTP-Server angegeben.": {
+    "en": "No SMTP server specified.",
+    "sr": "SMTP server nije naveden.",
+    "hr": "SMTP poslužitelj nije naveden.",
+    "bs": "SMTP server nije naveden.",
+    "hu": "Nincs megadva SMTP-szerver."
+  },
+  "Ungueltige Empfaengeradresse.": {
+    "de": "Ungültige Empfängeradresse.",
+    "en": "Invalid recipient address.",
+    "sr": "Neispravna adresa primaoca.",
+    "hr": "Neispravna adresa primatelja.",
+    "bs": "Neispravna adresa primaoca.",
+    "hu": "Érvénytelen címzett."
+  },
+  "E-Mail-Versand fehlgeschlagen: {fehler}": {
+    "en": "Sending the email failed: {fehler}",
+    "sr": "Slanje e-maila nije uspelo: {fehler}",
+    "hr": "Slanje e-maila nije uspjelo: {fehler}",
+    "bs": "Slanje e-maila nije uspjelo: {fehler}",
+    "hu": "Az e-mail küldése nem sikerült: {fehler}"
+  },
+  "Verbindung zu {host}:{port} erfolgreich!": {
+    "en": "Connection to {host}:{port} successful!",
+    "sr": "Povezivanje sa {host}:{port} je uspelo!",
+    "hr": "Povezivanje s {host}:{port} je uspjelo!",
+    "bs": "Povezivanje s {host}:{port} je uspjelo!",
+    "hu": "A kapcsolódás sikerült: {host}:{port}"
+  },
+  "Anmeldung fehlgeschlagen – Benutzername oder Passwort falsch.": {
+    "en": "Sign-in failed – wrong username or password.",
+    "sr": "Prijava nije uspela – pogrešno korisničko ime ili lozinka.",
+    "hr": "Prijava nije uspjela – pogrešno korisničko ime ili lozinka.",
+    "bs": "Prijava nije uspjela – pogrešno korisničko ime ili lozinka.",
+    "hu": "A bejelentkezés nem sikerült – hibás felhasználónév vagy jelszó."
+  },
+  "Verbindung fehlgeschlagen: {fehler}": {
+    "en": "Connection failed: {fehler}",
+    "sr": "Povezivanje nije uspelo: {fehler}",
+    "hr": "Povezivanje nije uspjelo: {fehler}",
+    "bs": "Povezivanje nije uspjelo: {fehler}",
+    "hu": "A kapcsolódás sikertelen: {fehler}"
+  },
+  "Welcome-Mail-Einstellungen gespeichert": {
+    "de": "Willkommens-Mail-Einstellungen gespeichert",
+    "en": "Welcome mail settings saved",
+    "sr": "Podešavanja pozdravnog mejla sačuvana",
+    "hr": "Postavke pozdravnog e-maila spremljene",
+    "bs": "Postavke e-maila dobrodošlice sačuvane",
+    "hu": "Az üdvözlő e-mail beállításai mentve"
+  },
+  "Test-Welcome-Mail an {email} gesendet": {
+    "de": "Willkommens-Mail testweise an {email} gesendet",
+    "en": "Test welcome mail sent to {email}",
+    "sr": "Probni pozdravni mejl je poslat na {email}",
+    "hr": "Testni pozdravni e-mail je poslan na {email}",
+    "bs": "Testni e-mail dobrodošlice je poslan na {email}",
+    "hu": "Teszt üdvözlő e-mail elküldve ide: {email}"
+  },
+  "Captcha-Einstellungen gespeichert": {
+    "en": "Captcha settings saved",
+    "sr": "Captcha podešavanja sačuvana",
+    "hr": "Captcha postavke spremljene",
+    "bs": "Captcha postavke sačuvane",
+    "hu": "Captcha-beállítások mentve"
+  },
+  "Captcha-Secret kann nicht entschlüsselt werden – bitte neu eintragen.": {
+    "en": "The captcha secret cannot be decrypted – please enter it again.",
+    "sr": "Captcha tajnu nije moguće dešifrovati – ponovo je unesite.",
+    "hr": "Captcha tajnu nije moguće dešifrirati – ponovno je unesite.",
+    "bs": "Captcha tajnu nije moguće dešifrovati – ponovo je unesite.",
+    "hu": "A captcha titkos kulcsa nem fejthető vissza – add meg újra."
+  },
+  "Unbekannter Provider. Erlaubt: {erlaubt}": {
+    "en": "Unknown provider. Allowed: {erlaubt}",
+    "sr": "Nepoznat provajder. Dozvoljeno: {erlaubt}",
+    "hr": "Nepoznat pružatelj. Dopušteno: {erlaubt}",
+    "bs": "Nepoznat pružalac. Dozvoljeno: {erlaubt}",
+    "hu": "Ismeretlen szolgáltató. Engedélyezett: {erlaubt}"
+  },
+  "Kein Captcha-Provider konfiguriert": {
+    "en": "No captcha provider configured",
+    "sr": "Nije podešen provajder captche",
+    "hr": "Nije konfiguriran pružatelj captche",
+    "bs": "Nije podešen pružalac captche",
+    "hu": "Nincs beállítva captcha-szolgáltató"
+  },
+  "Kein Secret-Key gespeichert": {
+    "en": "No secret key stored",
+    "sr": "Nije sačuvan secret key",
+    "hr": "Nije spremljen secret key",
+    "bs": "Nije sačuvan secret key",
+    "hu": "Nincs mentett secret key"
+  },
+  "Captcha-Konfiguration funktioniert": {
+    "en": "The captcha configuration works",
+    "sr": "Captcha konfiguracija radi",
+    "hr": "Captcha konfiguracija radi",
+    "bs": "Captcha konfiguracija radi",
+    "hu": "A captcha-konfiguráció működik"
+  },
+  "Captcha-Pruefung fehlgeschlagen": {
+    "de": "Captcha-Prüfung fehlgeschlagen.",
+    "en": "The captcha check failed.",
+    "sr": "Provera captche nije uspela.",
+    "hr": "Provjera captche nije uspjela.",
+    "bs": "Provjera captche nije uspjela.",
+    "hu": "A captcha ellenőrzése nem sikerült."
+  },
+  "Captcha-Dienst nicht erreichbar: Der Server kann den Captcha-Anbieter nicht erreichen (Netzwerk/DNS des Servers pruefen).": {
+    "de": "Captcha-Dienst nicht erreichbar: Der Server kann den Captcha-Anbieter nicht erreichen (Netzwerk/DNS des Servers prüfen).",
+    "en": "Captcha service unreachable: the server cannot reach the captcha provider (check the server's network/DNS).",
+    "sr": "Captcha servis nije dostupan: server ne može da dođe do provajdera captche (proverite mrežu/DNS servera).",
+    "hr": "Usluga captche nije dostupna: poslužitelj ne može doći do pružatelja captche (provjerite mrežu/DNS poslužitelja).",
+    "bs": "Captcha servis nije dostupan: server ne može doći do pružaoca captche (provjerite mrežu/DNS servera).",
+    "hu": "A captcha-szolgáltatás nem érhető el: a szerver nem éri el a captcha-szolgáltatót (ellenőrizd a szerver hálózatát/DNS-ét)."
+  },
+  "Captcha-Dienst antwortet nicht: Der Captcha-Anbieter hat nicht rechtzeitig geantwortet (Netzwerk/DNS des Servers pruefen).": {
+    "de": "Captcha-Dienst antwortet nicht: Der Captcha-Anbieter hat nicht rechtzeitig geantwortet (Netzwerk/DNS des Servers prüfen).",
+    "en": "Captcha service not responding: the captcha provider did not respond in time (check the server's network/DNS).",
+    "sr": "Captcha servis ne odgovara: provajder captche nije odgovorio na vreme (proverite mrežu/DNS servera).",
+    "hr": "Usluga captche ne odgovara: pružatelj captche nije odgovorio na vrijeme (provjerite mrežu/DNS poslužitelja).",
+    "bs": "Captcha servis ne odgovara: pružalac captche nije odgovorio na vrijeme (provjerite mrežu/DNS servera).",
+    "hu": "A captcha-szolgáltatás nem válaszol: a captcha-szolgáltató nem felelt időben (ellenőrizd a szerver hálózatát/DNS-ét)."
+  },
+  "Captcha-Dienst gestoert: Der Captcha-Anbieter hat mit HTTP {status} geantwortet.": {
+    "de": "Captcha-Dienst gestört: Der Captcha-Anbieter hat mit HTTP {status} geantwortet.",
+    "en": "Captcha service disrupted: the captcha provider responded with HTTP {status}.",
+    "sr": "Smetnje u captcha servisu: provajder captche je odgovorio sa HTTP {status}.",
+    "hr": "Smetnje u usluzi captche: pružatelj captche odgovorio je s HTTP {status}.",
+    "bs": "Smetnje u captcha servisu: pružalac captche je odgovorio sa HTTP {status}.",
+    "hu": "A captcha-szolgáltatás hibásan működik: a captcha-szolgáltató HTTP {status} választ adott."
+  },
+  "Captcha-Dienst gestoert: Der Captcha-Anbieter hat keine gueltige Antwort geliefert.": {
+    "de": "Captcha-Dienst gestört: Der Captcha-Anbieter hat keine gültige Antwort geliefert.",
+    "en": "Captcha service disrupted: the captcha provider did not return a valid response.",
+    "sr": "Smetnje u captcha servisu: provajder captche nije vratio ispravan odgovor.",
+    "hr": "Smetnje u usluzi captche: pružatelj captche nije vratio ispravan odgovor.",
+    "bs": "Smetnje u captcha servisu: pružalac captche nije vratio ispravan odgovor.",
+    "hu": "A captcha-szolgáltatás hibásan működik: a captcha-szolgáltató nem adott érvényes választ."
+  },
+  "Captcha konnte nicht geprueft werden (unerwarteter Fehler).": {
+    "de": "Das Captcha konnte nicht geprüft werden (unerwarteter Fehler).",
+    "en": "The captcha could not be checked (unexpected error).",
+    "sr": "Captcha nije mogla da se proveri (neočekivana greška).",
+    "hr": "Captchu nije bilo moguće provjeriti (neočekivana pogreška).",
+    "bs": "Captcha nije mogla biti provjerena (neočekivana greška).",
+    "hu": "A captchát nem sikerült ellenőrizni (váratlan hiba)."
+  },
+  "Captcha ist abgelaufen oder ungueltig - bitte nochmal probieren": {
+    "de": "Das Captcha ist abgelaufen oder ungültig – bitte noch einmal versuchen",
+    "en": "The captcha has expired or is invalid – please try again",
+    "sr": "Captcha je istekla ili nije ispravna – pokušajte ponovo",
+    "hr": "Captcha je istekla ili nije ispravna – pokušajte ponovno",
+    "bs": "Captcha je istekla ili nije ispravna – pokušajte ponovo",
+    "hu": "A captcha lejárt vagy érvénytelen – próbáld újra"
+  },
+  "Captcha-Token fehlt": {
+    "en": "The captcha token is missing",
+    "sr": "Nedostaje captcha token",
+    "hr": "Nedostaje captcha token",
+    "bs": "Nedostaje captcha token",
+    "hu": "Hiányzik a captcha-token"
+  },
+  "Captcha-Secret fehlt in den Einstellungen": {
+    "en": "The captcha secret is missing in the settings",
+    "sr": "Captcha tajna nedostaje u podešavanjima",
+    "hr": "Captcha tajna nedostaje u postavkama",
+    "bs": "Captcha tajna nedostaje u postavkama",
+    "hu": "A captcha titkos kulcsa hiányzik a beállításokból"
+  },
+  "Bitte den Administrator informieren.": {
+    "en": "Please inform the administrator.",
+    "sr": "Obavestite administratora.",
+    "hr": "Obavijestite administratora.",
+    "bs": "Obavijestite administratora.",
+    "hu": "Értesítsd a rendszergazdát."
+  },
+  "Bitte spaeter erneut versuchen oder den Administrator informieren.": {
+    "de": "Bitte später erneut versuchen oder den Administrator informieren.",
+    "en": "Please try again later or inform the administrator.",
+    "sr": "Pokušajte ponovo kasnije ili obavestite administratora.",
+    "hr": "Pokušajte ponovno kasnije ili obavijestite administratora.",
+    "bs": "Pokušajte ponovo kasnije ili obavijestite administratora.",
+    "hu": "Próbáld újra később, vagy értesítsd a rendszergazdát."
+  },
+  "Unbekannter Captcha-Provider: {provider!r}": {
+    "en": "Unknown captcha provider: {provider!r}",
+    "sr": "Nepoznat provajder captche: {provider!r}",
+    "hr": "Nepoznat pružatelj captche: {provider!r}",
+    "bs": "Nepoznat pružalac captche: {provider!r}",
+    "hu": "Ismeretlen captcha-szolgáltató: {provider!r}"
+  },
+  "Unbekannter Captcha-Provider: {provider}": {
+    "en": "Unknown captcha provider: {provider}",
+    "sr": "Nepoznat provajder captche: {provider}",
+    "hr": "Nepoznat pružatelj captche: {provider}",
+    "bs": "Nepoznat pružalac captche: {provider}",
+    "hu": "Ismeretlen captcha-szolgáltató: {provider}"
+  },
+  "{meldung} Details: {detail}": {
+    "en": "{meldung} Details: {detail}",
+    "sr": "{meldung} Detalji: {detail}",
+    "hr": "{meldung} Pojedinosti: {detail}",
+    "bs": "{meldung} Detalji: {detail}",
+    "hu": "{meldung} Részletek: {detail}"
+  },
+  "{host}: Namensaufloesung fehlgeschlagen ({fehler})": {
+    "de": "{host}: Namensauflösung fehlgeschlagen ({fehler})",
+    "en": "{host}: name resolution failed ({fehler})",
+    "sr": "{host}: razrešavanje imena nije uspelo ({fehler})",
+    "hr": "{host}: razrješavanje naziva nije uspjelo ({fehler})",
+    "bs": "{host}: razrješavanje imena nije uspjelo ({fehler})",
+    "hu": "{host}: a névfeloldás nem sikerült ({fehler})"
+  },
+  "{host}: keine Antwort innerhalb von {sekunden:g} s ({typ})": {
+    "en": "{host}: no response within {sekunden:g} s ({typ})",
+    "sr": "{host}: nema odgovora u roku od {sekunden:g} s ({typ})",
+    "hr": "{host}: nema odgovora unutar {sekunden:g} s ({typ})",
+    "bs": "{host}: nema odgovora u roku od {sekunden:g} s ({typ})",
+    "hu": "{host}: nem érkezett válasz {sekunden:g} másodpercen belül ({typ})"
+  },
+  "{host}: HTTP {status}, Antwort ist kein JSON-Objekt ({typ})": {
+    "en": "{host}: HTTP {status}, the response is not a JSON object ({typ})",
+    "sr": "{host}: HTTP {status}, odgovor nije JSON objekat ({typ})",
+    "hr": "{host}: HTTP {status}, odgovor nije JSON objekt ({typ})",
+    "bs": "{host}: HTTP {status}, odgovor nije JSON objekat ({typ})",
+    "hu": "{host}: HTTP {status}, a válasz nem JSON-objektum ({typ})"
+  },
+  "Fehlercodes des Anbieters: {codes}": {
+    "en": "Provider error codes: {codes}",
+    "sr": "Kodovi grešaka provajdera: {codes}",
+    "hr": "Kodovi pogrešaka pružatelja: {codes}",
+    "bs": "Kodovi grešaka pružaoca: {codes}",
+    "hu": "A szolgáltató hibakódjai: {codes}"
+  },
+  "DynDNS-Einstellungen gespeichert": {
+    "en": "DynDNS settings saved",
+    "sr": "DynDNS podešavanja su sačuvana",
+    "hr": "DynDNS postavke su spremljene",
+    "bs": "DynDNS postavke su sačuvane",
+    "hu": "DynDNS-beállítások elmentve"
+  },
+  "PTR-Einstellungen gespeichert": {
+    "en": "PTR settings saved",
+    "sr": "PTR podešavanja su sačuvana",
+    "hr": "PTR postavke su spremljene",
+    "bs": "PTR postavke su sačuvane",
+    "hu": "PTR-beállítások elmentve"
+  },
+  "LUA-Einstellungen gespeichert": {
+    "en": "LUA settings saved",
+    "sr": "LUA podešavanja su sačuvana",
+    "hr": "LUA postavke su spremljene",
+    "bs": "LUA postavke su sačuvane",
+    "hu": "LUA-beállítások mentve"
+  },
+  "Metriken werden über die Umgebungsvariable METRICS_TOKEN gesteuert.": {
+    "en": "Metrics are controlled by the environment variable METRICS_TOKEN.",
+    "sr": "Metrikama se upravlja preko promenljive okruženja METRICS_TOKEN.",
+    "hr": "Metrikama se upravlja putem varijable okruženja METRICS_TOKEN.",
+    "bs": "Metrikama se upravlja preko varijable okruženja METRICS_TOKEN.",
+    "hu": "A metrikákat a METRICS_TOKEN környezeti változó vezérli."
+  },
+  "METRICS_TOKEN ist gesetzt – der Token wird über die Umgebung verwaltet.": {
+    "en": "METRICS_TOKEN is set – the token is managed via the environment.",
+    "sr": "METRICS_TOKEN je postavljen – tokenom se upravlja preko okruženja.",
+    "hr": "METRICS_TOKEN je postavljen – tokenom se upravlja putem okruženja.",
+    "bs": "METRICS_TOKEN je postavljen – tokenom se upravlja preko okruženja.",
+    "hu": "A METRICS_TOKEN be van állítva – a token csak a környezeti változóval módosítható."
+  },
+  "Bitte zuerst einen Scrape-Token erzeugen.": {
+    "en": "Please generate a scrape token first.",
+    "sr": "Prvo generišite scrape token.",
+    "hr": "Najprije generirajte scrape token.",
+    "bs": "Prvo generišite scrape token.",
+    "hu": "Előbb hozz létre egy scrape-tokent."
+  },
+  "Es ist kein Scrape-Token gespeichert.": {
+    "en": "No scrape token is stored.",
+    "sr": "Nijedan scrape token nije sačuvan.",
+    "hr": "Nijedan scrape token nije spremljen.",
+    "bs": "Nijedan scrape token nije sačuvan.",
+    "hu": "Nincs mentett scrape-token."
+  },
+  "Scrape-Token gelöscht, /metrics deaktiviert.": {
+    "en": "Scrape token deleted, /metrics disabled.",
+    "sr": "Scrape token je obrisan, /metrics je isključen.",
+    "hr": "Scrape token je izbrisan, /metrics je isključen.",
+    "bs": "Scrape token je obrisan, /metrics je isključen.",
+    "hu": "Scrape-token törölve, a /metrics kikapcsolva."
+  },
+  "Dieser Token wird nur jetzt angezeigt.": {
+    "en": "This token is shown only now.",
+    "sr": "Ovaj token se prikazuje samo sada.",
+    "hr": "Ovaj token prikazuje se samo sada.",
+    "bs": "Ovaj token se prikazuje samo sada.",
+    "hu": "Ez a token csak most jelenik meg."
+  },
+  "Vorlage nicht gefunden": {
+    "en": "Template not found",
+    "sr": "Šablon nije pronađen",
+    "hr": "Predložak nije pronađen",
+    "bs": "Šablon nije pronađen",
+    "hu": "A sablon nem található"
+  },
+  "Vorlage '{name}' existiert bereits": {
+    "de": "Vorlage „{name}“ existiert bereits",
+    "en": "Template “{name}” already exists",
+    "sr": "Šablon „{name}“ već postoji",
+    "hr": "Predložak „{name}” već postoji",
+    "bs": "Šablon „{name}“ već postoji",
+    "hu": "Már létezik „{name}” nevű sablon"
+  },
+  "Vorlage '{name}' erstellt": {
+    "de": "Vorlage „{name}“ erstellt",
+    "en": "Template “{name}” created",
+    "sr": "Šablon „{name}“ je kreiran",
+    "hr": "Predložak „{name}” je stvoren",
+    "bs": "Šablon „{name}“ je kreiran",
+    "hu": "Sablon létrehozva: „{name}”"
+  },
+  "Vorlage '{name}' aktualisiert": {
+    "de": "Vorlage „{name}“ aktualisiert",
+    "en": "Template “{name}” updated",
+    "sr": "Šablon „{name}“ je ažuriran",
+    "hr": "Predložak „{name}” je ažuriran",
+    "bs": "Šablon „{name}“ je ažuriran",
+    "hu": "Sablon frissítve: „{name}”"
+  },
+  "Vorlage '{name}' gelöscht": {
+    "de": "Vorlage „{name}“ gelöscht",
+    "en": "Template “{name}” deleted",
+    "sr": "Šablon „{name}“ je obrisan",
+    "hr": "Predložak „{name}” je izbrisan",
+    "bs": "Šablon „{name}“ je obrisan",
+    "hu": "Sablon törölve: „{name}”"
+  }
+}

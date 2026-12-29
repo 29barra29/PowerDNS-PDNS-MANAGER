@@ -9,6 +9,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.i18n import M, Text
+
 TypeLit = Literal["A", "AAAA"]
 TYPE_ORDER = ("A", "AAAA")
 
@@ -52,9 +54,9 @@ class DynDnsHostResult(BaseModel):
     result: str  # good|nochg|nohost|notfqdn|badip|dnserr|911
     ips: list[str] = Field(default_factory=list)
     changes: list[DynDnsChange] = Field(default_factory=list)
-    fanout: Optional[dict[str, str]] = None
+    fanout: Optional[dict[str, Text]] = None
     ptr: Optional[list[dict]] = None
-    detail: Optional[str] = None
+    detail: Optional[Text] = None
     repair: Optional[bool] = None  # True: nur veraltete Peer-Server nachgezogen [D5]
 
 
@@ -85,7 +87,7 @@ class DynDnsTokenCreate(BaseModel):
     def _hostnames_len(cls, v):
         for h in v:
             if len(str(h)) > 255:
-                raise ValueError("Hostname zu lang")
+                raise ValueError(M("Hostname zu lang"))
         return v
 
 
@@ -107,7 +109,7 @@ class DynDnsTokenUpdate(BaseModel):
     def _hostnames_len(cls, v):
         for h in v or []:
             if len(str(h)) > 255:
-                raise ValueError("Hostname zu lang")
+                raise ValueError(M("Hostname zu lang"))
         return v
 
 
@@ -150,4 +152,4 @@ class PtrLookupResponse(BaseModel):
     current: Optional[list[str]] = None  # nur mit Leserecht auf die Reverse-Zone
     would: Optional[Literal["set", "unchanged", "conflict"]] = None  # nur mit name + Schreibrecht
     classless_zone: Optional[str] = None  # nur mit Leserecht auf diese Zone [S5]
-    detail: Optional[str] = None
+    detail: Optional[Text] = None

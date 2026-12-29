@@ -37,6 +37,7 @@ from app.core.auth import set_auth_context
 from app.core.timeutil import iso_utc
 from app.core.client_ip import get_client_ip
 from app.core.database import DbWrite
+from app.i18n import M
 from app.models.models import AcmeToken
 from app.services import acme as acme_service
 
@@ -72,7 +73,7 @@ async def _require_token(
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Bearer-Token fehlt",
+            detail=M("Bearer-Token fehlt"),
             headers={"WWW-Authenticate": "Bearer"},
         )
     plaintext = authorization[7:].strip()
@@ -81,7 +82,7 @@ async def _require_token(
     if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Ungueltiger oder deaktivierter Token",
+            detail=M("Ungueltiger oder deaktivierter Token"),
             headers={"WWW-Authenticate": "Bearer"},
         )
     set_auth_context(request, "acme_token", None, None, client_ip=client_ip)

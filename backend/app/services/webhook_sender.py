@@ -30,6 +30,7 @@ from urllib.parse import urlparse
 import httpx
 
 from app.core.config import settings
+from app.i18n import M, N
 from app.services import webhook_service
 
 logger = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ class SendResult:
     ok: bool
     status_code: Optional[int]
     error_code: Optional[str]  # None bei ok
-    error: Optional[str]  # deutscher Text ohne URL/Userinfo
+    error: Optional[str]  # Text ohne URL/Userinfo (Msg; gespeichert wird Deutsch)
     excerpt: Optional[str]  # <= 1024 Zeichen, Steuerzeichen entfernt
     duration_ms: int
     permanent: bool = False  # sofort dead (kein weiterer Versuch)
@@ -118,7 +119,7 @@ def safe_error(prefix: str, exc: Optional[BaseException] = None, *urls: str) -> 
 
     Jede URL im Text wird durch ihren Host ersetzt; bekannte URLs (Ziel, gepinnte Ziele) zusaetzlich direkt.
     """
-    text = prefix if exc is None else f"{prefix} ({type(exc).__name__})"
+    text = prefix if exc is None else N("{text} ({typ})", text=prefix, typ=type(exc).__name__)
     detail = ""
     if exc is not None:
         try:
@@ -132,7 +133,8 @@ def safe_error(prefix: str, exc: Optional[BaseException] = None, *urls: str) -> 
         detail = _USERINFO_IN_TEXT.sub("", detail)
         detail = _CONTROL_CHARS.sub("", detail).strip()
         if detail:
-            text = f"{text}: {detail}"
+            # vorher kuerzen: gleicher Text wie text[:MAX_ERROR_TEXT], die Meldung bleibt aber uebersetzbar
+            text = N("{text}: {detail}", text=text, detail=detail[:max(0, MAX_ERROR_TEXT - len(text) - 2)])
     return text[:MAX_ERROR_TEXT]
 
 
@@ -191,11 +193,12 @@ def classify(code: int, excerpt: Optional[str], t0: float, retry_after: Optional
     if 200 <= code <= 299:
         return _result(True, code, None, None, excerpt, t0)
     if code == 410:
-        return _result(False, code, "gone", "Empfänger meldet „Gone“ (HTTP 410) – Zustellung endgültig aufgegeben",
-                       excerpt, t0, permanent=True)
+        return _result(False, code, "gone",
+                       M("Empfänger meldet „Gone“ (HTTP 410) – Zustellung endgültig aufgegeben"), excerpt, t0, permanent=True)
     if 300 <= code <= 399:
-        return _result(False, code, "redirect", f"Weiterleitung (HTTP {code}) wird nicht verfolgt", excerpt, t0)
-    return _result(False, code, "http_status", f"HTTP {code}", excerpt, t0,
+        return _result(False, code, "redirect", M("Weiterleitung (HTTP {code}) wird nicht verfolgt", code=code),
+                       excerpt, t0)
+    return _result(False, code, "http_status", N("HTTP {code}", code=code), excerpt, t0,
                    retry_after=retry_after if code in (429, 503) else None)
 
 
@@ -206,20 +209,21 @@ async def _send(url: str, body: bytes, headers: dict[str, str], t0: float) -> Se
     except ValueError:
         scheme_ok = False
     if not scheme_ok:
-        return _result(False, None, "invalid_url", "Ungültige Ziel-URL (nur http:// oder https:// erlaubt)",
+        return _result(False, None, "invalid_url", M("Ungültige Ziel-URL (nur http:// oder https:// erlaubt)"),
                        None, t0, permanent=True)
     host = _url_host_safe(url)
     try:
         targets = await asyncio.to_thread(webhook_service.pin_webhook_targets, url)
     except webhook_service.WebhookTargetBlocked:
-        return _result(False, None, "ssrf_blocked", "Ziel blockiert: private/interne Adresse (SSRF-Schutz)",
+        return _result(False, None, "ssrf_blocked", M("Ziel blockiert: private/interne Adresse (SSRF-Schutz)"),
                        None, t0, permanent=True)
     except webhook_service.WebhookResolveError:
-        return _result(False, None, "dns_error", f"Host nicht auflösbar: {host}", None, t0)
+        return _result(False, None, "dns_error", M("Host nicht auflösbar: {host}", host=host), None, t0)
     except ValueError:
-        return _result(False, None, "invalid_url", f"Ungültiger Ziel-Host: {host}", None, t0, permanent=True)
+        return _result(False, None, "invalid_url", M("Ungültiger Ziel-Host: {host}", host=host), None, t0,
+                       permanent=True)
     if not targets:
-        return _result(False, None, "dns_error", f"Host nicht auflösbar: {host}", None, t0)
+        return _result(False, None, "dns_error", M("Host nicht auflösbar: {host}", host=host), None, t0)
 
     pinned = [t[0] for t in targets]
     code: Optional[int] = None
@@ -241,16 +245,17 @@ async def _send(url: str, body: bytes, headers: dict[str, str], t0: float) -> Se
             except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
                 if idx + 1 < len(targets):
                     continue  # naechste gepruefte Adresse (z. B. IPv6 -> IPv4)
-                prefix = "Verbindungsaufbau fehlgeschlagen" if isinstance(exc, httpx.ConnectError) \
-                    else "Zeitüberschreitung beim Verbindungsaufbau"
+                prefix = M("Verbindungsaufbau fehlgeschlagen") if isinstance(exc, httpx.ConnectError) \
+                    else M("Zeitüberschreitung beim Verbindungsaufbau")
                 return _result(False, None, "connect_error", safe_error(prefix, exc, url, *pinned), None, t0)
             except httpx.TimeoutException as exc:
-                return _result(False, None, "timeout", safe_error("Zeitüberschreitung", exc, url, *pinned), None, t0)
-            except httpx.HTTPError as exc:
-                return _result(False, None, "connect_error", safe_error("Übertragungsfehler", exc, url, *pinned),
+                return _result(False, None, "timeout", safe_error(M("Zeitüberschreitung"), exc, url, *pinned),
                                None, t0)
+            except httpx.HTTPError as exc:
+                return _result(False, None, "connect_error",
+                               safe_error(M("Übertragungsfehler"), exc, url, *pinned), None, t0)
     if code is None:  # pragma: no cover - Schleife endet immer mit break oder return
-        return _result(False, None, "internal_error", "Kein Ergebnis", None, t0)
+        return _result(False, None, "internal_error", M("Kein Ergebnis"), None, t0)
     return classify(code, excerpt, t0, retry_after)
 
 
@@ -260,7 +265,8 @@ async def send_delivery(*, url: str, body: bytes, headers: dict[str, str]) -> Se
     try:
         return await asyncio.wait_for(_send(url, body, headers, t0), TOTAL_TIMEOUT)
     except asyncio.TimeoutError:
-        return _result(False, None, "total_timeout", f"Gesamtzeit von {TOTAL_TIMEOUT:g} s überschritten", None, t0)
+        return _result(False, None, "total_timeout",
+                       M("Gesamtzeit von {sekunden:g} s überschritten", sekunden=TOTAL_TIMEOUT), None, t0)
     except asyncio.CancelledError:
         raise
     except Exception as exc:  # noqa: BLE001 - ein Versuch darf den Worker nie abbrechen
@@ -268,5 +274,5 @@ async def send_delivery(*, url: str, body: bytes, headers: dict[str, str]) -> Se
         # mit Pfad-Token enthalten (L8). Typ, Host und die Code-Stelle reichen fuer die Diagnose.
         logger.error("Webhook-Versand an %s: unerwarteter Fehler (%s bei %s)", _url_host_safe(url),
                      type(exc).__name__, _origin_of(exc))
-        return _result(False, None, "internal_error", f"Interner Fehler beim Versand ({type(exc).__name__})",
-                       None, t0)
+        return _result(False, None, "internal_error",
+                       M("Interner Fehler beim Versand ({typ})", typ=type(exc).__name__), None, t0)

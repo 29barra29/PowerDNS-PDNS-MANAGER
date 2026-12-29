@@ -39,6 +39,7 @@ from app.core.secret_mask import (
     pick_targets,
     secret_input_action,
 )
+from app.i18n import M, current_language
 from app.models.models import User, ServerConfig
 from app.services import zone_index
 from app.services.system_settings import get_settings, set_settings
@@ -83,13 +84,13 @@ class AppInfoUpdate(BaseModel):
         if not v:
             return ""  # leeren (nicht None: None hiesse "nicht aendern")
         if any(c in v for c in ("\r", "\n", "\t", " ")):
-            raise ValueError("Basis-URL darf keine Leer-/Steuerzeichen enthalten")
+            raise ValueError(M("Basis-URL darf keine Leer-/Steuerzeichen enthalten"))
         try:
             parsed = urlparse(v)
         except Exception:
-            raise ValueError("Ungültige Basis-URL")
+            raise ValueError(M("Ungültige Basis-URL"))
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            raise ValueError("Basis-URL muss http(s)://host[:port] enthalten")
+            raise ValueError(M("Basis-URL muss http(s)://host[:port] enthalten"))
         return v
 
 
@@ -212,7 +213,7 @@ async def update_app_info(
     old = await get_settings(db, values.keys())
     changed = sorted(key for key, val in values.items() if (old.get(key) or "") != val)
     if not changed:
-        return {"message": "Einstellungen aktualisiert"}
+        return {"message": M("Einstellungen aktualisiert")}
     await set_settings(db, {key: values[key] for key in changed})
 
     removed = 0
@@ -222,7 +223,7 @@ async def update_app_info(
 
     await write_audit(db, "APP_INFO_UPDATE", "settings", "app-info", user_id=admin.id,
                       details={"changed": changed, "logo_files_removed": removed})
-    return {"message": "Einstellungen aktualisiert"}
+    return {"message": M("Einstellungen aktualisiert")}
 
 
 def _detect_image_ext(blob: bytes) -> str | None:
@@ -248,11 +249,11 @@ async def upload_app_logo(
     """Upload custom logo for login/setup pages (admin only)."""
     content = await file.read()
     if len(content) > 2 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Logo ist zu groß (max. 2 MB)")
+        raise HTTPException(status_code=400, detail=M("Logo ist zu groß (max. 2 MB)"))
 
     ext = _detect_image_ext(content)
     if not ext:
-        raise HTTPException(status_code=400, detail="Nur PNG, JPG, WEBP oder SVG erlaubt")
+        raise HTTPException(status_code=400, detail=M("Nur PNG, JPG, WEBP oder SVG erlaubt"))
 
     uploads_dir = _uploads_dir()
     uploads_dir.mkdir(parents=True, exist_ok=True)
@@ -268,7 +269,7 @@ async def upload_app_logo(
                       details={"ext": ext, "bytes": len(content)})
     logger.info("Logo hochgeladen von Admin '%s' (%s, %d Bytes)", admin.username, ext, len(content))
 
-    return {"message": "Logo hochgeladen", "app_logo_url": logo_url}
+    return {"message": M("Logo hochgeladen"), "app_logo_url": logo_url}
 
 # ========================
 # Schemas
@@ -300,12 +301,12 @@ class TestConnectionRequest(BaseModel):
 # ========================
 # Server Configuration CRUD
 # ========================
-REVEAL_UNREADABLE_DETAIL = (
+REVEAL_UNREADABLE_DETAIL = M(
     "Der API-Key dieses Servers kann nicht entschlüsselt werden (Schlüssel fehlt oder passt nicht). "
     "Bitte den API-Key neu eintragen."
 )
-REVEAL_EMPTY_DETAIL = "Für diesen Server ist kein API-Key gespeichert."
-REVEAL_AUDIT_FAILED_DETAIL = "Audit-Eintrag konnte nicht geschrieben werden – der API-Key wird nicht angezeigt."
+REVEAL_EMPTY_DETAIL = M("Für diesen Server ist kein API-Key gespeichert.")
+REVEAL_AUDIT_FAILED_DETAIL = M("Audit-Eintrag konnte nicht geschrieben werden – der API-Key wird nicht angezeigt.")
 
 
 def _api_key_status(cfg: ServerConfig) -> str:
@@ -400,7 +401,7 @@ async def add_server_config(
     # Check name unique
     result = await db.execute(select(ServerConfig).where(ServerConfig.name == data.name))
     if result.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail=f"Server '{data.name}' existiert bereits")
+        raise HTTPException(status_code=400, detail=M("Server '{name}' existiert bereits", name=data.name))
     
     cfg = ServerConfig(
         name=data.name,
@@ -421,7 +422,7 @@ async def add_server_config(
     logger.info(f"Server config '{data.name}' added by admin '{admin.username}'")
     await write_audit(db, "SERVER_CREATE", "server_config", cfg.name, user_id=admin.id, server_name=cfg.name,
                       details={"url": cfg.url, "allow_writes": bool(cfg.allow_writes)})
-    return {"message": f"Server '{data.name}' hinzugefuegt", "id": cfg.id}
+    return {"message": M("Server '{name}' hinzugefuegt", name=data.name), "id": cfg.id}
 
 
 @router.put("/servers/{server_id}")
@@ -435,7 +436,7 @@ async def update_server_config(
     result = await db.execute(select(ServerConfig).where(ServerConfig.id == server_id))
     cfg = result.scalar_one_or_none()
     if not cfg:
-        raise HTTPException(status_code=404, detail="Server-Konfiguration nicht gefunden")
+        raise HTTPException(status_code=404, detail=M("Server-Konfiguration nicht gefunden"))
     
     # Neuer Key nur bei echtem Wert: leer/whitespace oder die Maske = Bestand behalten (verhindert, dass das
     # Frontend beim Speichern einer Edit-Form ohne Reveal den Key loescht oder die Maske als Key speichert).
@@ -475,7 +476,7 @@ async def update_server_config(
                for k in before if before[k] != getattr(cfg, k)}
     await write_audit(db, "SERVER_UPDATE", "server_config", cfg.name, user_id=admin.id, server_name=cfg.name,
                       details={"changed": changed})
-    return {"message": f"Server '{cfg.name}' aktualisiert"}
+    return {"message": M("Server '{name}' aktualisiert", name=cfg.name)}
 
 
 @router.delete("/servers/{server_id}")
@@ -488,7 +489,7 @@ async def delete_server_config(
     result = await db.execute(select(ServerConfig).where(ServerConfig.id == server_id))
     cfg = result.scalar_one_or_none()
     if not cfg:
-        raise HTTPException(status_code=404, detail="Server-Konfiguration nicht gefunden")
+        raise HTTPException(status_code=404, detail=M("Server-Konfiguration nicht gefunden"))
     
     server_name = cfg.name
     
@@ -501,7 +502,7 @@ async def delete_server_config(
     
     logger.info(f"Server config '{server_name}' deleted by admin '{admin.username}'")
     await write_audit(db, "SERVER_DELETE", "server_config", server_name, user_id=admin.id, server_name=server_name)
-    return {"message": f"Server '{server_name}' geloescht"}
+    return {"message": M("Server '{name}' geloescht", name=server_name)}
 
 
 @router.get("/servers/{server_id}/api-key")
@@ -518,7 +519,7 @@ async def reveal_server_api_key(
     result = await db.execute(select(ServerConfig).where(ServerConfig.id == server_id))
     cfg = result.scalar_one_or_none()
     if not cfg:
-        raise HTTPException(status_code=404, detail="Server-Konfiguration nicht gefunden")
+        raise HTTPException(status_code=404, detail=M("Server-Konfiguration nicht gefunden"))
 
     if is_unreadable(cfg.api_key):
         # Fehler-Audit (eigene Session, ueberlebt den Rollback der Request-Session)
@@ -564,19 +565,19 @@ async def test_connection(
             if response.status_code == 401:
                 return {
                     "success": False,
-                    "error": "API-Key ungueltig (401 Unauthorized)",
+                    "error": M("API-Key ungueltig (401 Unauthorized)"),
                 }
             
             if response.status_code == 403:
                 return {
                     "success": False,
-                    "error": "Zugriff verweigert (403 Forbidden)",
+                    "error": M("Zugriff verweigert (403 Forbidden)"),
                 }
             
             if response.status_code >= 400:
                 return {
                     "success": False,
-                    "error": f"Server-Fehler: HTTP {response.status_code}",
+                    "error": M("Server-Fehler: HTTP {status}", status=response.status_code),
                 }
             
             info = response.json()
@@ -591,7 +592,7 @@ async def test_connection(
             return {
                 "success": True,
                 "server_info": {
-                    "version": info.get("version", "unbekannt"),
+                    "version": info.get("version", M("nicht angegeben")),
                     "type": info.get("type", ""),
                     "daemon_type": info.get("daemon_type", ""),
                     "zone_count": zone_count,
@@ -600,17 +601,17 @@ async def test_connection(
     except httpx.ConnectError:
         return {
             "success": False,
-            "error": f"Verbindung zu {url} fehlgeschlagen. Ist der Server erreichbar?",
+            "error": M("Verbindung zu {url} fehlgeschlagen. Ist der Server erreichbar?", url=url),
         }
     except httpx.TimeoutException:
         return {
             "success": False,
-            "error": f"Zeitueberschreitung bei {url}. Server antwortet nicht.",
+            "error": M("Zeitueberschreitung bei {url}. Server antwortet nicht.", url=url),
         }
     except Exception as e:
         return {
             "success": False,
-            "error": f"Unbekannter Fehler: {str(e)}",
+            "error": M("Unbekannter Fehler: {fehler}", fehler=e),
         }
 
 
@@ -618,9 +619,6 @@ async def test_connection(
 # SMTP Settings
 # ========================
 SMTP_TARGETS = tuple(f for f in SMTP_TARGET_FIELDS if f in ("host", "port", "username", "encryption"))
-SMTP_PASSWORD_UNREADABLE_ERROR = (
-    "SMTP-Passwort kann nicht entschlüsselt werden – bitte unter Einstellungen → SMTP neu eintragen."
-)
 _SECRET_STATE = {"keep": "kept", "clear": "cleared", "set": "set"}
 
 
@@ -723,7 +721,7 @@ async def update_smtp_settings(
     details["password_changed"] = state
     await write_audit(db, "SMTP_UPDATE", "settings", "smtp", user_id=admin.id, details=details)
 
-    return {"message": "SMTP-Einstellungen gespeichert"}
+    return {"message": M("SMTP-Einstellungen gespeichert")}
 
 
 @router.post("/smtp/test")
@@ -783,9 +781,10 @@ async def send_test_email(
 
     try:
         await run_in_threadpool(send_email, smtp_settings, data.to_email, subject, body_html, body_text)
-        msg_de = f"Test-E-Mail an {data.to_email} gesendet!"
-        msg_en = f"Test email sent to {data.to_email}!"
-        result = {"success": True, "message": msg_de if lang == "de" else msg_en}
+        message = M("Test-E-Mail an {email} gesendet!", email=data.to_email)
+        if current_language() is None and lang != "de":
+            message = message.render("en")  # ohne X-UI-Language wie bisher: Sprache des Profils (nur de/en)
+        result = {"success": True, "message": message}
     except Exception as e:
         result = {"success": False, "error": str(e)}
     await _audit_smtp_test(db, admin, smtp_settings, result, kind="email", unsaved=False)
@@ -795,7 +794,7 @@ async def send_test_email(
 # ========================
 # Captcha Settings
 # ========================
-CAPTCHA_SECRET_UNREADABLE_ERROR = "Captcha-Secret kann nicht entschlüsselt werden – bitte neu eintragen."
+CAPTCHA_SECRET_UNREADABLE_ERROR = M("Captcha-Secret kann nicht entschlüsselt werden – bitte neu eintragen.")
 
 
 class CaptchaSettings(BaseModel):
@@ -811,7 +810,7 @@ class CaptchaSettings(BaseModel):
         from app.services.captcha import PROVIDERS
         v = (v or "none").strip().lower()
         if v not in PROVIDERS:
-            raise ValueError(f"Unbekannter Provider. Erlaubt: {sorted(PROVIDERS)}")
+            raise ValueError(M("Unbekannter Provider. Erlaubt: {erlaubt}", erlaubt=sorted(PROVIDERS)))
         return v
 
 
@@ -862,7 +861,7 @@ async def update_captcha_settings(
         "site_key_set": bool((data.site_key or "").strip()),
         "secret_key_changed": state,
     })
-    return {"message": "Captcha-Einstellungen gespeichert"}
+    return {"message": M("Captcha-Einstellungen gespeichert")}
 
 
 class CaptchaTestRequest(BaseModel):
@@ -885,11 +884,11 @@ async def test_captcha(
 
     s = await _get(db)
     if s["provider"] == PROVIDER_NONE:
-        return {"success": False, "error": "Kein Captcha-Provider konfiguriert"}
+        return {"success": False, "error": M("Kein Captcha-Provider konfiguriert")}
     if s["secret_unreadable"]:
         return {"success": False, "error": CAPTCHA_SECRET_UNREADABLE_ERROR}
     if not s["secret_key"]:
-        return {"success": False, "error": "Kein Secret-Key gespeichert"}
+        return {"success": False, "error": M("Kein Secret-Key gespeichert")}
 
     ok, error = await verify_captcha_token(
         provider=s["provider"],
@@ -897,8 +896,8 @@ async def test_captcha(
         token=data.token,
     )
     if ok:
-        return {"success": True, "message": "Captcha-Konfiguration funktioniert"}
-    return {"success": False, "error": error or "Captcha-Pruefung fehlgeschlagen"}
+        return {"success": True, "message": M("Captcha-Konfiguration funktioniert")}
+    return {"success": False, "error": error or M("Captcha-Pruefung fehlgeschlagen")}
 
 
 # ========================
@@ -956,7 +955,7 @@ async def update_welcome_email_settings(
             body = d_body
 
     await _save(db, enabled=data.enabled, subject=subject, body=body)
-    return {"message": "Welcome-Mail-Einstellungen gespeichert"}
+    return {"message": M("Welcome-Mail-Einstellungen gespeichert")}
 
 
 @router.post("/welcome-email/test")
@@ -996,7 +995,7 @@ async def send_welcome_test_email(
 
     try:
         await run_in_threadpool(send_email, smtp_settings, data.to_email, subject, body_html, body_text)
-        return {"success": True, "message": f"Test-Welcome-Mail an {data.to_email} gesendet"}
+        return {"success": True, "message": M("Test-Welcome-Mail an {email} gesendet", email=data.to_email)}
     except Exception as e:
         return {"success": False, "error": str(e)}
 
@@ -1061,7 +1060,7 @@ async def create_acme_token(
     return {
         "token": _serialize_acme_token(row),
         "plaintext_token": plaintext,  # NUR HIER, einmalig
-        "warning": "Dieser Token wird kein zweites Mal angezeigt - jetzt sicher abspeichern.",
+        "warning": M("Dieser Token wird kein zweites Mal angezeigt - jetzt sicher abspeichern."),
     }
 
 
@@ -1075,8 +1074,8 @@ async def delete_acme_token(
     from app.services import acme as acme_service
     ok = await acme_service.delete_token(db, token_id)
     if not ok:
-        raise HTTPException(status_code=404, detail="Token nicht gefunden")
+        raise HTTPException(status_code=404, detail=M("Token nicht gefunden"))
     await write_audit(db, "ACME_TOKEN_DELETE", "acme_token", str(token_id), user_id=admin.id,
                       details={"token_id": token_id})
-    return {"message": "Token geloescht"}
+    return {"message": M("Token geloescht")}
 

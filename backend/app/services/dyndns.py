@@ -47,6 +47,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import has_zone_access
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.timeutil import iso_utc, utcnow
+from app.i18n import M
 from app.models.models import DynDnsToken, User
 from app.services import fanout, ptr, zone_index
 from app.services.acme import find_matching_zone
@@ -104,16 +105,16 @@ _failure_audited: dict[tuple, float] = {}
 _LABEL_RE = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)$")
 _PLACEHOLDER_RE = re.compile(r"^<[^>]*>$")
 
-# Texte (deutsch, F9 3.3)
-MSG_NOT_IN_SCOPE = "Hostname nicht im Token-Scope"
-MSG_NO_ZONE = "Keine vom Panel verwaltete Zone fuer {h}"
-MSG_NO_WRITE_ZONE = "Kein Schreibrecht auf Zone {z}"
-MSG_NO_WRITE_HOST = "Kein Schreibrecht auf die Zone dieses Hostnamens"
-MSG_PDNS_REJECTED = "PowerDNS hat die Aenderung abgelehnt: {d}"
-MSG_CNAME = "Am Namen existiert ein CNAME – A/AAAA nicht moeglich"
-MSG_UNREACHABLE = "PowerDNS nicht erreichbar"
-MSG_NO_TYPE = "Keine IP-Adresse eines erlaubten Typs (A/AAAA) angegeben"
-MSG_INVALID_HOST = "Kein gueltiger Hostname angegeben"
+# Texte (F9 3.3); nur die JSON-Antwort wird uebersetzt, Audit und Textprotokoll nicht
+MSG_NOT_IN_SCOPE = M("Hostname nicht im Token-Scope")
+MSG_NO_ZONE = M("Keine vom Panel verwaltete Zone fuer {h}")
+MSG_NO_WRITE_ZONE = M("Kein Schreibrecht auf Zone {z}")
+MSG_NO_WRITE_HOST = M("Kein Schreibrecht auf die Zone dieses Hostnamens")
+MSG_PDNS_REJECTED = M("PowerDNS hat die Aenderung abgelehnt: {d}")
+MSG_CNAME = M("Am Namen existiert ein CNAME – A/AAAA nicht moeglich")
+MSG_UNREACHABLE = M("PowerDNS nicht erreichbar")
+MSG_NO_TYPE = M("Keine IP-Adresse eines erlaubten Typs (A/AAAA) angegeben")
+MSG_INVALID_HOST = M("Kein gueltiger Hostname angegeben")
 
 
 def reset_state_for_tests() -> None:
@@ -257,13 +258,13 @@ def check_ip_allowed(ip, *, allow_private: bool) -> None:
     Scope-ID; private Netze (RFC 1918, CGNAT, ULA) nur mit ``allow_private``."""
     text = str(ip)
     if isinstance(ip, IPv6Address) and ip.scope_id:
-        raise DynDnsError("badip", f"IP-Adresse {text} ist nicht erlaubt")
+        raise DynDnsError("badip", M("IP-Adresse {ip} ist nicht erlaubt", ip=text))
     if ip.is_loopback or ip.is_unspecified or ip.is_multicast or ip.is_link_local or ip.is_reserved:
-        raise DynDnsError("badip", f"IP-Adresse {text} ist nicht erlaubt")
+        raise DynDnsError("badip", M("IP-Adresse {ip} ist nicht erlaubt", ip=text))
     if isinstance(ip, IPv4Address) and text == "255.255.255.255":
-        raise DynDnsError("badip", f"IP-Adresse {text} ist nicht erlaubt")
+        raise DynDnsError("badip", M("IP-Adresse {ip} ist nicht erlaubt", ip=text))
     if not allow_private and any(ip in net for net in PRIVATE_NETS if net.version == ip.version):
-        raise DynDnsError("badip", f"IP-Adresse {text} ist nicht erlaubt (privat)")
+        raise DynDnsError("badip", M("IP-Adresse {ip} ist nicht erlaubt (privat)", ip=text))
 
 
 @dataclass
@@ -292,7 +293,7 @@ def _parse_one(value: str):
     try:
         ip = ipaddress.ip_address(value.strip("[]"))
     except ValueError as exc:
-        raise DynDnsError("badip", f"Ungueltige IP-Adresse: {value[:64]}") from exc
+        raise DynDnsError("badip", M("Ungueltige IP-Adresse: {wert}", wert=value[:64])) from exc
     if isinstance(ip, IPv6Address) and ip.ipv4_mapped is not None:
         return ip.ipv4_mapped
     return ip
@@ -303,18 +304,18 @@ def parse_ips(myip: Optional[str], myipv4: Optional[str], myipv6: Optional[str],
     """IPs aus ``myip``/``myipv4``/``myipv6`` (Komma-Listen, Platzhalter ``<...>`` ignoriert), sonst die Client-IP."""
     values = _split_values(myip, myipv4, myipv6)
     if len(values) > 4:
-        raise DynDnsError("badip", "Zu viele IP-Adressen angegeben")
+        raise DynDnsError("badip", M("Zu viele IP-Adressen angegeben"))
     v4: Optional[IPv4Address] = None
     v6: Optional[IPv6Address] = None
     for value in values:
         ip = _parse_one(value)
         if isinstance(ip, IPv4Address):
             if v4 is not None and v4 != ip:
-                raise DynDnsError("badip", "Mehrere IPv4-Adressen angegeben")
+                raise DynDnsError("badip", M("Mehrere IPv4-Adressen angegeben"))
             v4 = ip
         else:
             if v6 is not None and v6 != ip:
-                raise DynDnsError("badip", "Mehrere IPv6-Adressen angegeben")
+                raise DynDnsError("badip", M("Mehrere IPv6-Adressen angegeben"))
             v6 = ip
     if values:
         for ip in (v4, v6):
@@ -322,15 +323,15 @@ def parse_ips(myip: Optional[str], myipv4: Optional[str], myipv6: Optional[str],
                 check_ip_allowed(ip, allow_private=allow_private)
         return ParsedIps(v4, v6, "param")
     if not client_ip:
-        raise DynDnsError("badip", "Keine IP-Adresse angegeben und Client-IP unbekannt")
+        raise DynDnsError("badip", M("Keine IP-Adresse angegeben und Client-IP unbekannt"))
     try:
         ip = _parse_one(client_ip)
         check_ip_allowed(ip, allow_private=allow_private)
     except DynDnsError as exc:
         raise DynDnsError(
             "badip",
-            f"Automatisch erkannte Client-IP {client_ip[:64]} ist nicht oeffentlich – myip angeben oder "
-            "TRUST_PROXY_HEADERS pruefen",
+            M("Automatisch erkannte Client-IP {ip} ist nicht oeffentlich – myip angeben oder "
+              "TRUST_PROXY_HEADERS pruefen", ip=client_ip[:64]),
         ) from exc
     if isinstance(ip, IPv4Address):
         return ParsedIps(ip, None, "client_ip")
@@ -501,22 +502,23 @@ async def validate_hostnames_for_user(db: AsyncSession, user: User, raw_hostname
             h = normalize_hostname(str(raw or ""))
         except ValueError as exc:
             if str(exc) == "wildcard":
-                raise HTTPException(status_code=400, detail=f"Wildcard-Hostnamen sind nicht erlaubt: {shown}")
-            raise HTTPException(status_code=400, detail=f"Ungueltiger Hostname: {shown}")
+                raise HTTPException(status_code=400, detail=M("Wildcard-Hostnamen sind nicht erlaubt: {hostname}", hostname=shown))
+            raise HTTPException(status_code=400, detail=M("Ungueltiger Hostname: {hostname}", hostname=shown))
         if h in seen:
-            raise HTTPException(status_code=400, detail=f"Hostname doppelt angegeben: {h}")
+            raise HTTPException(status_code=400, detail=M("Hostname doppelt angegeben: {hostname}", hostname=h))
         seen.add(h)
         match = await zone_index.find_zone(db, h)
         if match is None:
             raise HTTPException(
                 status_code=400,
-                detail=f"Hostname {h} liegt in keiner vom Panel verwalteten Zone (nur Server mit 'Speichern: Ja')",
+                detail=M("Hostname {hostname} liegt in keiner vom Panel verwalteten Zone (nur Server mit 'Speichern: Ja')",
+                         hostname=h),
             )
         if not await has_zone_access(db, user, match.zone, write=True):
             if await has_zone_access(db, user, match.zone, write=False):
-                detail = f"Kein Schreibrecht auf Zone {match.zone} (Hostname {h})"
+                detail = M("Kein Schreibrecht auf Zone {zone} (Hostname {hostname})", zone=match.zone, hostname=h)
             else:
-                detail = f"Keine Berechtigung für diesen Hostnamen: {h}"
+                detail = M("Keine Berechtigung für diesen Hostnamen: {hostname}", hostname=h)
             raise HTTPException(status_code=403, detail=detail)
         out.append({"hostname": h, "zone": match.zone})
     return out

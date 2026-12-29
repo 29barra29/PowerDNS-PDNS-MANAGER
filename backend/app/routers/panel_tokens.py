@@ -22,6 +22,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from app.core.auth import get_admin_session_user, get_session_user, is_effective_admin
 from app.core.database import DbRead, DbWrite
 from app.core.timeutil import iso_utc, utcnow
+from app.i18n import M
 from app.models.models import PanelToken, User
 from app.schemas.panel_tokens import PanelTokenCreate, PanelTokenUpdate
 from app.services.audit import write_audit
@@ -32,12 +33,12 @@ router = APIRouter(prefix="/auth", tags=["Panel-API-Token"])
 
 __all__ = ["router", "PanelTokenCreate", "PanelTokenUpdate"]  # Schemas bleiben hier importierbar (Tests, 0b)
 
-CREATED_WARNING = "Dieser Token wird nur einmal angezeigt – bitte sicher speichern."
-NAME_EMPTY_DETAIL = "Bezeichnung darf nicht leer sein"
-ADMIN_GRANT_DETAIL = "Admin-Funktionen kann nur ein Administrator freigeben"
-ADMIN_NEEDS_ALL_ZONES_DETAIL = "Admin-Funktionen sind nur für Tokens ohne Zonen-Beschränkung möglich"
-TOKEN_NOT_FOUND_DETAIL = "Token nicht gefunden"
-USER_NOT_FOUND_DETAIL = "Benutzer nicht gefunden"
+CREATED_WARNING = M("Dieser Token wird nur einmal angezeigt – bitte sicher speichern.")
+NAME_EMPTY_DETAIL = M("Bezeichnung darf nicht leer sein")
+ADMIN_GRANT_DETAIL = M("Admin-Funktionen kann nur ein Administrator freigeben")
+ADMIN_NEEDS_ALL_ZONES_DETAIL = M("Admin-Funktionen sind nur für Tokens ohne Zonen-Beschränkung möglich")
+TOKEN_NOT_FOUND_DETAIL = M("Token nicht gefunden")
+USER_NOT_FOUND_DETAIL = M("Benutzer nicht gefunden")
 
 
 def _owner_is_admin(owner: User) -> bool:
@@ -88,7 +89,7 @@ async def _assert_own_zones(db, user: User, zones: Iterable[str]) -> None:
         if z not in owned:
             raise HTTPException(
                 status_code=403,
-                detail=f"Keine Berechtigung für Zone „{z}“ – ein Token darf nur eigene Zonen enthalten",
+                detail=M("Keine Berechtigung für Zone „{zone}“ – ein Token darf nur eigene Zonen enthalten", zone=z),
             )
 
 
@@ -165,7 +166,8 @@ async def create_panel_token(
     if await ptk.count_open_tokens(db, current_user.id) >= ptk.MAX_TOKENS_PER_USER:
         raise HTTPException(
             status_code=400,
-            detail=f"Maximal {ptk.MAX_TOKENS_PER_USER} API-Tokens pro Benutzer – bitte alte Tokens widerrufen",
+            detail=M("Maximal {n} API-Tokens pro Benutzer – bitte alte Tokens widerrufen",
+                     n=ptk.MAX_TOKENS_PER_USER),
         )
     expires_at = utcnow() + timedelta(days=data.expires_in_days) if data.expires_in_days else None
     row, plain = await ptk.create_token(
@@ -261,7 +263,7 @@ async def update_panel_token(
 
     if not changed:
         out = (await _token_out_list(db, current_user, [row]))[0]
-        return {"message": "Keine Änderungen", "token": out}
+        return {"message": M("Keine Änderungen"), "token": out}
 
     old_name, prefix = row.name, row.token_prefix
     if "name" in changed:
@@ -284,7 +286,7 @@ async def update_panel_token(
         db, "PANEL_TOKEN_UPDATE", "user", current_user.username, user_id=current_user.id,
         details={"token_id": row.id, "name": old_name, "prefix": prefix, "changed": changed},
     )
-    return {"message": "Token gespeichert", "token": out}
+    return {"message": M("Token gespeichert"), "token": out}
 
 
 @router.delete("/me/panel-tokens/{token_id}")
@@ -303,7 +305,7 @@ async def delete_panel_token(
         db, "PANEL_TOKEN_DELETE", "user", current_user.username, user_id=current_user.id,
         details={"token_id": row.id, "name": row.name, "prefix": row.token_prefix},
     )
-    return {"message": "Token widerrufen"}
+    return {"message": M("Token widerrufen")}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -345,7 +347,7 @@ async def revoke_user_panel_token(
         db, "PANEL_TOKEN_ADMIN_REVOKE", "user", target.username, user_id=admin.id,
         details=_revoke_details(target, [row]),
     )
-    return {"message": "Token widerrufen"}
+    return {"message": M("Token widerrufen")}
 
 
 @router.delete("/users/{user_id}/panel-tokens")
@@ -365,4 +367,4 @@ async def revoke_all_user_panel_tokens(
             details=_revoke_details(target, rows),
         )
     n = len(rows)
-    return {"message": f"{n} Token widerrufen", "revoked": n}
+    return {"message": M("{n} Token widerrufen", n=n), "revoked": n}
