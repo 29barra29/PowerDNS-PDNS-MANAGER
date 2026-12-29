@@ -239,17 +239,28 @@ if not _settings.JWT_SECRET_KEY:
                 os.chmod(_key_file, 0o600)
             except OSError:
                 pass
+        # Texte erst deutsch, darunter englisch (wie die Meldungen zum Startabbruch)
         logging.warning(
-            "JWT_SECRET_KEY ist nicht in der .env gesetzt – es wird der Schluessel aus %s "
-            "verwendet. Fuer Produktion JWT_SECRET_KEY in der .env setzen "
+            "JWT_SECRET_KEY ist nicht in der .env gesetzt – es wird der Schlüssel aus %s "
+            "verwendet. Für Produktion JWT_SECRET_KEY in der .env setzen "
             "(z. B. openssl rand -hex 64).",
+            _key_file,
+        )
+        logging.warning(
+            "JWT_SECRET_KEY is not set in the .env – the key from %s is used. For production, set "
+            "JWT_SECRET_KEY in the .env (e.g. openssl rand -hex 64).",
             _key_file,
         )
     except OSError as exc:
         _settings.JWT_SECRET_KEY = secrets.token_hex(32)
         logging.error(
-            "JWT_SECRET_KEY nicht gesetzt und %s nicht schreibbar (%s): temporaerer Schluessel, "
+            "JWT_SECRET_KEY nicht gesetzt und %s nicht schreibbar (%s): temporärer Schlüssel, "
             "alle Sessions enden bei jedem Neustart! Bitte JWT_SECRET_KEY in der .env setzen.",
+            _key_file, exc,
+        )
+        logging.error(
+            "JWT_SECRET_KEY is not set and %s is not writable (%s): temporary key, all sessions end at "
+            "every restart! Please set JWT_SECRET_KEY in the .env.",
             _key_file, exc,
         )
 

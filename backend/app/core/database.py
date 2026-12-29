@@ -31,6 +31,7 @@ from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+from app.core.startup_error import StartupError
 
 logger = logging.getLogger(__name__)
 
@@ -95,23 +96,11 @@ _TEXT_TYPES = ("text", "mediumtext", "longtext")
 _MYSQL_DIALECTS = ("mysql", "mariadb")
 
 
-class SchemaStartupError(RuntimeError):
+class SchemaStartupError(StartupError):
     """Startabbruch wegen unvollstaendigem Schema (analog ``SecretsStartupError``) [D15].
 
     Codes: SCHEMA_INCOMPLETE
     """
-
-    def __init__(self, code: str, title: str, lines: list[str]):
-        self.code = code
-        self.title = title
-        self.lines = list(lines)
-        super().__init__(f"{title} ({code})")
-
-    def log_lines(self) -> list[str]:
-        return [
-            f"==== PDNS Manager: Start abgebrochen – {self.title} ({self.code}) ====",
-            *self.lines,
-        ]
 
 
 def _mysql_errno(exc: BaseException) -> Optional[int]:
@@ -437,15 +426,22 @@ async def verify_mapped_columns(conn) -> None:
     if not missing:
         return
     lines = [f"Spalte {m} fehlt in der Datenbank." for m in missing]
+    lines_en = [f"Column {m} is missing in the database." for m in missing]
     if MIGRATION_ERRORS:
-        lines.append("Fehlgeschlagene Migrationsschritte:")
-        lines.extend(f"  {stmt} -> {err}" for stmt, err in MIGRATION_ERRORS)
+        failed = [f"  {stmt} -> {err}" for stmt, err in MIGRATION_ERRORS]
+        lines += ["Fehlgeschlagene Migrationsschritte:", *failed]
+        lines_en += ["Failed migration steps:", *failed]
     lines.append(
-        "Der Start wurde abgebrochen, damit keine Aenderungen ohne Audit-Eintrag entstehen. Ursache beheben "
-        "(Rechte des Datenbank-Benutzers fuer ALTER TABLE, Speicherplatz, Sperren) und neu starten – die "
+        "Der Start wurde abgebrochen, damit keine Änderungen ohne Audit-Eintrag entstehen. Ursache beheben "
+        "(Rechte des Datenbank-Benutzers für ALTER TABLE, Speicherplatz, Sperren) und neu starten – die "
         "Migration wird dann wiederholt."
     )
-    raise SchemaStartupError("SCHEMA_INCOMPLETE", "Datenbankschema unvollstaendig", lines)
+    lines_en.append(
+        "Startup was aborted so that no changes are made without an audit entry. Fix the cause (ALTER TABLE "
+        "privilege of the database user, disk space, locks) and restart – the migration will then run again."
+    )
+    raise SchemaStartupError("SCHEMA_INCOMPLETE", "Datenbankschema unvollständig", lines,
+                             title_en="database schema incomplete", lines_en=lines_en)
 
 
 def _iter_migration_slots(package: str = "app.core.migrations") -> list[ModuleType]:

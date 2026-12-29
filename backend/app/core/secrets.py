@@ -43,6 +43,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.types import TypeDecorator
 
 from app.core.config import settings
+from app.core.startup_error import StartupError
 
 if TYPE_CHECKING:  # nur fuer Typangaben, keine Laufzeitabhaengigkeit
     from sqlalchemy.engine import Connection
@@ -79,21 +80,30 @@ SECRET_COLUMNS: Final[tuple[tuple[str, str], ...]] = (
 # /app/data/.secret_key im Container (analog zur JWT-Datei in config.py, NICHT unter /uploads).
 DEFAULT_KEY_FILE: Final[Path] = Path(__file__).resolve().parents[2] / "data" / ".secret_key"
 DOCS_URL: Final = "https://pdns-manager.gemtecgames.com/docs/features/verschluesselung/"
+DOCS_URL_EN: Final = "https://pdns-manager.gemtecgames.com/en/docs/features/verschluesselung/"
 
 LOG_THROTTLE_SECONDS: Final = 600.0
 _FINGERPRINT_SALT: Final = b"pdns-manager:key-fingerprint:"
-_KEYGEN_HINT: Final = "Erzeugen: openssl rand -base64 32 | tr '+/' '-_'"
+_KEYGEN_CMD: Final = "openssl rand -base64 32 | tr '+/' '-_'"
 _CHOWN_HINT: Final = (
     "docker compose run --rm --no-deps --name pdnsmgr-chown -u root backend chown -R 1001:1001 /app/data"
 )
 _FALLBACK_FIX_HINT: Final = (
     "docker compose exec -u root backend chown -R 1001:1001 /app/data && docker compose restart backend"
 )
-_RESET_HINT_LINES: Final[tuple[str, ...]] = (
-    "Loesung 2 (kein Schluessel-Backup vorhanden – unlesbare Werte zuruecksetzen):",
+_RESET_CMD_LINES: Final[tuple[str, ...]] = (
     "  docker compose stop backend",
     "  docker compose run --rm --name pdnsmgr-secrets-cli backend python -m app.cli.secrets reset-unreadable",
-    "  (Trockenlauf; danach dasselbe mit --yes, anschliessend docker compose up -d)",
+)
+_RESET_HINT_LINES: Final[tuple[str, ...]] = (
+    "Lösung 2 (kein Schlüssel-Backup vorhanden – unlesbare Werte zurücksetzen):",
+    *_RESET_CMD_LINES,
+    "  (Trockenlauf; danach dasselbe mit --yes, anschließend docker compose up -d)",
+)
+_RESET_HINT_LINES_EN: Final[tuple[str, ...]] = (
+    "Solution 2 (no key backup – reset the unreadable values):",
+    *_RESET_CMD_LINES,
+    "  (dry run; then the same command with --yes, followed by docker compose up -d)",
 )
 
 ColumnClass = Literal["empty", "plaintext", "encrypted", "encrypted_old", "unreadable"]
@@ -147,25 +157,15 @@ if set(_SCAN_SQL) != {_column_id(t, c) for t, c in SECRET_COLUMNS}:  # Konsisten
 # ---------------------------------------------------------------------------
 
 
-class SecretsStartupError(RuntimeError):
-    """Startabbruch mit klarer Log-Meldung (nie Schluesselwerte im Text).
+class SecretsStartupError(StartupError):
+    """Startabbruch wegen Schluessel oder Geheimnis-Migration (nie Schluesselwerte im Text).
 
     Codes: KEY_INVALID | KEY_CONFIG | KEY_FILE_MISSING | KEY_FILE_UNREADABLE | KEY_FILE_INVALID
     | KEY_MISSING | KEY_MISMATCH | SCHEMA_TOO_NARROW | MIGRATION_FAILED
     """
 
-    def __init__(self, code: str, title: str, lines: list[str]):
-        self.code = code
-        self.title = title
-        self.lines = list(lines)
-        super().__init__(f"{title} ({code})")
-
-    def log_lines(self) -> list[str]:
-        return [
-            f"==== PDNS Manager: Start abgebrochen – {self.title} ({self.code}) ====",
-            *self.lines,
-            f"Doku: {DOCS_URL}",
-        ]
+    docs_url = DOCS_URL
+    docs_url_en = DOCS_URL_EN
 
 
 class SecretsUnavailableError(RuntimeError):
@@ -245,20 +245,26 @@ def key_fingerprint(key: str | bytes) -> str:
     return hashlib.sha256(_FINGERPRINT_SALT + material).hexdigest()[:12]
 
 
-def parse_key(raw: str, *, source_name: str) -> bytes:
+def parse_key(raw: str, *, source_name: str, source_name_en: Optional[str] = None) -> bytes:
     """Prueft einen konfigurierten Schluessel; Fehler -> SecretsStartupError("KEY_INVALID").
 
-    Die Meldung nennt nur die Quelle und die Laenge, nie den Wert.
+    Die Meldung nennt nur die Quelle und die Laenge, nie den Wert. ``source_name_en``: Quelle im englischen Text,
+    wenn sie nicht nur aus dem Variablennamen besteht.
     """
     value = (raw or "").strip()
     canon = _try_parse_key(value)
     if canon is None:
         raise SecretsStartupError(
             "KEY_INVALID",
-            "Schluessel ungueltig",
+            "Schlüssel ungültig",
             [
-                f"{source_name} ist kein gueltiger Fernet-Schluessel (erwartet: 44 Zeichen "
-                f"urlsafe-Base64, gesetzt: {len(value)} Zeichen). {_KEYGEN_HINT}"
+                f"{source_name} ist kein gültiger Fernet-Schlüssel (erwartet: 44 Zeichen "
+                f"urlsafe-Base64, gesetzt: {len(value)} Zeichen). Erzeugen: {_KEYGEN_CMD}"
+            ],
+            title_en="invalid key",
+            lines_en=[
+                f"{source_name_en or source_name} is not a valid Fernet key (expected: 44 characters of "
+                f"urlsafe base64, set: {len(value)} characters). Generate one: {_KEYGEN_CMD}"
             ],
         )
     return canon
@@ -363,6 +369,7 @@ class FileKeyState:
     key: Optional[bytes]
     error: Optional[str]
     mode_ok: bool
+    error_en: Optional[str] = None      # nur bei eigenen Texten; Betriebssystem-Fehler stehen in ``error``
 
 
 def read_key_file(path: Path) -> FileKeyState:
@@ -377,12 +384,13 @@ def read_key_file(path: Path) -> FileKeyState:
     try:
         content = raw.decode("ascii").strip()
     except UnicodeDecodeError:
-        return FileKeyState("invalid", None, "kein gueltiger Schluessel (Binaerdaten)", True)
+        return FileKeyState("invalid", None, "kein gültiger Schlüssel (Binärdaten)", True,
+                            "not a valid key (binary data)")
     if not content:
-        return FileKeyState("invalid", None, "Datei ist leer", True)
+        return FileKeyState("invalid", None, "Datei ist leer", True, "file is empty")
     key = _try_parse_key(content)
     if key is None:
-        return FileKeyState("invalid", None, "kein gueltiger Fernet-Schluessel", True)
+        return FileKeyState("invalid", None, "kein gültiger Fernet-Schlüssel", True, "not a valid Fernet key")
     mode_ok = True
     try:
         if os.stat(path).st_mode & 0o077:
@@ -404,7 +412,7 @@ def write_new_key_file(path: Path) -> bytes:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
-        raise FileExistsError(f"Schluesseldatei existiert bereits: {path}")
+        raise FileExistsError(f"Schlüsseldatei existiert bereits / key file already exists: {path}")
     key = Fernet.generate_key()
     tmp = path.with_name(f"{path.name}.tmp-{os.getpid()}")
     try:
@@ -426,18 +434,20 @@ def write_new_key_file(path: Path) -> bytes:
         os.replace(tmp, path)
         check = read_key_file(path)
         if check.status != "ok" or check.key != _try_parse_key(key):
-            raise OSError("Verifikation der neuen Schluesseldatei fehlgeschlagen")
+            raise OSError("Verifikation der neuen Schlüsseldatei fehlgeschlagen / verification of the new key file failed")
     except BaseException:
         try:
             os.unlink(tmp)
         except OSError:
             pass
         raise
-    logger.warning(
-        "Neuer Schluessel fuer gespeicherte Geheimnisse erzeugt: %s (Fingerprint %s). "
+    # erscheint auch in der CLI (reset-unreadable), deshalb wie dort erst deutsch, darunter englisch
+    for msg in (
+        "Neuer Schlüssel für gespeicherte Geheimnisse erzeugt: %s (Fingerprint %s). "
         "Bitte getrennt vom DB-Backup sichern!",
-        path, key_fingerprint(key),
-    )
+        "New key for the stored secrets generated: %s (fingerprint %s). Please back it up separately from the DB backup!",
+    ):
+        logger.warning(msg, path, key_fingerprint(key))
     return key
 
 
@@ -528,7 +538,8 @@ def _decide(cfg: KeyConfig, file_state: FileKeyState, real_encrypted: int) -> Ke
     env_primary = parse_key(cfg.env_primary, source_name="SECRET_ENCRYPTION_KEY") if cfg.env_primary else None
     previous: list[bytes] = []
     for idx, raw in enumerate(cfg.env_previous, start=1):
-        k = parse_key(raw, source_name=f"SECRET_ENCRYPTION_KEY_PREVIOUS (Eintrag {idx})")
+        k = parse_key(raw, source_name=f"SECRET_ENCRYPTION_KEY_PREVIOUS (Eintrag {idx})",
+                      source_name_en=f"SECRET_ENCRYPTION_KEY_PREVIOUS (entry {idx})")
         if k != env_primary and k not in previous:
             previous.append(k)
 
@@ -570,11 +581,17 @@ def _decide(cfg: KeyConfig, file_state: FileKeyState, real_encrypted: int) -> Ke
     if previous:
         raise SecretsStartupError(
             "KEY_CONFIG",
-            "Konfiguration unvollstaendig",
+            "Konfiguration unvollständig",
             [
-                "SECRET_ENCRYPTION_KEY_PREVIOUS ist gesetzt, aber es gibt keinen aktiven Schluessel "
-                f"(SECRET_ENCRYPTION_KEY leer, keine Schluesseldatei {path}). "
-                "Den neuen Schluessel als SECRET_ENCRYPTION_KEY eintragen."
+                "SECRET_ENCRYPTION_KEY_PREVIOUS ist gesetzt, aber es gibt keinen aktiven Schlüssel "
+                f"(SECRET_ENCRYPTION_KEY leer, keine Schlüsseldatei {path}). "
+                "Den neuen Schlüssel als SECRET_ENCRYPTION_KEY eintragen."
+            ],
+            title_en="incomplete configuration",
+            lines_en=[
+                "SECRET_ENCRYPTION_KEY_PREVIOUS is set, but there is no active key "
+                f"(SECRET_ENCRYPTION_KEY is empty, no key file {path}). "
+                "Set the new key as SECRET_ENCRYPTION_KEY."
             ],
         )
 
@@ -584,20 +601,31 @@ def _decide(cfg: KeyConfig, file_state: FileKeyState, real_encrypted: int) -> Ke
         if file_state.status == "missing":
             raise SecretsStartupError(
                 "KEY_FILE_MISSING",
-                "Schluesseldatei fehlt",
+                "Schlüsseldatei fehlt",
                 [
                     f"SECRET_ENCRYPTION_KEY_FILE={path} ist gesetzt, die Datei existiert aber nicht. "
-                    "Bei explizitem Pfad wird kein Schluessel automatisch erzeugt."
+                    "Bei explizitem Pfad wird kein Schlüssel automatisch erzeugt."
+                ],
+                title_en="key file is missing",
+                lines_en=[
+                    f"SECRET_ENCRYPTION_KEY_FILE={path} is set, but the file does not exist. "
+                    "With an explicit path, no key is generated automatically."
                 ],
             )
         if file_state.status == "invalid":
             raise SecretsStartupError(
                 "KEY_FILE_INVALID",
-                "Schluesseldatei beschaedigt",
+                "Schlüsseldatei beschädigt",
                 [
-                    f"SECRET_ENCRYPTION_KEY_FILE={path} enthaelt keinen gueltigen Schluessel ({file_state.error}). "
-                    "Bei explizitem Pfad wird kein Schluessel automatisch erzeugt. "
-                    "Gesicherten Schluessel wiederherstellen."
+                    f"SECRET_ENCRYPTION_KEY_FILE={path} enthält keinen gültigen Schlüssel ({file_state.error}). "
+                    "Bei explizitem Pfad wird kein Schlüssel automatisch erzeugt. "
+                    "Gesicherten Schlüssel wiederherstellen."
+                ],
+                title_en="key file is damaged",
+                lines_en=[
+                    f"SECRET_ENCRYPTION_KEY_FILE={path} does not contain a valid key "
+                    f"({file_state.error_en or file_state.error}). "
+                    "With an explicit path, no key is generated automatically. Restore the backed-up key."
                 ],
             )
         if file_state.status == "unreadable":
@@ -614,11 +642,20 @@ def _decide(cfg: KeyConfig, file_state: FileKeyState, real_encrypted: int) -> Ke
         if real_encrypted > 0:
             raise SecretsStartupError(
                 "KEY_FILE_INVALID",
-                "Schluesseldatei beschaedigt",
+                "Schlüsseldatei beschädigt",
                 [
-                    f"{path} enthaelt keinen gueltigen Schluessel, in der Datenbank liegen aber {real_encrypted} "
-                    "verschluesselte Werte. Gesicherten Schluessel wiederherstellen (als SECRET_ENCRYPTION_KEY in die .env).",
+                    f"{path} enthält keinen gültigen Schlüssel, in der Datenbank liegen aber {real_encrypted} "
+                    "verschlüsselte Werte.",
+                    "Lösung 1 (Schlüssel-Backup vorhanden): gesicherten Schlüssel als SECRET_ENCRYPTION_KEY=... in die "
+                    ".env eintragen, dann docker compose up -d",
                     *_RESET_HINT_LINES,
+                ],
+                title_en="key file is damaged",
+                lines_en=[
+                    f"{path} does not contain a valid key, but the database holds {real_encrypted} encrypted values.",
+                    "Solution 1 (key backup available): add the backed-up key to the .env as "
+                    "SECRET_ENCRYPTION_KEY=..., then run docker compose up -d",
+                    *_RESET_HINT_LINES_EN,
                 ],
             )
         return KeyDecision("replace_invalid", key_source="generated", generated_reason="previous_file_invalid")
@@ -627,13 +664,21 @@ def _decide(cfg: KeyConfig, file_state: FileKeyState, real_encrypted: int) -> Ke
     if real_encrypted > 0:
         raise SecretsStartupError(
             "KEY_MISSING",
-            "Schluessel fuer gespeicherte Geheimnisse fehlt",
+            "Schlüssel für gespeicherte Geheimnisse fehlt",
             [
-                f"In der Datenbank liegen {real_encrypted} verschluesselte Werte (enc:v1:), aber weder "
-                f"SECRET_ENCRYPTION_KEY ist gesetzt noch existiert {path}. Es wurde KEIN neuer Schluessel erzeugt.",
-                "Loesung 1 (Schluessel-Backup vorhanden): Inhalt der gesicherten Schluesseldatei als "
+                f"In der Datenbank liegen {real_encrypted} verschlüsselte Werte (enc:v1:), aber weder "
+                f"SECRET_ENCRYPTION_KEY ist gesetzt noch existiert {path}. Es wurde KEIN neuer Schlüssel erzeugt.",
+                "Lösung 1 (Schlüssel-Backup vorhanden): Inhalt der gesicherten Schlüsseldatei als "
                 "SECRET_ENCRYPTION_KEY=... in die .env eintragen, dann docker compose up -d",
                 *_RESET_HINT_LINES,
+            ],
+            title_en="key for the stored secrets is missing",
+            lines_en=[
+                f"The database holds {real_encrypted} encrypted values (enc:v1:), but SECRET_ENCRYPTION_KEY is not set "
+                f"and {path} does not exist. NO new key was generated.",
+                "Solution 1 (key backup available): add the content of the backed-up key file to the .env as "
+                "SECRET_ENCRYPTION_KEY=..., then run docker compose up -d",
+                *_RESET_HINT_LINES_EN,
             ],
         )
     return KeyDecision("generate", key_source="generated", generated_reason="first_start")
@@ -642,8 +687,11 @@ def _decide(cfg: KeyConfig, file_state: FileKeyState, real_encrypted: int) -> Ke
 def _key_file_unreadable_error(path: Path, file_state: FileKeyState) -> SecretsStartupError:
     return SecretsStartupError(
         "KEY_FILE_UNREADABLE",
-        "Schluesseldatei nicht lesbar",
+        "Schlüsseldatei nicht lesbar",
         [f"{path} kann nicht gelesen werden ({file_state.error}). Rechte korrigieren: {_CHOWN_HINT}"],
+        title_en="key file is not readable",
+        lines_en=[f"{path} cannot be read ({file_state.error_en or file_state.error}). "
+                  f"Fix the permissions: {_CHOWN_HINT}"],
     )
 
 
@@ -670,6 +718,7 @@ def _check_column_widths(conn: "Connection") -> None:
     found = {(str(r[0]).lower(), str(r[1]).lower()): (str(r[2] or "").lower(), r[3]) for r in rows}
     text_types = ("text", "mediumtext", "longtext")
     problems: list[str] = []
+    problems_en: list[str] = []
     for table, column in SECRET_COLUMNS:
         info = found.get((table, column))
         if table == "users":
@@ -681,13 +730,18 @@ def _check_column_widths(conn: "Connection") -> None:
             soll = "TEXT"
             ok = info is not None and info[0] in text_types
         if not ok:
-            ist = "fehlt" if info is None else (f"{info[0].upper()}({info[1]})" if info[1] else info[0].upper())
-            problems.append(f"Spalte {table}.{column}: Ist {ist}, Soll {soll}.")
+            ist = None if info is None else (f"{info[0].upper()}({info[1]})" if info[1] else info[0].upper())
+            problems.append(f"Spalte {table}.{column}: Ist {ist or 'fehlt'}, Soll {soll}.")
+            problems_en.append(f"Column {table}.{column}: is {ist or 'missing'}, "
+                               f"must be {soll.replace(' oder ', ' or ')}.")
     if problems:
         raise SecretsStartupError(
             "SCHEMA_TOO_NARROW",
             "Datenbankschema nicht migriert",
             [*problems, "Siehe Meldungen der DB-Migration weiter oben im Log (MODIFY COLUMN fehlgeschlagen?)."],
+            title_en="database schema not migrated",
+            lines_en=[*problems_en,
+                      "See the messages of the database migration further up in the log (did MODIFY COLUMN fail?)."],
         )
 
 
@@ -753,16 +807,26 @@ def init_secrets_sync(conn: "Connection", cfg: KeyConfig) -> tuple[StartupReport
     classes = [(v, box.classify(v.raw)) for v in values]
     # 8: Es gibt Chiffretexte, aber keiner ist mit irgendeinem Schluessel lesbar.
     if real_encrypted and not any(c in ("encrypted", "encrypted_old") for _, c in classes):
-        extra = ", ".join(box.decrypt_only_fingerprints) or "keine"
+        extra = ", ".join(box.decrypt_only_fingerprints)
         raise SecretsStartupError(
             "KEY_MISMATCH",
-            "Schluessel passt nicht",
+            "Schlüssel passt nicht",
             [
-                f"Keiner der {real_encrypted} verschluesselten Werte laesst sich mit den konfigurierten Schluesseln "
-                f"entschluesseln. Aktiv: Fingerprint {box.fingerprint} (Quelle {report.key_source}); "
-                f"Zusatzschluessel: {extra}. Den urspruenglichen Schluessel als SECRET_ENCRYPTION_KEY "
-                "(oder SECRET_ENCRYPTION_KEY_PREVIOUS) eintragen.",
+                f"Keiner der {real_encrypted} verschlüsselten Werte lässt sich mit den konfigurierten Schlüsseln "
+                f"entschlüsseln. Aktiv: Fingerprint {box.fingerprint} (Quelle {report.key_source}); "
+                f"Zusatzschlüssel: {extra or 'keine'}.",
+                "Lösung 1 (ursprünglicher Schlüssel vorhanden): als SECRET_ENCRYPTION_KEY (oder "
+                "SECRET_ENCRYPTION_KEY_PREVIOUS) in die .env eintragen, dann docker compose up -d",
                 *_RESET_HINT_LINES,
+            ],
+            title_en="key does not match",
+            lines_en=[
+                f"None of the {real_encrypted} encrypted values can be decrypted with the configured keys. "
+                f"Active: fingerprint {box.fingerprint} (source {report.key_source}); "
+                f"additional keys: {extra or 'none'}.",
+                "Solution 1 (original key available): set it as SECRET_ENCRYPTION_KEY (or "
+                "SECRET_ENCRYPTION_KEY_PREVIOUS) in the .env, then run docker compose up -d",
+                *_RESET_HINT_LINES_EN,
             ],
         )
 
@@ -1028,7 +1092,12 @@ async def init_secrets(engine: "AsyncEngine", cfg: Optional[KeyConfig] = None) -
             "Migration der Geheimnisse fehlgeschlagen",
             [
                 f"Datenbankfehler: {type(exc).__name__}",
-                "Es wurde nichts veraendert (Transaktion zurueckgerollt). Beim naechsten Start wird erneut versucht.",
+                "Es wurde nichts verändert (Transaktion zurückgerollt). Beim nächsten Start wird es erneut versucht.",
+            ],
+            title_en="migration of the stored secrets failed",
+            lines_en=[
+                f"Database error: {type(exc).__name__}",
+                "Nothing was changed (transaction rolled back). The next start will try again.",
             ],
         ) from exc
     _activate(report, box)
