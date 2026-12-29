@@ -90,7 +90,7 @@ async def _ensure_writable(db, server_name: str) -> None:
 def _raise_pdns(e: PowerDNSAPIError) -> NoReturn:
     if e.code is not None:
         raise pdns_http_error(e, message=svc.public_pdns_error(e))
-    raise HTTPException(status_code=e.status_code, detail=svc.public_pdns_error(e))
+    raise HTTPException(status_code=e.http_status, detail=svc.public_pdns_error(e))
 
 
 async def _load(client, zone_id: str, *, with_version: bool = True) -> svc.ZoneDnssecContext:
@@ -600,7 +600,7 @@ async def enable_dnssec(
             detail = M("DNSSEC konnte nicht aktiviert werden ({step}): {error}. Aufräumen fehlgeschlagen "
                        "(failed: {errors}) – bitte die Schlüssel der Zone prüfen.", step=e.step, error=error,
                        errors=e.rollback_errors)
-        raise HTTPException(status_code=e.exc.status_code, detail=detail)
+        raise HTTPException(status_code=e.exc.http_status, detail=detail)
     keys_out = [svc.public_key(k) for k in result["raw_keys"]]
     if result["already_enabled"]:
         return MessageResponse(
@@ -666,7 +666,7 @@ async def disable_dnssec(
         else:
             detail = M("DNSSEC nur teilweise deaktiviert: Schlüssel keine gelöscht, Schlüssel {failed} "
                        "fehlgeschlagen: {error}. Bitte erneut versuchen.", failed=e.failed.id, error=error)
-        raise HTTPException(status_code=e.exc.status_code, detail=detail)
+        raise HTTPException(status_code=e.exc.http_status, detail=detail)
     except PowerDNSAPIError as e:
         await _audit(db, "DNSSEC_DISABLE", zone_norm, server_name, current_user.id,
                      {**base, "step": "nsec3", "deleted_keys": []}, status="error",
@@ -721,7 +721,7 @@ async def update_nsec3(
                      {"zone": zone_norm, "before": before, "after": target, "step": "rectify"},
                      status="error", error_message=pdns_error_text(e.exc, audit=True))
         raise HTTPException(
-            status_code=e.exc.status_code,
+            status_code=e.exc.http_status,
             detail=M("NSEC/NSEC3-Einstellung gespeichert, aber Rectify fehlgeschlagen: {error}. Bitte erneut speichern "
                      "oder 'pdnsutil rectify-zone {zone}' ausführen (ab PowerDNS 5.0 auch: "
                      "'pdnsutil zone rectify {zone}').", error=svc.public_pdns_error(e.exc), zone=zone_norm),

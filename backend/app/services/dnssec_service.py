@@ -41,6 +41,7 @@ from app.services.pdns_client import (
     pdns_manager,
 )
 from app.services.rrsets import rrset_snapshot
+from app.services.zone_lock import zone_write_lock
 
 logger = logging.getLogger(__name__)
 
@@ -717,20 +718,21 @@ async def after_key_change(db: AsyncSession, client, zone: str, *, bump_serial: 
             kind = (await client.get_zone_meta(zone) or {}).get("kind")
         if not logic.is_primary_kind(kind):
             return out
-        before_rrsets = await client.get_rrsets(zone, zone_norm, "SOA")
-        before = rrset_snapshot(before_rrsets, zone_norm, "SOA")
-        if not before or not before.get("records"):
-            raise ValueError(M("Kein SOA-Record in der Zone gefunden."))
-        record = before["records"][0]
-        new_content, old_serial, new_serial = logic.bump_soa_content(record.get("content", ""))
-        payload = [{
-            "name": zone_norm, "type": "SOA", "ttl": int(before.get("ttl") or 3600), "changetype": "REPLACE",
-            "records": [{"content": new_content, "disabled": bool(record.get("disabled", False))}],
-        }]
-        res = await fanout.apply_rrsets(
-            db, server, zone, rrsets=payload, expected_after=payload, targets=[(server, client)], info={},
-            before_state={(zone_norm, "SOA"): before},
-        )
+        async with zone_write_lock(server, zone) as lock:  # der SOA kann gerade bearbeitet werden
+            before_rrsets = await client.get_rrsets(zone, zone_norm, "SOA")
+            before = rrset_snapshot(before_rrsets, zone_norm, "SOA")
+            if not before or not before.get("records"):
+                raise ValueError(M("Kein SOA-Record in der Zone gefunden."))
+            record = before["records"][0]
+            new_content, old_serial, new_serial = logic.bump_soa_content(record.get("content", ""))
+            payload = [{
+                "name": zone_norm, "type": "SOA", "ttl": int(before.get("ttl") or 3600), "changetype": "REPLACE",
+                "records": [{"content": new_content, "disabled": bool(record.get("disabled", False))}],
+            }]
+            res = await fanout.apply_rrsets(
+                db, server, zone, rrsets=payload, expected_after=payload, targets=[(server, client)], info={},
+                before_state={(zone_norm, "SOA"): before}, primary_lock=lock,
+            )
         if serial_auto and res.primary_error is not None and res.primary_error.code == CODE_NAME_ESCAPE:
             out["serial"] = old_serial
             await _notify_after_change(db, client, zone, out, serial=old_serial, user_id=user_id, trigger=trigger)

@@ -440,7 +440,7 @@ async def pdns_error_handler(request: Request, exc: PowerDNSAPIError):
     """Fehler, die ein Endpunkt nicht selbst abfaengt. Bekannte Ursachen (``exc.code``) wie dort: Status und Objekt
     aus ``pdns_http_error``; sonst bei 5xx keine Interna, bei Verbindungsfehlern zusaetzlich ``code``."""
     logger.warning("PowerDNS error for client: server=%s status=%s detail=%s", exc.server, exc.status_code, exc.detail)
-    status, detail = exc.status_code, exc.detail
+    status, detail = exc.http_status, exc.detail
     if exc.code not in (None, CODE_UNREACHABLE):
         known = pdns_http_error(exc)
         status, detail = known.status_code, known.detail

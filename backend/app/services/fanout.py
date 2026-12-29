@@ -50,7 +50,7 @@ from app.services.rrsets import (
     snapshot_fingerprint,
     snapshot_from_rrset_payload,
 )
-from app.services.zone_lock import zone_write_lock
+from app.services.zone_lock import HeldLock, zone_write_lock
 
 logger = logging.getLogger(__name__)
 
@@ -402,6 +402,7 @@ async def apply_rrsets(
     before_state: Optional[dict] = None,
     success_status: str = STATUS_SAVED,
     blind_rrsets: Optional[list[dict]] = None,
+    primary_lock: Optional[HeldLock] = None,
 ) -> FanoutResult:
     """Schreibt RRsets auf Primary und Peers (siehe Modul-Docstring).
 
@@ -413,6 +414,8 @@ async def apply_rrsets(
     - ``success_status``: Status bei Erfolg (``"saved"``, Delete-Endpoints ``"deleted"``).
     - ``blind_rrsets``: Betriebsart B schreibt diese RRsets, wenn PowerDNS den Bestand nicht auswerten kann
       (``zone_record_unreadable``, ab 5.1) – nur fuer das Loeschen ganzer RRsets, das den Bestand nicht braucht.
+    - ``primary_lock``: Sperre des Primary, die der Aufrufer schon haelt, weil er dessen Bestand selbst gelesen hat
+      (Rollback, PTR, SOA-Serial); sie wird nach dem Schreiben auf dem Primary freigegeben.
     """
     if (rrsets is None) == (build is None):
         raise ValueError("apply_rrsets: genau eines von 'rrsets' oder 'build' angeben")
@@ -435,11 +438,14 @@ async def apply_rrsets(
         is_primary = name == primary
         if not is_primary and require_primary and not res.primary_success:
             break  # kein Peer-Write ohne bestaetigten Primary (f52)
-        # Betriebsart B liest den Bestand und schreibt ihn geaendert zurueck; dazwischen darf niemand anderes schreiben
-        async with zone_write_lock(name, zone_id) if build is not None else nullcontext():
+        # Betriebsart B liest den Bestand und schreibt ihn geaendert zurueck; dazwischen darf niemand anderes schreiben,
+        # auch Betriebsart A nicht (sonst kaeme mit dem Zurueckschreiben der alte Stand wieder)
+        async with nullcontext() if is_primary and primary_lock else zone_write_lock(name, zone_id):
             await _apply_one(res, name, client, zone_id, rrsets, build, expected_after if is_primary else None,
                              timeout, is_primary, read_rrset, before_state if is_primary else None, success_status,
                              blind_rrsets)
+        if is_primary and primary_lock:
+            primary_lock.release()  # nie zwei Sperren zugleich
     return res
 
 
@@ -593,6 +599,19 @@ def create_builder(name: str, rtype: str, ttl: int, records: Iterable[Any]) -> R
     return build
 
 
+def _find_copy(records: list[dict], rtype: str, content: str, origin: str, *, disabled: bool) -> Optional[int]:
+    """:func:`find_value`; steht der Wert woertlich zweimal da, das Exemplar mit diesem ``disabled``.
+
+    Die Anfrage kann beide nicht unterscheiden. Traefe sie immer das erste, naehme das Loeschen oder Aendern des
+    deaktivierten Exemplars dem aktiven die Antwort.
+    """
+    hit = find_value(records, rtype, content, origin)
+    if hit is None:
+        return None
+    return next((i for i, r in enumerate(records)
+                 if r["content"] == records[hit]["content"] and r["disabled"] == disabled), hit)
+
+
 def _replace_value(existing: list[dict], hit: int, new_content: str, disabled: bool, name: str,
                    rtype: str) -> list[dict]:
     """Bestand mit ``new_content`` an der Stelle ``hit``; doppelte Werte wie in :func:`update_builder` beschrieben."""
@@ -623,12 +642,12 @@ def update_builder(name: str, rtype: str, old_content: str, new_content: str, tt
 
     Doppelte Werte (``merge_equal_values``): bleibt der Wert selbst gleich (TTL, aktiv/deaktiviert), gilt die Aenderung
     fuer alle seine Exemplare; war das bearbeitete schon deaktiviert, bleibt ein aktives Doppel aktiv. Ein neuer Wert
-    ersetzt nur das bearbeitete Exemplar."""
+    ersetzt nur das bearbeitete Exemplar (:func:`_find_copy`)."""
 
     def build(server_name: str, zone_json: dict) -> Optional[list[dict]]:
         rr = _find_rrset(zone_json, name, rtype)
         existing = [_item(r) for r in ((rr or {}).get("records") or [])]
-        hit = find_value(existing, rtype, old_content, _origin_of(zone_json, name))
+        hit = _find_copy(existing, rtype, old_content, _origin_of(zone_json, name), disabled=bool(disabled))
         found = hit is not None
         updated = _replace_value(existing, hit, new_content, bool(disabled), name, rtype) if found else []
         if (rtype or "").upper() == "SOA" and existing and not found:
@@ -649,6 +668,7 @@ def delete_rrsets(name: str, rtype: str) -> list[dict]:
 def delete_builder(name: str, rtype: str, content: Optional[str] = None) -> RRsetBuilder:
     """Loeschen: mit ``content`` nur diesen Wert entfernen (fehlt er -> ``None``; letzter Wert ->
     DELETE; TTL, disabled-Flags und Kommentare bleiben), ohne ``content`` das ganze RRset (DELETE).
+    Steht der Wert zweimal da, geht ein Exemplar weg, das deaktivierte zuerst (:func:`_find_copy`).
     Aufrufer setzen ``success_status="deleted"``."""
 
     def build(server_name: str, zone_json: dict) -> Optional[list[dict]]:
@@ -657,11 +677,11 @@ def delete_builder(name: str, rtype: str, content: Optional[str] = None) -> RRse
         rr = _find_rrset(zone_json, name, rtype)
         if rr is None:
             return None
-        records = rr.get("records") or []
-        hit = find_value(records, rtype, content, _origin_of(zone_json, name))
+        records = [_item(r) for r in rr.get("records") or []]
+        hit = _find_copy(records, rtype, content, _origin_of(zone_json, name), disabled=True)
         if hit is None:
             return None
-        remaining = merge_equal_values(rtype, [_item(r) for i, r in enumerate(records) if i != hit], name=name)
+        remaining = merge_equal_values(rtype, [r for i, r in enumerate(records) if i != hit], name=name)
         if not remaining:
             return delete_rrsets(name, rtype)
         replace = {

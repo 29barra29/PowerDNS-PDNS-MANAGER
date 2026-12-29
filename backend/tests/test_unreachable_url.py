@@ -87,7 +87,9 @@ class World:
 
         def handler(request):
             assert request.url.host == HOST
-            raise self.exc
+            if isinstance(self.exc, Exception):
+                raise self.exc
+            return httpx.Response(self.exc, json={"error": "Unauthorized"})  # der Server lebt, lehnt aber ab
 
         monkeypatch.setattr(pdns_client.httpx, "AsyncClient",
                             lambda *a, **kw: real(*a, **{**kw, "transport": httpx.MockTransport(handler)}))
@@ -183,6 +185,14 @@ def test_admin_url_through_panel_token_only_with_admin_rights(world, allow_admin
     token = make_token(scope_zones=None, allow_admin=allow_admin)
     r = call(world.http("admin", token=token), "GET", f"/records/ns1/{Z}", None)
     assert r.status_code == 503 and (HOST in r.text) is shown, r.text
+
+
+@pytest.mark.parametrize("method,path,body", USER_CALLS)
+def test_rejected_api_key_does_not_end_the_session(world, method, path, body):
+    """401 heisst "nicht am Panel angemeldet"; einen falschen API-Key darf die Antwort nicht so melden."""
+    for world.exc in (401, 403):
+        r = call(world.http("user"), method, path, body)
+        assert r.status_code in (200, 502, 503), r.text
 
 
 def test_message_is_translated(world):

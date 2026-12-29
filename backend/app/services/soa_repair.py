@@ -108,7 +108,7 @@ class SoaRepairError(Exception):
 
 
 def _pdns_failure(exc: PowerDNSAPIError) -> SoaRepairError:
-    return SoaRepairError(exc.status_code or 502, pdns_error_text(exc, caller=True), CODE_PDNS,
+    return SoaRepairError(exc.http_status, pdns_error_text(exc, caller=True), CODE_PDNS,
                           audit_text=pdns_error_text(exc, audit=True))
 
 
