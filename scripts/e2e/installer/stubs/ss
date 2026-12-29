@@ -1,0 +1,3 @@
+#!/bin/bash
+# Stub: belegte Ports aus $STUB_BUSY
+for p in ${STUB_BUSY:-}; do echo "LISTEN 0 4096 0.0.0.0:$p 0.0.0.0:*"; done

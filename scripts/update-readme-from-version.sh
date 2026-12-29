@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# Liest die VERSION-Datei und trägt die Version in README.md ein (Badge + Beispiel).
-# Nach dem Ändern von VERSION einmal ausführen, dann README committen.
-set -e
+# Traegt die Version aus der Datei VERSION in README und INSTALL (deutsch und englisch) ein: Badge
+# "version-vX.Y.Z" und das Beispiel "git checkout vX.Y.Z". Noch nicht vorhandene Dateien werden uebersprungen.
+# Nach dem Aendern von VERSION einmal ausfuehren, dann die Dateien committen.
+set -euo pipefail
 cd "$(dirname "$0")/.."
-V=$(cat VERSION 2>/dev/null | head -1 | tr -d '\n')
-if [ -z "$V" ]; then
-  echo "Fehler: VERSION-Datei leer oder nicht gefunden."
+V=$(head -n 1 VERSION 2>/dev/null | tr -d '[:space:]') || true
+if ! [[ "${V:-}" =~ ^[0-9]+(\.[0-9]+)*([-.][0-9A-Za-z.]+)?$ ]]; then
+  echo "Fehler: VERSION fehlt oder enthaelt keine Version (gelesen: '${V:-}')." >&2
   exit 1
 fi
-echo "Aktualisiere README.md auf Version $V"
-# Badge: version-vX.X.X
-sed -i.bak "s/version-v[0-9][0-9.]*/version-v$V/g" README.md
-# Beispiel: git checkout vX.X.X
-sed -i.bak "s/git checkout v[0-9][0-9.]*/git checkout v$V/g" README.md
-rm -f README.md.bak
-echo "Fertig. README.md angepasst."
+for f in README.md README.en.md INSTALL.md INSTALL.en.md; do
+  if [ ! -f "$f" ]; then
+    echo "uebersprungen (fehlt): $f"
+    continue
+  fi
+  # Nur vollstaendige Versionen (v1.2.3) ersetzen, "git checkout <tag>" und andere Beispiele bleiben stehen.
+  sed -i.bak -E "s/version-v[0-9]+(\.[0-9]+)+/version-v$V/g; s/git checkout v[0-9]+(\.[0-9]+)+/git checkout v$V/g" "$f"
+  if cmp -s "$f" "$f.bak"; then echo "unveraendert: $f"; else echo "auf v$V gesetzt: $f"; fi
+  rm -f "$f.bak"
+done

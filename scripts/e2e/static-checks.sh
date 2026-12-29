@@ -12,6 +12,10 @@
 #
 # Regeln (Phase "0b" = ab Wellenende 0b Pflicht, vorher mit --legacy-ok nur WARN):
 #   shell-syntax           bash -n fuer alle *.sh des Repos (+ shellcheck -S error, falls installiert)
+#   scripts-i18n           install.sh, setup.sh, update.sh: gleicher Sprachblock, jeder Text deutsch und englisch,
+#                          kein "read -n"; certbot-Hook nur englisch (scripts/e2e/i18n_check.py)
+#   docs-i18n              *.en.md: gleiche Gliederung, Befehle, Tabellen wie die deutsche Datei, keine toten Links;
+#                          SKIP, solange es keine *.en.md gibt
 #   e2e-checks             scripts/e2e/checks/*.py kompilieren und definieren check_fresh/check_upgrade
 #   webhook-legacy   (0b)  kein deliver_webhooks_background in backend/app (B.8)
 #   role-admin       (0b)  kein Inline-`.role == "admin"`/`!= "admin"` ausserhalb core/auth.py (Regel 6);
@@ -39,7 +43,7 @@ while [ "$#" -gt 0 ]; do
     --base=*) BASE="${1#--base=}" ;;
     --only) shift; ONLY="${1:-}" ;;
     --only=*) ONLY="${1#--only=}" ;;
-    -h|--help) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekanntes Argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -84,6 +88,19 @@ if want shell-syntax; then
     note="bash -n (shellcheck nicht installiert)"
   fi
   if [ -z "$out" ]; then result shell-syntax always PASS "$note"; else result shell-syntax always FAIL "$note" "$out"; fi
+fi
+
+# --- scripts-i18n / docs-i18n --------------------------------------------------------------------
+if want scripts-i18n; then
+  if out="$(python3 -I "$ROOT/scripts/e2e/i18n_check.py" scripts "$ROOT" 2>&1)"; then
+    result scripts-i18n always PASS "install/setup/update.sh durchgehend zweisprachig"
+  else result scripts-i18n always FAIL "Skript-Texte nicht zweisprachig" "$out"; fi
+fi
+if want docs-i18n; then
+  if out="$(python3 -I "$ROOT/scripts/e2e/i18n_check.py" docs "$ROOT" 2>&1)"; then
+    if [ "$out" = "SKIP" ]; then result docs-i18n always SKIP "noch keine *.en.md (Links der deutschen Dateien ok)"
+    else result docs-i18n always PASS "*.en.md passen zu den deutschen Dateien"; fi
+  else result docs-i18n always FAIL "Doku deutsch/englisch weicht ab oder tote Links" "$out"; fi
 fi
 
 # --- e2e-checks --------------------------------------------------------------------------------

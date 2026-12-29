@@ -1,0 +1,7 @@
+#!/bin/bash
+# Stub: ein Server mit einer LAN- und einer VPN-Adresse (Dokumentationsnetze)
+cat <<'OUT'
+2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0\       valid_lft forever preferred_lft forever
+3: wg0    inet 198.51.100.7/24 scope global wg0\       valid_lft forever preferred_lft forever
+4: docker0    inet 203.0.113.1/24 brd 203.0.113.255 scope global docker0\       valid_lft forever preferred_lft forever
+OUT

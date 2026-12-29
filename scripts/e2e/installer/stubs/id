@@ -1,0 +1,3 @@
+#!/bin/bash
+# Stub: root oder normaler Benutzer, unabhaengig davon, wer den Test startet
+case "$*" in -u) echo "${STUB_UID:-1000}" ;; -un) if [ "${STUB_UID:-1000}" = 0 ]; then echo root; else echo tester; fi ;; *) echo "uid=${STUB_UID:-1000}" ;; esac
