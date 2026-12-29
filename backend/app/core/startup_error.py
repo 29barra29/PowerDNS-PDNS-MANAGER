@@ -21,7 +21,8 @@ class StartupError(RuntimeError):
         self.lines = list(lines)
         self.title_en = title_en
         self.lines_en = list(lines_en)
-        super().__init__(f"{title}{f' / {title_en}' if title_en else ''} ({code})")
+        reason = f"{title} / {title_en}" if title_en else title
+        super().__init__(f"{reason} ({code})")
 
     def __str__(self) -> str:
         """Kurzfassung plus der ganze Block: uvicorn haengt an den Startabbruch einen langen Traceback, dessen Ende
