@@ -19,30 +19,30 @@
       "audit.ok", "audit.server", "audit.status", "dashboard.version", "login.tagline", "search.name", "search.server",
       "settings.acme.formName", "settings.administrator", "settings.brandingTitle", "settings.displayNamePlaceholder",
       "settings.encryptionSsl", "settings.integrations.passkeyNameLabel", "settings.integrations.webhookFieldName",
-      "settings.integrations.webhooks", "settings.nameserverPlaceholder", "settings.updates", "settingsMore.apiKey",
-      "settingsMore.auth", "settingsMore.dnsEngine", "settingsMore.version", "setup.adminPlaceholder", "setup.welcomeTitle",
+      "settings.integrations.webhooks", "settings.nameserverPlaceholder", "settings.updates",
+      "settingsMore.auth", "settingsMore.version", "setup.adminPlaceholder", "setup.welcomeTitle",
       "templates.recordLabelNS", "templates.recordLabelPTR", "users.administrator",
       "zoneDetail.fieldAlgo", "zoneDetail.fieldExpire", "zoneDetail.fieldFlag", "zoneDetail.fieldFp", "zoneDetail.fieldHash",
       "zoneDetail.fieldHost", "zoneDetail.fieldMatch", "zoneDetail.fieldMinimum", "zoneDetail.fieldMname", "zoneDetail.fieldNs",
       "zoneDetail.fieldRefresh", "zoneDetail.fieldRetry", "zoneDetail.fieldSel", "zoneDetail.fieldSerial", "zoneDetail.fieldTag",
       "zoneDetail.fieldText", "zoneDetail.fieldUsage", "zoneDetail.maxValue", "zoneDetail.name", "zoneDetail.recordNS",
-      "zoneDetail.recordNSEC", "zoneDetail.recordPTR", "zoneDetail.recordTXT", "zones.domain", "zones.importKind",
+      "zoneDetail.recordNSEC", "zoneDetail.recordPTR", "zoneDetail.recordTXT", "zones.domain",
       "zones.importZone", "zones.serial", "zones.zone"
     ],
     "hu": ["audit.ok", "register.emailPlaceholder", "zoneDetail.fieldHash", "zoneDetail.maxValue", "zones.domain"],
     "sr": [
       "audit.server", "audit.status", "login.tagline", "register.emailPlaceholder", "search.server", "settings.administrator",
       "settings.displayNamePlaceholder", "settings.integrations.webhooks", "settings.nameserverPlaceholder", "settings.smtpServer",
-      "settingsMore.dnsEngine", "setup.adminPlaceholder", "users.administrator", "zones.importZone"
+      "setup.adminPlaceholder", "setup.smtpServer", "users.administrator", "zones.importZone"
     ],
     "bs": [
       "audit.server", "audit.status", "login.tagline", "register.emailPlaceholder", "search.server", "settings.administrator",
       "settings.displayNamePlaceholder", "settings.integrations.webhooks", "settings.nameserverPlaceholder", "settings.smtpServer",
-      "settingsMore.dnsEngine", "setup.adminPlaceholder", "users.administrator", "zoneDetail.fieldHash", "zones.importZone"
+      "setup.adminPlaceholder", "setup.smtpServer", "users.administrator", "zoneDetail.fieldHash", "zones.importZone"
     ],
     "hr": [
       "audit.status", "login.tagline", "register.emailPlaceholder", "settings.administrator", "settings.displayNamePlaceholder",
-      "settings.integrations.webhooks", "settings.nameserverPlaceholder", "settingsMore.dnsEngine", "setup.adminPlaceholder",
+      "settings.integrations.webhooks", "settings.nameserverPlaceholder", "setup.adminPlaceholder",
       "users.administrator", "zoneDetail.fieldHash"
     ]
   },
