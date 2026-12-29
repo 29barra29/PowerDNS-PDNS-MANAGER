@@ -608,7 +608,10 @@ async def test_connection(
             "success": False,
             "error": M("Zeitueberschreitung bei {url}. Server antwortet nicht.", url=url),
         }
-    except (httpx.RemoteProtocolError, httpx.ReadError):  # PowerDNS trennt fremde Absender wortlos, ohne 403
+    except (httpx.RemoteProtocolError, httpx.ReadError) as e:
+        # PowerDNS trennt fremde Absender wortlos (ohne 403). Antwortet dort ein anderer Dienst, ist es etwas anderes.
+        if isinstance(e, httpx.RemoteProtocolError) and "without sending" not in str(e):
+            return {"success": False, "error": M("Unbekannter Fehler: {fehler}", fehler=e)}
         return {
             "success": False,
             "error": M("{url} hat die Verbindung ohne Antwort geschlossen. Meist fehlt dort in der pdns.conf bei "

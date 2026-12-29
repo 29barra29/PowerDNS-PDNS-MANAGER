@@ -85,6 +85,13 @@ jobs:
             VERSION=${GITHUB_REF#refs/tags/}
           fi
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          # Zusammenfassung dieses Releases, falls vorhanden
+          NOTES="docs/release-notes/${VERSION#v}/INDEX.md"
+          if [ -f "$NOTES" ]; then
+            URL="https://github.com/$GITHUB_REPOSITORY/blob/$VERSION"
+            ANCHOR="v$(echo "${VERSION#v}" | tr -d .)"
+            echo "NOTES_LINE=- Summary: [English]($URL/$NOTES#english-summary) · [Deutsch]($URL/README.md#$ANCHOR)" >> $GITHUB_OUTPUT
+          fi
 
       - name: Generate changelog
         id: changelog
@@ -116,6 +123,7 @@ jobs:
           \`\`\`
 
           ### What's New
+          ${{ steps.get_version.outputs.NOTES_LINE }}
           - Check the [commit history](https://github.com/${{ github.repository }}/commits/${{ steps.get_version.outputs.VERSION }}) for details
 
           ### Update

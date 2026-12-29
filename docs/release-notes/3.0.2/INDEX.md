@@ -12,7 +12,8 @@ einmal neu angelegt (wenige Sekunden, die Daten bleiben).
 
 - **Update:** nothing to prepare when coming from 3.0.x, run `./update.sh`. Your `.env` is not changed and the panel
   stays reachable at the same address. The database container is recreated once (a few seconds, the data stays). The
-  first update still runs the previous script, so its output is in German.
+  first update still runs the previous script, so its output is in German; make sure that "Backup ok" appears before
+  "Baue backend neu". [Going back to 3.0.1](../../../INSTALL.en.md#back-to-301) needs no preparation.
 - **Coming from 2.4.1 or older:** the old update script cannot create a database dump with the image `mariadb:11` and
   continues without one. Create the dump by hand first, in the project folder with the database running:
   ```bash
@@ -27,7 +28,8 @@ einmal neu angelegt (wenige Sekunden, die Daten bleiben).
 - **Data loss with PowerDNS 4.9 fixed:** in 3.0.0 and 3.0.1, disabled values of a record were lost when another value
   with the same name and type was added, changed or deleted through the panel or the API. PowerDNS 5.0 and 5.1 were not
   affected. If you use 4.9 and have disabled records, please check them; if a value was created or disabled in the
-  panel, the "History" tab of the zone still shows that entry.
+  panel, the "History" tab of the zone still shows that entry (for values that were created disabled only under "Raw data
+  (JSON)"); add the value again by hand, a rollback does not restore it.
 - **PowerDNS 4.9, 5.0 and 5.1 are supported and tested,** also combined. 5.1.8 or newer is recommended. PowerDNS 5.1
   refuses changes to LUA records unless `enable-lua-record-updates=yes` is set in `pdns.conf`, on secondaries as well.
   Add this line only from 5.1 on, older versions fail to start if it is set, and restart PowerDNS afterwards. Before moving to
@@ -65,6 +67,9 @@ einmal neu angelegt (wenige Sekunden, die Daten bleiben).
 
 ## Umfang der Abnahme
 
-- Backend-Tests inkl. Datenbank (MariaDB 11), Frontend-Tests, Locale-Prüfung, Build.
+- Backend-Tests inkl. Datenbank (MariaDB 11), Frontend-Tests, Locale-Prüfung, Build, wie in der CI aus einem frischen Klon.
 - Statische Prüfungen (u. a. zweisprachige Skripte und Anleitungen) und Installer-Test auf Deutsch und Englisch.
-- E2E gegen PowerDNS 5.1, 5.0 und 4.9 sowie Browser-Tests; Upgrade 2.4.1 → 3.0.2 mit Downgrade.
+- E2E gegen PowerDNS 5.1 (mit und ohne `enable-lua-record-updates`), 5.0, 4.9 und gemischt sowie Browser-Tests.
+- Upgrade 2.4.1 → 3.0.2 mit Downgrade und erneutem Upgrade; 3.0.1 → 3.0.2 → 3.0.1 → 3.0.2 mit einer unter 3.0.1
+  gefüllten Datenbank, offenen Sitzungen und vorhandenen Tokens.
+- Gleichzeitige Änderungen gegen echte PowerDNS-Server 4.9, 5.0 und 5.1.

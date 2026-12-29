@@ -609,5 +609,13 @@
     "hr": "PowerDNS na poslužitelju „{server}” odbio je API ključ (HTTP {status}). Usporedite ključ u izborniku Postavke → DNS poslužitelji s api-key u pdns.conf.",
     "bs": "PowerDNS na serveru „{server}“ je odbio API ključ (HTTP {status}). Uporedite ključ u meniju Postavke → DNS serveri sa api-key u pdns.conf.",
     "hu": "A(z) „{server}” szerveren futó PowerDNS elutasította az API-kulcsot (HTTP {status}). Vesd össze a Beállítások → DNS-szerverek alatti kulcsot a pdns.conf api-key értékével."
+  },
+  "Der Zugriff auf PowerDNS (Server '{server}') wurde verweigert (HTTP {status}). Meist lehnt ein Proxy oder eine Firewall vor PowerDNS die Adresse des Panels ab.": {
+    "de": "Der Zugriff auf PowerDNS (Server „{server}“) wurde verweigert (HTTP {status}). Meist lehnt ein Proxy oder eine Firewall vor PowerDNS die Adresse des Panels ab.",
+    "en": "Access to PowerDNS (server “{server}”) was denied (HTTP {status}). Usually a proxy or firewall in front of PowerDNS rejects the address of the panel.",
+    "sr": "Pristup PowerDNS-u (server „{server}“) je odbijen (HTTP {status}). Obično proxy ili zaštitni zid ispred PowerDNS-a odbija adresu panela.",
+    "hr": "Pristup PowerDNS-u (poslužitelj „{server}”) odbijen je (HTTP {status}). Obično proxy ili vatrozid ispred PowerDNS-a odbija adresu panela.",
+    "bs": "Pristup PowerDNS-u (server „{server}“) je odbijen (HTTP {status}). Obično proxy ili zaštitni zid ispred PowerDNS-a odbija adresu panela.",
+    "hu": "A PowerDNS elérése (szerver: „{server}”) megtagadva (HTTP {status}). Általában egy PowerDNS előtti proxy vagy tűzfal utasítja el a panel címét."
   }
 }

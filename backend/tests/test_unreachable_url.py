@@ -196,9 +196,10 @@ def test_rejected_api_key_does_not_end_the_session(world, method, path, body):
 
 
 def test_rejected_api_key_is_named(world):
-    world.exc = 401
-    r = call(world.http("user"), "GET", f"/records/ns1/{Z}", None)
-    assert r.status_code == 502 and "hat den API-Key abgelehnt (HTTP 401)" in r.text and HOST not in r.text
+    for path in (f"/records/ns1/{Z}", f"/dnssec/ns1/{Z}/status", f"/zones/ns1/{Z}/soa-check"):
+        for world.exc, text in ((401, "hat den API-Key abgelehnt (HTTP 401)"), (403, "wurde verweigert (HTTP 403)")):
+            r = call(world.http("user"), "GET", path, None)
+            assert r.status_code == 502 and text in r.text and HOST not in r.text, r.text
 
 
 def test_message_is_translated(world):

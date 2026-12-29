@@ -881,8 +881,10 @@ den Standard.
 | `--lang de`, `--lang en` | Sprache der Ausgabe |
 | `--help` | Kurzhilfe |
 
-Beim ersten Update auf 3.0.2 läuft noch das bisherige Skript, also auf Deutsch und ohne die neuen Fragen. Dabei wird der
-Datenbank-Container einmal neu angelegt (wenige Sekunden, die Daten bleiben).
+Beim ersten Update auf 3.0.2 läuft noch das bisherige Skript, also auf Deutsch und ohne die neuen Fragen. Scheitert
+dabei der Dump, macht es ohne Dump weiter; vor „Baue backend neu“ muss deshalb „Backup ok“ stehen, sonst mit Strg+C
+abbrechen und `./update.sh --skip-fetch --rebuild` starten. Der Datenbank-Container wird einmal neu angelegt (wenige
+Sekunden, die Daten bleiben).
 
 ### Manuell
 
@@ -893,6 +895,20 @@ git checkout v3.0.2                 # gewünschtes Release-Tag, oder: git checko
 docker compose build --no-cache backend
 docker compose up -d
 ```
+
+### Zurück auf 3.0.1
+
+Geht ohne Vorbereitung und ohne Dump; alle Daten seit dem Update bleiben:
+
+```bash
+git checkout v3.0.1
+docker compose build --no-cache backend
+docker compose up -d
+```
+
+Damit sind auch die in 3.0.2 behobenen Fehler wieder da: Bei gleichzeitigen Änderungen und bei deaktivierten Werten auf
+PowerDNS 4.9 können Werte verloren gehen. Wieder vorwärts: `./update.sh`. War vorher `main` ausgecheckt:
+`git checkout main && ./update.sh --rebuild`.
 
 ---
 
@@ -1131,8 +1147,9 @@ Englisch (`==== PDNS Manager: Start aborted – <reason> (<CODE>) ====`), und ne
 | `SCHEMA_INCOMPLETE`, `SCHEMA_TOO_NARROW` | Schema-Migration unvollständig (z. B. fehlendes `ALTER`-Recht) | Rechte des DB-Benutzers prüfen, Meldungen der Migration weiter oben im Log lesen |
 | `MIGRATION_FAILED` | Datenbankfehler bei der Verschlüsselung | nichts wurde verändert; Ursache im Log beheben, neu starten |
 
-`./update.sh` zeigt diese Zeilen nach einem gescheiterten Start an. Zurück auf die vorige Version: Dump einspielen und
-das alte Release-Tag auschecken (siehe [Downgrade auf 2.4.x](#downgrade-auf-24x)).
+`./update.sh` zeigt diese Zeilen nach einem gescheiterten Start an. Zurück auf die vorige Version: von 3.0.2
+[auf 3.0.1](#zurück-auf-301) ohne Dump; auf 2.4.x den Dump einspielen und das alte Release-Tag auschecken (siehe
+[Downgrade auf 2.4.x](#downgrade-auf-24x)).
 
 ### Geheimnisse werden nicht verschlüsselt
 

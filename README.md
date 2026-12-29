@@ -372,11 +372,11 @@ Hier die letzten Releases. Komplette Historie: [GitHub Releases](https://github.
 
 ### v3.0.2
 
-*Dezember 2026.* PowerDNS 5.1 wird vollständig unterstützt, zwei Fehler mit Datenverlust sind behoben, und Meldungen, E-Mails, Skripte und Anleitung gibt es jetzt in deiner Sprache. **Kein Schema-Bruch, keine neue Pflicht-Einstellung** – `./update.sh` reicht. Anmeldungen, API-Tokens und verschlüsselte Geheimnisse bleiben gültig, zurück auf 3.0.1 geht ohne Vorbereitung.
+*Dezember 2026.* PowerDNS 5.1 wird vollständig unterstützt, zwei Fehler mit Datenverlust sind behoben, und Meldungen, E-Mails, Skripte und Anleitung gibt es jetzt in deiner Sprache. **Kein Schema-Bruch, keine neue Pflicht-Einstellung** – `./update.sh` reicht. Anmeldungen, API-Tokens und verschlüsselte Geheimnisse bleiben gültig, [zurück auf 3.0.1](INSTALL.md#zurück-auf-301) geht ohne Vorbereitung.
 
 **Vor dem Update**
 
-- **Von 3.0.x aus ist nichts zu tun.** Die `.env` wird nicht geändert, das Panel bleibt unter derselben Adresse erreichbar. Der Datenbank-Container wird einmal neu angelegt; das dauert wenige Sekunden, die Daten bleiben. Beim ersten Update läuft noch das bisherige `update.sh`, also auf Deutsch und ohne die neuen Fragen.
+- **Von 3.0.x aus ist nichts zu tun.** Die `.env` wird nicht geändert, das Panel bleibt unter derselben Adresse erreichbar. Der Datenbank-Container wird einmal neu angelegt; das dauert wenige Sekunden, die Daten bleiben. Beim ersten Update läuft noch das bisherige `update.sh`, also auf Deutsch und ohne die neuen Fragen. Scheitert dabei der Dump, macht es ohne ihn weiter: Vor „Baue backend neu“ muss „Backup ok“ stehen ([INSTALL.md → Updates](INSTALL.md#updates)).
 - **Von 2.4.1 oder älter:** Das alte `update.sh` kann keinen Dump anlegen (`mysqldump` fehlt im Image `mariadb:11`) und macht trotzdem weiter. Den Dump deshalb **vorher von Hand** anlegen, im Projektordner und bei laufender Datenbank:
   ```bash
   ( umask 077; docker exec dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump --single-transaction -u root dns_manager' > backup_2.x.sql )
@@ -398,7 +398,7 @@ Hier die letzten Releases. Komplette Historie: [GitHub Releases](https://github.
 
 - **Gleichzeitige Änderungen:** Haben zwei Personen, Skripte oder Tokens zur selben Zeit Werte mit demselben Namen und Typ geändert, konnte einer der Werte verloren gehen, obwohl das Panel beide Änderungen bestätigt hat. Das betraf alle PowerDNS-Versionen und auch Let's-Encrypt-Prüfungen für Domain und Wildcard zugleich. Änderungen an derselben Zone laufen jetzt je Server nacheinander, auch beim Zurücksetzen aus dem Verlauf, bei der PTR-Pflege und bei DynDNS.
 - **Deaktivierte Werte bei PowerDNS 4.9:** In 3.0.0 und 3.0.1 gingen **deaktivierte Werte** eines Records verloren, wenn man über das Panel oder die API einen anderen Wert mit demselben Namen und Typ angelegt, geändert oder gelöscht hat – aber nur bei PowerDNS 4.9 (ältere Versionen sind nicht geprüft). Grund: 4.9 lässt deaktivierte Werte in der gefilterten Abfrage weg, die das Panel seit 3.0.0 nutzt. Ab 3.0.2 bleiben sie erhalten. PowerDNS 5.0 und 5.1 waren nicht betroffen.
-- Diesen zweiten Verlust hat das Panel nicht bemerkt, er steht deshalb nicht als Löschung im Verlauf. Wurde der Wert im Panel angelegt oder deaktiviert, findest du im Tab **Verlauf** der Zone den Eintrag dazu und kannst ihn danach neu eintragen.
+- Diesen zweiten Verlust hat das Panel nicht bemerkt, er steht deshalb nicht als Löschung im Verlauf. Wurde der Wert im Panel angelegt oder deaktiviert, findest du im Tab **Verlauf** der Zone den Eintrag dazu und kannst ihn danach neu eintragen. War er schon beim Anlegen deaktiviert, steht er dort nur unter „Rohdaten (JSON)“. Zurücksetzen bringt ihn nicht zurück, und bei Einträgen aus 3.0.0 und 3.0.1 kann die Vorschau auf PowerDNS 4.9 einen Konflikt melden, obwohl niemand etwas geändert hat.
 
 **Neu**
 

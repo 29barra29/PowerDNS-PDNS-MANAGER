@@ -754,9 +754,13 @@ class PowerDNSAPIError(Exception):
     def user_message(self) -> str:
         """Text fuer den Nutzer: bei bekannten Ursachen deutsch mit Abhilfe, sonst ``pdns_message``."""
         code = self.code
-        if self.status_code in (401, 403):  # PowerDNS schreibt nur "Unauthorized"
+        if self.status_code == 401:  # PowerDNS schreibt nur "Unauthorized"
             return M("PowerDNS auf Server '{server}' hat den API-Key abgelehnt (HTTP {status}). Den Key unter "
                      "Einstellungen → DNS-Server mit api-key in der pdns.conf vergleichen.",
+                     server=self.server, status=self.status_code)
+        if self.status_code == 403:  # nicht von PowerDNS selbst: das trennt fremde Absender ohne Antwort
+            return M("Der Zugriff auf PowerDNS (Server '{server}') wurde verweigert (HTTP {status}). Meist lehnt ein "
+                     "Proxy oder eine Firewall vor PowerDNS die Adresse des Panels ab.",
                      server=self.server, status=self.status_code)
         if code == CODE_LUA_UPDATES_DISABLED:
             others = [m[:PDNS_MESSAGE_MAX] for m in self.messages[1:] if not _is_lua_refusal(m)][:PDNS_ERRORS_MAX]
@@ -815,7 +819,7 @@ def pdns_error_text(exc: PowerDNSAPIError, *, caller: bool = False, audit: bool 
 
     ``caller``: Text fuer die laufende Anfrage (Admins sehen die Adresse). ``audit``: immer mit Adresse.
     """
-    if exc.code is not None:  # der Text nennt den Server selbst
+    if exc.code is not None or exc.status_code in (401, 403):  # der Text nennt den Server selbst
         return exc.audit_message if audit else exc.caller_message if caller else exc.user_message
     return N("PowerDNS ({server}): {message}", server=getattr(exc, "server", "unknown"), message=exc.pdns_message)
 

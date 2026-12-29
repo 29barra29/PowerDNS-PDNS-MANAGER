@@ -76,6 +76,44 @@ async def test_blocked_zone_is_written_after_the_wait(servers, monkeypatch, capl
         pass
 
 
+async def test_long_queue_keeps_every_value(servers, monkeypatch, caplog):
+    """Die Schlange dauert laenger als ``LOCK_WAIT``, rueckt aber vor: niemand schreibt ohne Sperre."""
+    monkeypatch.setattr(zone_lock, "LOCK_WAIT", 0.05)
+    ns1 = servers[0]
+    read = ns1.get_rrsets
+
+    async def slow(*args, **kwargs):
+        await asyncio.sleep(0.02)
+        return await read(*args, **kwargs)
+
+    monkeypatch.setattr(ns1, "get_rrsets", slow)
+    values = [f"192.0.2.{n}" for n in range(1, 21)]
+    with caplog.at_level(logging.WARNING, logger=zone_lock.__name__):
+        await asyncio.gather(*(
+            apply(servers[:1], fanout.create_builder(WWW, "A", 300, [{"content": v}])) for v in values))
+    assert set(values) <= set(ns1.values(Z, WWW, "A")) and "ohne Sperre" not in caplog.text
+
+
+async def test_cancelled_waiter_leaves_the_queue_intact():
+    order = []
+
+    async def work(n):
+        async with zone_lock.zone_write_lock("ns1", Z):
+            order.append(n)
+
+    async with zone_lock.zone_write_lock("ns1", Z) as held:
+        tasks = [asyncio.create_task(work(n)) for n in range(3)]
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        tasks[0].cancel()
+        held.release()
+        tasks[1].cancel()  # moeglicherweise schon an der Reihe
+        await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), 5)
+    assert order == [2]
+    async with asyncio.timeout(5), zone_lock.zone_write_lock("ns1", Z):
+        pass
+
+
 async def test_acme_domain_and_wildcard_at_the_same_time(servers):
     db = FakeDB([server_config("ns1"), server_config("ns2")])
     kw = {"fqdn": "www.example.com", "allowed_zones": [Z]}

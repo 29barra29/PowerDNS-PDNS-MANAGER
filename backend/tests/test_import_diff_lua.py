@@ -266,10 +266,13 @@ def test_lua_gate_lines_linear_time():
         return text
 
     def measure(n: int) -> float:
-        text = build(n)
-        t = time.perf_counter()
-        zid.lua_gate_lines(text)
-        return time.perf_counter() - t
+        """Kuerzeste von drei Messungen: eine Pause des Rechners trifft selten alle drei."""
+        text, times = build(n), []
+        for _ in range(3):
+            t = time.perf_counter()
+            zid.lua_gate_lines(text)
+            times.append(time.perf_counter() - t)
+        return min(times)
 
     measure(500)  # Aufwaermen (Imports, Caches)
     small = measure(2_000)

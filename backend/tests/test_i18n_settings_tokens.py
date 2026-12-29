@@ -260,6 +260,10 @@ def test_server_messages(tapi, monkeypatch):
     assert r.json()["message"] == say("Server '{name}' geloescht", lang, name="ns1")
 
 
+CLOSED = ("{url} hat die Verbindung ohne Antwort geschlossen. Meist fehlt dort in der pdns.conf bei webserver-allow-from "
+          "die Adresse des Panels (läuft es in Docker, das Docker-Netz, z. B. 172.16.0.0/12).")
+
+
 def test_server_connection_test(tapi, monkeypatch):
     from app.routers import settings as settings_router
 
@@ -269,9 +273,9 @@ def test_server_connection_test(tapi, monkeypatch):
     real = httpx.AsyncClient
     monkeypatch.setattr(settings_router.httpx, "AsyncClient", lambda *a, **k: real(transport=transport))
 
-    def fail(exc):
+    def fail(exc, reason="aus"):
         def handler(req):
-            raise exc("aus")
+            raise exc(reason)
         return handler
 
     for handler, text, params in (
@@ -280,10 +284,11 @@ def test_server_connection_test(tapi, monkeypatch):
         (lambda req: httpx.Response(500), "Server-Fehler: HTTP {status}", {"status": 500}),
         (fail(httpx.ConnectError), "Verbindung zu {url} fehlgeschlagen. Ist der Server erreichbar?", {"url": url}),
         (fail(httpx.ReadTimeout), "Zeitueberschreitung bei {url}. Server antwortet nicht.", {"url": url}),
-        (fail(httpx.RemoteProtocolError), "{url} hat die Verbindung ohne Antwort geschlossen. Meist fehlt dort in der "
-         "pdns.conf bei webserver-allow-from die Adresse des Panels (läuft es in Docker, das Docker-Netz, "
-         "z. B. 172.16.0.0/12).", {"url": url}),
+        (fail(httpx.ReadError), CLOSED, {"url": url}),
+        (fail(httpx.RemoteProtocolError, "Server disconnected without sending a response."), CLOSED, {"url": url}),
         (fail(RuntimeError), "Unbekannter Fehler: {fehler}", {"fehler": "aus"}),
+        (fail(httpx.RemoteProtocolError, "illegal status line"), "Unbekannter Fehler: {fehler}",
+         {"fehler": "illegal status line"}),  # dort antwortet etwas, aber kein HTTP
     ):
         state.handler = handler
         r = tapi.call("POST", "/settings/servers/test", json={"url": url, "api_key": "k"})

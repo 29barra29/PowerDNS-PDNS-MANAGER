@@ -873,8 +873,9 @@ default.
 | `--lang de`, `--lang en` | language of the output |
 | `--help` | short help |
 
-The first update to 3.0.2 still runs the previous script, so it is in German and without the new questions. The database
-container is recreated once in the process (a few seconds, the data stays).
+The first update to 3.0.2 still runs the previous script, so it is in German and without the new questions. If the dump
+fails, that script continues without one: "Backup ok" has to appear before "Baue backend neu", otherwise stop with Ctrl+C
+and run `./update.sh --skip-fetch --rebuild`. The database container is recreated once (a few seconds, the data stays).
 
 ### Manually
 
@@ -885,6 +886,19 @@ git checkout v3.0.2                 # the release tag you want, or: git checkout
 docker compose build --no-cache backend
 docker compose up -d
 ```
+
+### Back to 3.0.1
+
+Works without preparation and without a dump; all data since the update stays:
+
+```bash
+git checkout v3.0.1
+docker compose build --no-cache backend
+docker compose up -d
+```
+
+This also brings back the bugs fixed in 3.0.2: values can be lost with simultaneous changes and with disabled values on
+PowerDNS 4.9. Forward again: `./update.sh`. If `main` was checked out before: `git checkout main && ./update.sh --rebuild`.
 
 ---
 
@@ -1122,8 +1136,9 @@ text in English (`==== PDNS Manager: Start aborted – <reason> (<CODE>) ====`),
 | `SCHEMA_INCOMPLETE`, `SCHEMA_TOO_NARROW` | schema migration incomplete (e.g. missing `ALTER` privilege) | check the privileges of the database user, read the migration messages further up in the log |
 | `MIGRATION_FAILED` | database error during encryption | nothing was changed; fix the cause shown in the log, start again |
 
-`./update.sh` shows these lines after a failed start. Back to the previous version: restore the dump and check out the
-old release tag (see [Downgrading to 2.4.x](#downgrading-to-24x)).
+`./update.sh` shows these lines after a failed start. Back to the previous version: from 3.0.2
+[to 3.0.1](#back-to-301) without a dump; to 2.4.x restore the dump and check out the old release tag (see
+[Downgrading to 2.4.x](#downgrading-to-24x)).
 
 ### Secrets are not encrypted
 

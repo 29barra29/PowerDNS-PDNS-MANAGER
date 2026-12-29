@@ -107,8 +107,8 @@ class SoaRepairError(Exception):
         self.audit_text = audit_text or message
 
 
-def _pdns_failure(exc: PowerDNSAPIError, status: Optional[int] = None) -> SoaRepairError:
-    return SoaRepairError(status or exc.http_status, pdns_error_text(exc, caller=True), CODE_PDNS,
+def _pdns_failure(exc: PowerDNSAPIError, status: Optional[int] = None, code: str = CODE_PDNS) -> SoaRepairError:
+    return SoaRepairError(status or exc.http_status, pdns_error_text(exc, caller=True), code,
                           audit_text=pdns_error_text(exc, audit=True))
 
 
@@ -350,7 +350,7 @@ def _pdns_read_error(exc: PowerDNSAPIError, server_name: str, zone_norm: str) ->
     if fanout.zone_not_found_for(exc):
         return SoaRepairError(404, MSG_ZONE_MISSING.format(zone=zone_norm, server=server_name), CODE_ZONE_MISSING)
     if exc.code == CODE_RECORD_UNREADABLE:  # bis 5.0 meldet PowerDNS dafuer 500, erreichbar ist es trotzdem
-        return _pdns_failure(exc, 422)
+        return _pdns_failure(exc, 422, exc.code)
     if exc.status_code >= 500:
         return SoaRepairError(502, MSG_PDNS_UNAVAILABLE, CODE_PDNS)
     return _pdns_failure(exc)
