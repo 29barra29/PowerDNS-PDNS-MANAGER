@@ -43,6 +43,19 @@ def validate_allowed_type(v: str) -> str:
     return v
 
 
+def canonical_nameservers(values: list[str]) -> list[str]:
+    """Nameserver mit Punkt am Ende (PowerDNS: ``Nameserver is not canonical``), leere und doppelte Eintraege raus."""
+    out: list[str] = []
+    for ns in values or []:
+        n = str(ns or "").strip()
+        if not n:
+            continue
+        n = n if n.endswith(".") else n + "."
+        if n not in out:
+            out.append(n)
+    return out
+
+
 # ========================
 # Zone Schemas
 # ========================
@@ -99,7 +112,7 @@ class ZoneCreate(BaseModel):
     @classmethod
     def validate_nameservers(cls, v: list[str]) -> list[str]:
         """Ensure nameservers end with a dot."""
-        return [ns if ns.endswith(".") else ns + "." for ns in v]
+        return canonical_nameservers(v)
 
     @field_validator("kind")
     @classmethod
@@ -266,7 +279,10 @@ class ZoneImport(BaseModel):
     name: str = Field(..., description="Zone name")
     content: str = Field(..., description="BIND-format zone file content")
     kind: str = Field(default="Native")
-    nameservers: list[str] = Field(default_factory=list)
+    nameservers: list[str] = Field(
+        default_factory=list,
+        description="Nur nötig, wenn die Datei keine NS-Records am Zonen-Apex enthält (sonst ohne Wirkung)",
+    )
 
     @field_validator("name")
     @classmethod
@@ -275,6 +291,11 @@ class ZoneImport(BaseModel):
         if not v.endswith("."):
             v += "."
         return v
+
+    @field_validator("nameservers")
+    @classmethod
+    def validate_nameservers(cls, v: list[str]) -> list[str]:
+        return canonical_nameservers(v)
 
 
 # ========================

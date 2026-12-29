@@ -662,7 +662,7 @@ async def _fetch_peer(client, zone_norm: str, record_fqdn: Optional[str], rtype:
     if content_flag:
         return await client.get_zone(zone_norm, timeout=timeout)
     if record_fqdn and rtype:
-        return await client.get_zone_rrset(zone_norm, record_fqdn, rtype, timeout=timeout)
+        return await client.get_zone_rrset(zone_norm, record_fqdn, rtype, timeout=timeout, active_only=True)
     return await client.get_zone_meta(zone_norm, timeout=timeout)
 
 

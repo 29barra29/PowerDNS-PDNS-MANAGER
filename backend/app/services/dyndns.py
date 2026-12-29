@@ -724,7 +724,8 @@ async def _read_states(zone: str, hostname: str, servers: Iterable[str]) -> tupl
     async def one(srv: str):
         try:
             client = pdns_manager.get_client(srv)
-            return srv, "ok", await client.get_rrsets(zone, hostname, timeout=READ_TIMEOUT)
+            # active_ok: ein anderer unlesbarer Record der Zone darf DynDNS nicht anhalten (das RRset wird ganz ersetzt)
+            return srv, "ok", await client.get_rrsets(zone, hostname, timeout=READ_TIMEOUT, active_ok=True)
         except PowerDNSAPIError as exc:
             if fanout.zone_not_found_for(exc):
                 return srv, "missing", None

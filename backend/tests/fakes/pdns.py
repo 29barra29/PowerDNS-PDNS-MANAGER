@@ -13,6 +13,12 @@
   Records (ohne Kommentare) loeschen das RRset, DELETE entfernt Records und Kommentare;
   Name ausserhalb der Zone -> 422; alle RRsets eines PATCH atomar.
 
+- ``version="4.9.21" | "5.0.11" | "5.1.8"`` schaltet das Verhalten der jeweiligen Version ein (``pdns_content_rules``,
+  an echten Servern aufgezeichnet): 4.9 laesst im gefilterten Lesezugriff deaktivierte Werte weg; 5.1 schreibt Inhalte
+  um, lehnt Nicht-ASCII ab, meldet mehrere Fehler in ``errors[]``, liefert eine Zone mit unlesbarem Record nicht aus und
+  verlangt fuer LUA ``enable-lua-record-updates`` (``lua_updates=False`` = Standard von 5.1: abgelehnt). Ohne
+  ``version`` bleibt der einfache Fake: Inhalte werden unveraendert gespeichert, gemeldet wird ``4.9.0``.
+
 Fixtures (in Tests importieren: ``from fakes.pdns import fake_pdns, fake_db``):
 ``fake_pdns`` setzt ``pdns_manager.clients = {"ns1": Fake, "ns2": Fake}`` und leert
 ``pdns_manager.unloaded``; ``fake_db`` liefert eine ``FakeDB`` ohne ServerConfig-Zeilen
@@ -22,6 +28,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from types import SimpleNamespace
 from typing import Any, Callable, Iterable, Optional
 from urllib.parse import unquote
@@ -29,6 +36,7 @@ from urllib.parse import unquote
 import pytest
 
 from app.services.pdns_client import PowerDNSAPIError, PowerDNSClient, pdns_manager
+from fakes import pdns_content_rules as rules
 
 
 def _norm(name: str) -> str:
@@ -74,8 +82,10 @@ class FakePowerDNSClient(PowerDNSClient):
 
     def __init__(self, name: str, zones: Iterable[dict] = (), *, url: str = "http://fake-pdns",
                  api_key: str = "fake-key", filter_rrsets: bool = True,
-                 normalize_content: Optional[Callable[[str, str], str]] = None):
+                 normalize_content: Optional[Callable[[str, str], str]] = None,
+                 version: Optional[str] = None, lua_updates: bool = True):
         super().__init__(name, url, api_key)
+        self.strict: Optional[rules.Version] = tuple(int(x) for x in version.split(".")) if version else None
         self.zones: dict[str, dict] = {}
         for z in zones:
             self.add_zone(z)
@@ -89,10 +99,29 @@ class FakePowerDNSClient(PowerDNSClient):
         self.timeout_before_patch: bool = False
         self.timeout_status: int = 504
         self.fail_reads: int = 0
-        self.server_info = {"type": "Server", "id": "localhost", "daemon_type": "authoritative", "version": "4.9.0"}
+        self.server_info = {"type": "Server", "id": "localhost", "daemon_type": "authoritative",
+                            "version": version or "4.9.0"}
         self.config: list[dict] = [{"name": "enable-lua-records", "type": "ConfigSetting", "value": "no"}]
+        if self.is_51:
+            self.config.append({"name": "enable-lua-record-updates", "type": "ConfigSetting",
+                                "value": "yes" if lua_updates else "no"})
 
     # ------------------------------------------------------------------ Hilfen
+    @property
+    def is_51(self) -> bool:
+        return self.strict is not None and self.strict >= (5, 1, 0)
+
+    @property
+    def lua_updates(self) -> bool:
+        return not self.is_51 or not any(c["name"] == "enable-lua-record-updates" and c["value"] == "no"
+                                         for c in self.config)
+
+    def _refuse(self, message: str, *errors: str) -> PowerDNSAPIError:
+        body: dict[str, Any] = {"error": message}
+        if errors:
+            body["errors"] = list(errors)
+        return PowerDNSAPIError(422, json.dumps(body), self.name)
+
     def add_zone(self, zone: dict) -> None:
         self.zones[_norm(zone.get("id") or zone["name"])] = copy.deepcopy(zone)
 
@@ -121,6 +150,8 @@ class FakePowerDNSClient(PowerDNSClient):
                                 self.name, transport_error=True)
 
     def _not_found(self, zone_id: str) -> PowerDNSAPIError:
+        if self.strict is not None:  # 4.9/5.0: Klartext, 5.1: JSON
+            return PowerDNSAPIError(404, '{"error": "Not Found"}' if self.is_51 else "Not Found", self.name)
         return PowerDNSAPIError(404, json.dumps({"error": f"Could not find domain '{zone_id}'"}), self.name)
 
     # ------------------------------------------------------------------ _request
@@ -137,7 +168,12 @@ class FakePowerDNSClient(PowerDNSClient):
             z = make_zone(json_data["name"], json_data.get("rrsets", []), kind=json_data.get("kind", "Native"))
             if _norm(z["name"]) in self.zones:
                 raise PowerDNSAPIError(409, json.dumps({"error": "Domain already exists"}), self.name)
+            if self.strict is not None:
+                self._check_create(json_data, z)
+                z["rrsets"] += self._zone_file_strings(str(json_data.get("zone") or ""), z["name"])
             self.add_zone(z)
+            if self.strict is not None:
+                self._read_strict(copy.deepcopy(z), {})  # Fehler erst nach dem Anlegen: die Zone bleibt stehen
             return copy.deepcopy(z)
         if not endpoint.startswith("/zones/"):
             raise PowerDNSAPIError(404, json.dumps({"error": "Not Found"}), self.name)
@@ -159,6 +195,10 @@ class FakePowerDNSClient(PowerDNSClient):
             return {"result": "Notification queued"}
         if sub == "cryptokeys" and method == "GET":
             return copy.deepcopy(zone.get("cryptokeys", []))
+        if sub == "export" and method == "GET" and self.strict is not None:
+            self._read_strict(copy.deepcopy(zone), {})
+            return "".join(f"{r['name']}\t{r['ttl']}\tIN\t{r['type']}\t{rec['content']}\n"
+                           for r in zone["rrsets"] for rec in r["records"] if not rec["disabled"])
         if sub == "rectify" and method == "PUT":
             return {"result": "Rectified"}
         if sub:
@@ -167,6 +207,8 @@ class FakePowerDNSClient(PowerDNSClient):
         if method == "GET":
             out = copy.deepcopy(zone)
             p = params or {}
+            if self.strict is not None and str(p.get("rrsets", "")).lower() != "false":
+                self._read_strict(out, p)
             if str(p.get("rrsets", "")).lower() == "false":
                 out.pop("rrsets", None)
             elif self.filter_rrsets and p.get("rrset_name"):
@@ -186,6 +228,67 @@ class FakePowerDNSClient(PowerDNSClient):
             return None
         raise PowerDNSAPIError(405, json.dumps({"error": "Method not allowed"}), self.name)
 
+    def _read_strict(self, out: dict, params: dict) -> None:
+        """Eigenheiten beim Lesen: 4.9 filtert deaktivierte Werte weg, unlesbare Inhalte sind ein Fehler."""
+        n = _norm(params.get("rrset_name") or "")
+        t = (params.get("rrset_type") or "").upper()
+        selected = [r for r in out["rrsets"] if not n or (_norm(r["name"]) == n and (not t or r["type"] == t))]
+        if n and self.strict < (5, 0, 0):
+            for r in selected:
+                r["records"] = [rec for rec in r["records"] if not rec["disabled"]]
+            out["rrsets"] = [r for r in out["rrsets"] if r["records"]]
+        for r in selected:
+            for rec in r["records"]:
+                reason = rules.unreadable(r["type"], rec["content"], self.strict)
+                if reason and self.is_51:
+                    raise self._refuse(f"Ill-formed record contents found for {r['name']}: Parsing record content "
+                                       f"(try 'pdnsutil zone check'): {reason}")
+                if reason:
+                    raise PowerDNSAPIError(500, json.dumps(
+                        {"error": f"Parsing record content (try 'pdnsutil check-zone'): {reason}"}), self.name)
+
+    def _check_records(self, rrsets: Iterable[dict]) -> None:
+        """Inhalte pruefen und in die gespeicherte Schreibweise bringen (aendert ``rrsets``), wie ``gatherRecords``."""
+        lua: list[str] = []
+        for r in rrsets:
+            rtype = str(r["type"]).upper()
+            seen: set[str] = set()
+            for rec in r.get("records") or []:
+                try:
+                    rec["content"] = rules.store(rtype, rec["content"], self.strict)
+                except rules.Refused as exc:
+                    raise self._refuse(str(exc)) from exc
+                if rec["content"] in seen:
+                    raise self._refuse(
+                        f"RRset {r['name']} IN {rtype}: duplicate record with content \"{rec['content']}\"")
+                seen.add(rec["content"])
+                if rtype == "LUA" and not self.lua_updates:
+                    lua.append(f"RRset {r['name']} IN LUA: update of Lua records is not allowed")
+        if len(lua) == 1:
+            raise self._refuse(lua[0])
+        if lua:
+            raise self._refuse("Multiple errors found in RRset", *lua)
+
+    @staticmethod
+    def _zone_file_strings(text: str, zone: str) -> list[dict]:
+        """A/TXT/NAPTR-Zeilen einer Zonendatei (``name [ttl] [IN] TYP inhalt``); ein Import prueft die Inhalte nicht."""
+        rows = re.findall(r"^(\S+)\s+(?:\d+\s+)?(?:IN\s+)?(A|TXT|NAPTR)\s+(.+)$", text, re.M)
+        return [rr(f"{name}.{zone}", rtype, content.strip(), ttl=3600) for name, rtype, content in rows]
+
+    def _check_create(self, body: dict, zone: dict) -> None:
+        """``POST /zones``: Nameserver-Regeln und Inhalte; eine Zonendatei wird nur grob gelesen (NS, LUA)."""
+        for ns in body.get("nameservers") or []:
+            if not ns.endswith("."):
+                raise self._refuse(f"Nameserver is not canonical: '{ns}'")
+        text = str(body.get("zone") or "")
+        apex = "|".join(("@", re.escape(zone["name"])))
+        if body.get("nameservers") and re.search(rf"^(?:{apex})\s+(?:\d+\s+)?(?:IN\s+)?NS\s", text, re.M):
+            raise self._refuse("Nameservers list MUST NOT be mixed with zone-level NS in rrsets")
+        if not self.lua_updates:
+            for m in re.finditer(r"^(\S+)\s+(?:\d+\s+)?(?:IN\s+)?LUA\s", text, re.M):
+                raise self._refuse(f"RRset {m.group(1)}.{zone['name']} IN LUA: update of Lua records is not allowed")
+        self._check_records(zone["rrsets"])
+
     def _patch(self, zid: str, zone: dict, rrsets: list[dict]):
         if self.timeout_before_patch:
             self.timeout_before_patch = False
@@ -204,6 +307,12 @@ class FakePowerDNSClient(PowerDNSClient):
             if ct == "REPLACE" and r.get("records") and r.get("ttl") is None:
                 raise PowerDNSAPIError(422, json.dumps({"error": "Key 'ttl' not present or not an Integer"}), self.name)
         self.patches.append(copy.deepcopy(rrsets))
+        if self.strict is not None:
+            rrsets = copy.deepcopy(rrsets)
+            self._check_records(r for r in rrsets if str(r["changetype"]).upper() == "REPLACE")
+            if not self.lua_updates and any(str(r["type"]).upper() == "LUA" and str(r["changetype"]).upper() == "DELETE"
+                                            for r in rrsets):
+                raise self._refuse("Update of Lua records is not allowed")
         for r in rrsets:
             n = _norm(r["name"])
             t = str(r["type"]).upper()

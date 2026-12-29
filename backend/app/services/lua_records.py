@@ -154,10 +154,13 @@ def validate_lua_content(content: str) -> str:
     chunks = lua_code_chunks(rest)
     if any('\\"' in ch for ch in chunks):
         raise ValueError(MSG_ESCAPED_QUOTE)
-    code = " ".join(chunks)
-    if not code.strip():
+    if not "".join(chunks).strip():
         raise ValueError(MSG_CODE_EMPTY)
-    problem = check_lua_brackets(code)
+    problem = check_lua_brackets("".join(chunks))
+    if problem and len(chunks) > 1:
+        # Je nach ``lua-records-insert-whitespace`` verbindet PowerDNS die Abschnitte mit einem Leerzeichen (Standard
+        # bis 4.9) oder ohne (ab 5.0). Der Inhalt bleibt unveraendert; es genuegt, dass eine der beiden Lesarten passt.
+        problem = check_lua_brackets(" ".join(chunks))
     if problem == "unterminated_string":
         raise ValueError(MSG_UNTERMINATED_STRING)
     if problem == "unterminated_comment":
@@ -263,7 +266,8 @@ async def assert_lua_write_allowed(db, user) -> None:
 
 # --------------------------------------------------------------------------- Server-Status (F15 5.3)
 # Nur diese Werte aus ``GET /config`` verlassen das Modul (Whitelist, F15 7 "Informationsabfluss").
-STATUS_FIELDS = ("lua_records", "geoip_backend", "edns_subnet_processing", "exec_limit", "health_checks_interval")
+STATUS_FIELDS = ("lua_records", "record_updates", "insert_whitespace", "geoip_backend", "edns_subnet_processing",
+                 "exec_limit", "health_checks_interval")
 
 MSG_STATUS_UNREACHABLE = "Server nicht erreichbar"
 MSG_STATUS_TIMEOUT = "Zeitüberschreitung beim Abruf der Konfiguration"
@@ -305,6 +309,11 @@ def _cfg_bool(value: Optional[str]) -> Optional[bool]:
     return None
 
 
+def _cfg_must_do(value: Optional[str]) -> Optional[bool]:
+    """Schalter wie in PowerDNS (``ArgvMap::mustDo``): nur ``no``/``off`` schalten aus; fehlt er -> ``None`` (F13)."""
+    return None if value is None else value.strip() not in ("no", "off")
+
+
 def _cfg_int(value: Optional[str]) -> Optional[int]:
     if value is None:
         return None
@@ -318,8 +327,10 @@ def parse_lua_config(config: Any) -> dict:
     """LUA-relevante Werte aus der Antwort von ``GET /config`` (Liste von ``{name, value}``).
 
     ``lua_records``: ``"yes"`` | ``"shared"`` | ``"no"`` | ``None`` (Key fehlt = PowerDNS ohne LUA bzw. unbekannter
-    Wert); ``geoip_backend``: ``True``, wenn ``geoip`` in ``launch`` steht (``None`` ohne ``launch``);
-    ``edns_subnet_processing`` (bool), ``exec_limit``/``health_checks_interval`` (int). Andere Konfigurationswerte
+    Wert); ``record_updates``: ``enable-lua-record-updates`` (``False`` = PowerDNS lehnt Aenderungen an LUA-Records ab;
+    ``None`` = Einstellung unbekannt, vor 5.1 gibt es die Sperre nicht); ``insert_whitespace``:
+    ``lua-records-insert-whitespace`` (Leerzeichen zwischen mehreren ``"…"``-Abschnitten); ``geoip_backend``:
+    ``True``, wenn ``geoip`` in ``launch`` steht (``None`` ohne ``launch``); ``edns_subnet_processing`` (bool), ``exec_limit``/``health_checks_interval`` (int). Andere Konfigurationswerte
     werden nie zurueckgegeben.
     """
     values: dict[str, str] = {}
@@ -345,6 +356,8 @@ def parse_lua_config(config: Any) -> dict:
 
     return {
         "lua_records": lua,
+        "record_updates": _cfg_must_do(values.get("enable-lua-record-updates")),
+        "insert_whitespace": _cfg_must_do(values.get("lua-records-insert-whitespace")),
         "geoip_backend": geoip,
         "edns_subnet_processing": _cfg_bool(values.get("edns-subnet-processing")),
         "exec_limit": _cfg_int(values.get("lua-records-exec-limit")),
@@ -354,7 +367,7 @@ def parse_lua_config(config: Any) -> dict:
 
 def _empty_status(name: str, *, reachable: bool, error: Optional[str]) -> dict:
     out = {field: None for field in STATUS_FIELDS}
-    out.update({"name": name, "reachable": reachable, "error": error, "checked_at": _iso_now()})
+    out.update({"name": name, "version": None, "reachable": reachable, "error": error, "checked_at": _iso_now()})
     return out
 
 
@@ -376,6 +389,19 @@ def status_error_text(exc: BaseException) -> tuple[str, bool]:
     return MSG_STATUS_UNREADABLE, False
 
 
+async def _version_text(client) -> Optional[str]:
+    """PowerDNS-Version; ``None``, wenn sie nicht zu ermitteln ist – der Status selbst bleibt gueltig."""
+    from app.services.pdns_client import STATUS_PROBE_TIMEOUT
+
+    try:
+        version = (await client.get_server_info(timeout=STATUS_PROBE_TIMEOUT) or {}).get("version")
+    except Exception as exc:  # noqa: BLE001 - nur Zusatzinfo
+        logger.info("LUA-Status: Version von %s nicht ermittelbar (%s)", getattr(client, "name", "?"),
+                    type(exc).__name__)
+        return None
+    return str(version) if version else None
+
+
 async def _probe(name: str, client) -> dict:
     """Konfiguration eines Servers abfragen; wirft nie (Fehler -> ``error``)."""
     from app.services.pdns_client import STATUS_PROBE_TIMEOUT, PowerDNSAPIError
@@ -390,7 +416,8 @@ async def _probe(name: str, client) -> dict:
         logger.warning("LUA-Status: Abruf der Konfiguration von %s gescheitert (%s)", name, type(exc).__name__)
         return _empty_status(name, reachable=False, error=MSG_STATUS_UNREADABLE)
     out = parse_lua_config(cfg or [])
-    out.update({"name": name, "reachable": True, "error": None, "checked_at": _iso_now()})
+    out.update({"name": name, "version": await _version_text(client), "reachable": True, "error": None,
+                "checked_at": _iso_now()})
     return out
 
 
@@ -421,6 +448,27 @@ async def _probe_shared(name: str) -> dict:
 
         task.add_done_callback(_done)
     return await asyncio.shield(task)
+
+
+async def servers_refusing_lua(names: Iterable[str]) -> list[str]:
+    """Server aus ``names``, die Aenderungen an LUA-Records ablehnen (``record_updates`` ist ``False``).
+
+    Unbekannt oder nicht erreichbar zaehlt nie als Sperre. Ein "gesperrt" aus dem Cache wird nachgeprueft, damit eine
+    gerade geaenderte ``pdns.conf`` sofort wirkt.
+    """
+    from app.services.pdns_client import pdns_manager
+
+    loaded = [n for n in dict.fromkeys(names) if n in pdns_manager.clients]
+    now = time.monotonic()
+    fresh = {n: _status_cache[n][1] for n in loaded
+             if n in _status_cache and now - _status_cache[n][0] <= LUA_STATUS_CACHE_TTL}
+    todo = [n for n in loaded if n not in fresh or fresh[n].get("record_updates") is False]
+    results = await asyncio.gather(*(_probe_shared(n) for n in todo))
+    stamp = time.monotonic()
+    for r in results:
+        _status_cache[r["name"]] = (stamp, r)
+        fresh[r["name"]] = r
+    return [n for n in loaded if fresh.get(n, {}).get("record_updates") is False]
 
 
 async def get_server_lua_status(refresh: bool = False) -> dict:

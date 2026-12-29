@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from authfakes import FakeSession, build_app, make_user
 from app.core.auth import get_current_user
 from app.routers import search
-from app.services.pdns_client import pdns_manager
+from app.services.pdns_client import PowerDNSAPIError, pdns_manager
 
 
 class _Client:
@@ -105,6 +105,21 @@ def test_search_all_servers_hides_exception_text(monkeypatch):
     assert servers["bad"] == {"count": 0, "truncated": False, "results": [],
                               "error": "Suche auf diesem Server fehlgeschlagen"}
     assert servers["good"]["count"] == 2
+
+
+def test_search_names_unreadable_record_only_for_admins(monkeypatch):
+    """5.1 bricht die Suche an einem unlesbaren Record ab und nennt ihn – er kann in einer fremden Zone liegen."""
+    exc = PowerDNSAPIError(422, '{"error": "Ill-formed record contents found for geheim.fremd.de.: Parsing '
+                                'record content: invalid escape at position 5 of \'\\"x \\\\1\\"\'"}', "srv1")
+    c = _app(monkeypatch, _Client(exc=exc), {"kunde.de."})
+    r = c.get("/api/v1/search/srv1?q=x")
+    assert r.status_code == 422 and r.json()["detail"] == search.SEARCH_SERVER_ERROR
+    r = c.get("/api/v1/search?q=x")
+    assert r.json()["servers"]["srv1"]["error"] == search.SEARCH_SERVER_ERROR and "fremd" not in r.text
+    c = _app(monkeypatch, _Client(exc=exc), None, role="admin")
+    d = c.get("/api/v1/search/srv1?q=x").json()["detail"]
+    assert d["code"] == "zone_record_unreadable" and d["record"] == "geheim.fremd.de."
+    assert "geheim.fremd.de." in c.get("/api/v1/search?q=x").json()["servers"]["srv1"]["error"]
 
 
 def test_search_unknown_server_404(monkeypatch):

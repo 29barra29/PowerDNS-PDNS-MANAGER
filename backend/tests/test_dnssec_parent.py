@@ -562,7 +562,7 @@ def test_dnskey_check_glue_bounded_and_inside_dns_slot(env, monkeypatch):
     state = {"active": 0, "peak": 0, "in_slot": False, "outside": 0, "calls": 0}
     real = env.pdns.get_zone_rrset
 
-    async def slow_rrset(zone_id, name, rtype, *, timeout=30.0):
+    async def slow_rrset(zone_id, name, rtype, *, timeout=30.0, **kw):
         if rtype in ("A", "AAAA"):
             state["calls"] += 1
             state["outside"] += 0 if state["in_slot"] else 1
@@ -572,7 +572,7 @@ def test_dnskey_check_glue_bounded_and_inside_dns_slot(env, monkeypatch):
                 await asyncio.sleep(0.05)
             finally:
                 state["active"] -= 1
-        return await real(zone_id, name, rtype, timeout=timeout)
+        return await real(zone_id, name, rtype, timeout=timeout, **kw)
 
     @contextlib.asynccontextmanager
     async def slot(db=None):

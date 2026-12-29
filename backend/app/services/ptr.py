@@ -306,12 +306,7 @@ async def _read_names(client, zone: str, names: list[str], *, timeout: float) ->
         zj = await client.get_zone(zone, timeout=timeout)
         wanted = set(names)
         return [rr for rr in (zj or {}).get("rrsets") or [] if norm_name(str(rr.get("name", ""))) in wanted]
-    out: list[dict] = []
-    for n in names:
-        found = await client.get_rrsets(zone, n, timeout=timeout)
-        if isinstance(found, list):
-            out.extend(found)
-    return out
+    return await client.get_rrsets_for_keys(zone, [(n, None) for n in names], timeout=timeout)
 
 
 def _zone_matcher(zmap: dict[str, frozenset[str]]):

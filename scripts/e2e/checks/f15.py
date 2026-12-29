@@ -11,8 +11,8 @@ Neuinstallation:
 - Policy ``disabled``: Anlegen 403 (auch Admin), Import-Vorschau ``lua_blocked``/``lua_blocked_lines``, Import 403
   ohne Zone (auch ``IN IN LUA``), Loeschen bleibt erlaubt; ``LUA_SETTINGS_UPDATE`` im Audit-Log (from/to).
 - PowerDNS 5.1 ohne ``enable-lua-record-updates=yes`` (E2E_PDNS_LUA_UPDATES=no): statt der Schreibschritte prueft
-  ``_check_updates_off`` die Ablehnung – nichts gespeichert, die uebrige Zone bleibt bearbeitbar, und die Meldung
-  nennt die Einstellung.
+  ``_check_updates_off`` die Ablehnung (409 ``lua_updates_disabled``) – nichts gespeichert, die uebrige Zone bleibt
+  bearbeitbar, und die Meldung nennt die Einstellung. Vorschau und Import dazu: ``ws302_pdns5.py``.
 Upgrade: kein ``lua_records_policy``-Key -> ``admin``; ``alice`` (alpha=manage) darf keinen LUA-Record anlegen,
 sieht aber den Server-Status; Admin legt in einer eigenen Zone einen LUA-Record an, der per DNS antwortet.
 """
@@ -26,8 +26,8 @@ MSG_DENIED_ADMIN = "LUA-Records dürfen nur Administratoren anlegen oder ändern
 MSG_DENIED_DISABLED = "LUA-Records sind in diesem Panel deaktiviert (Einstellungen → DNS-Optionen)."
 MSG_IMPORT_BLOCKED = "Die Zonendatei enthält LUA-Records, LUA-Records sind in diesem Panel deaktiviert."
 MSG_SETTING = "enable-lua-record-updates"
-STATUS_KEYS = {"name", "reachable", "lua_records", "geoip_backend", "edns_subnet_processing", "exec_limit",
-               "health_checks_interval", "error", "checked_at"}
+STATUS_KEYS = {"name", "version", "reachable", "lua_records", "record_updates", "insert_whitespace", "geoip_backend",
+               "edns_subnet_processing", "exec_limit", "health_checks_interval", "error", "checked_at"}
 
 
 def _z(zone: str) -> str:
@@ -97,6 +97,10 @@ def _check_status(ctx, body: dict) -> None:
         ctx.eq(s["reachable"], True, f"{name} erreichbar")
         ctx.eq(s["lua_records"], "yes", f"{name}: enable-lua-records")
         ctx.eq(s["error"], None, f"{name}: kein Fehler")
+        ctx.eq(s["version"], ctx.pdns.version(name), f"{name}: Version")
+        # die Einstellung gibt es erst ab 5.1; davor: unbekannt (null), nicht "gesperrt"
+        known = MSG_SETTING in ctx.pdns.config(name)
+        ctx.eq(s["record_updates"], ctx.pdns.lua_updates(name) if known else None, f"{name}: {MSG_SETTING}")
 
 
 def _locked(ctx) -> list[str]:
@@ -108,11 +112,15 @@ def _check_updates_off(ctx, zone: str, locked: list[str]) -> None:
     """LUA-Schreibversuche, wenn mindestens ein Server sie ablehnt (E2E_PDNS_LUA_UPDATES=no)."""
     name, www = f"geo.{zone}", f"www.{zone}"
     with ctx.step(f"LUA-Record anlegen, {', '.join(locked)} lehnt ihn ab"):
-        r = _create_lua(ctx, zone, name, _lua("192.0.2.50"), expect=422 if "ns1" in locked else 200)
-        if "ns1" not in locked:  # nur der zweite Server lehnt ab: Teil-Ergebnis je Server
+        r = _create_lua(ctx, zone, name, _lua("192.0.2.50"), expect=409 if "ns1" in locked else 200)
+        if "ns1" in locked:
+            detail = r.json().get("detail") or {}
+            ctx.eq((detail.get("code"), detail.get("server")), ("lua_updates_disabled", "ns1"), "409-Objekt")
+        else:  # nur der zweite Server lehnt ab: Teil-Ergebnis je Server
             details = r.json().get("details") or {}
             ctx.eq(details.get("ns1"), "saved", "ns1 gespeichert")
-            ctx.check(all(str(details.get(srv, "")).startswith("error:") for srv in locked), f"Fan-out: {details}")
+            ctx.check(all(str(details.get(srv, "")).startswith("error: ") for srv in locked), f"Fan-out: {details}")
+        ctx.check('{\\"' not in r.text, f"rohes JSON in der Meldung: {r.text}")
         for srv in locked:
             ctx.eq(ctx.pdns.contents(srv, zone, name, "LUA"), [], f"LUA-RRset auf {srv}")
         # Wer die Meldung liest, muss erfahren, was in der pdns.conf fehlt.

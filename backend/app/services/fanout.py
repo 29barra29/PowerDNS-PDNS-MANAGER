@@ -31,8 +31,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.models import ServerConfig
-from app.services.pdns_client import PowerDNSAPIError, PowerDNSClient, pdns_manager
+from app.services.pdns_client import CODE_RECORD_UNREADABLE, PowerDNSAPIError, PowerDNSClient, pdns_manager
 from app.services.rrsets import (
+    ValueIndex,
+    find_value,
     norm_name,
     rrset_snapshot,
     snapshot_fingerprint,
@@ -59,6 +61,11 @@ REREAD_ZONE_THRESHOLD = 20  # mehr betroffene RRsets -> eine GET /zones/{id} sta
 PrimaryOutcome = Literal["ok", "failed", "verified_after_timeout", "unknown"]
 RRsetBuilder = Callable[[str, dict], Optional[list]]  # (server_name, zone_json_des_Servers) -> rrsets | None | []
 Targets = list[tuple[str, PowerDNSClient]]
+
+
+def error_status(exc: PowerDNSAPIError) -> str:
+    """Statustext ``error: ...`` mit lesbarem Grund (nie der rohe JSON-Body)."""
+    return f"error: {exc.user_message}"
 
 
 def not_loaded_info(reason: str) -> str:
@@ -181,15 +188,15 @@ def zone_not_found_for(exc: PowerDNSAPIError) -> bool:
     """PowerDNS liefert 404/422, wenn die Zone auf diesem Server fehlt -> im Fan-out still ueberspringen.
 
     422 bedeutet bei PowerDNS "Input validation failed" (ungueltiger Content, Name ausserhalb
-    der Zone, CNAME-Konflikt ...). Nur wenn der Text eindeutig eine fehlende Zone nennt, wird
-    uebersprungen – sonst muss der Fehler beim Nutzer ankommen. Transportfehler (502) -> False.
+    der Zone, CNAME-Konflikt ...). Nur wenn die Meldung mit einer fehlenden Zone **beginnt**, wird
+    uebersprungen – sonst muss der Fehler beim Nutzer ankommen: PowerDNS wiederholt im Text den
+    abgelehnten Inhalt, ein TXT ``404 not found`` ist also keine fehlende Zone (F6). 5xx -> False.
     """
-    detail = str(exc.detail or "").lower()
     if exc.status_code == 404:
         return True
     if exc.status_code >= 500:
         return False
-    return "could not find domain" in detail or "no such zone" in detail or "not found" in detail
+    return exc.pdns_message.lower().startswith(("could not find domain", "no such zone"))
 
 
 zone_not_found = zone_not_found_for
@@ -266,11 +273,8 @@ async def _read_current(client: PowerDNSClient, zone_id: str, keys: list[tuple[s
     if len(keys) > REREAD_ZONE_THRESHOLD:
         zone = await client.get_zone(zone_id, timeout=REREAD_TIMEOUT)
         return {k: rrset_snapshot(zone, k[0], k[1]) for k in keys}
-    out = {}
-    for name, rtype in keys:
-        lst = await client.get_rrsets(zone_id, name, rtype, timeout=REREAD_TIMEOUT)
-        out[(name, rtype)] = rrset_snapshot(lst, name, rtype)
-    return out
+    rrsets = await client.get_rrsets_for_keys(zone_id, keys, timeout=REREAD_TIMEOUT)
+    return {k: rrset_snapshot(rrsets, k[0], k[1]) for k in keys}
 
 
 async def verify_after_transport_error(
@@ -336,6 +340,7 @@ async def apply_rrsets(
     read_rrset: Optional[tuple[str, str]] = None,
     before_state: Optional[dict] = None,
     success_status: str = STATUS_SAVED,
+    blind_rrsets: Optional[list[dict]] = None,
 ) -> FanoutResult:
     """Schreibt RRsets auf Primary und Peers (siehe Modul-Docstring).
 
@@ -345,6 +350,8 @@ async def apply_rrsets(
     - ``before_state={(name, TYPE): snapshot|None}``: Vorher-Zustand des Primary fuer die
       Nachpruefung in Betriebsart A (B ermittelt ihn selbst aus der gelesenen Zone).
     - ``success_status``: Status bei Erfolg (``"saved"``, Delete-Endpoints ``"deleted"``).
+    - ``blind_rrsets``: Betriebsart B schreibt diese RRsets, wenn PowerDNS den Bestand nicht auswerten kann
+      (``zone_record_unreadable``, ab 5.1) – nur fuer das Loeschen ganzer RRsets, das den Bestand nicht braucht.
     """
     if (rrsets is None) == (build is None):
         raise ValueError("apply_rrsets: genau eines von 'rrsets' oder 'build' angeben")
@@ -368,7 +375,8 @@ async def apply_rrsets(
         if not is_primary and require_primary and not res.primary_success:
             break  # kein Peer-Write ohne bestaetigten Primary (f52)
         await _apply_one(res, name, client, zone_id, rrsets, build, expected_after if is_primary else None,
-                         timeout, is_primary, read_rrset, before_state if is_primary else None, success_status)
+                         timeout, is_primary, read_rrset, before_state if is_primary else None, success_status,
+                         blind_rrsets)
     return res
 
 
@@ -388,6 +396,7 @@ async def _apply_one(
     read_rrset: Optional[tuple[str, str]],
     before_state: Optional[dict],
     success_status: str,
+    blind_rrsets: Optional[list[dict]] = None,
 ) -> None:
     def _fail(status: str, exc: Optional[PowerDNSAPIError] = None, *, count_error: bool = True) -> None:
         res.results[name] = status
@@ -398,6 +407,39 @@ async def _apply_one(
             res.primary_outcome = "failed"
             res.primary_success = False
 
+    async def _write(payload: list[dict], before: Optional[dict]) -> None:
+        try:
+            await client.update_records(zone_id, payload, timeout=timeout)
+        except PowerDNSAPIError as exc:
+            if is_primary and exc.status_code in (502, 504):
+                outcome = await verify_after_transport_error(client, zone_id, expected_after or payload, before)
+                logger.warning("[%s] Transportfehler beim PATCH (%s) – Nachpruefung: %s", name, exc.status_code, outcome)
+                if outcome == "verified_after_timeout":
+                    res.results[name] = success_status
+                    res.per_server_rrsets[name] = payload
+                    res.primary_success = True
+                    res.primary_outcome = "verified_after_timeout"
+                    res.primary_error = None
+                    return
+                if outcome == "failed":
+                    _fail(error_status(exc), exc)
+                    return
+                _fail(STATUS_UNCLEAR, exc)
+                res.primary_outcome = "unknown"
+                return
+            if zone_not_found_for(exc):
+                _fail(STATUS_ZONE_MISSING, exc, count_error=False)
+            else:
+                _fail(error_status(exc), exc)
+            return
+
+        res.results[name] = success_status
+        res.per_server_rrsets[name] = payload
+        if is_primary:
+            res.primary_success = True
+            res.primary_outcome = "ok"
+            res.primary_error = None
+
     before: Optional[dict] = before_state
     if build is not None:
         try:
@@ -406,10 +448,14 @@ async def _apply_one(
             else:
                 zone_json = await client.get_zone(zone_id, timeout=timeout)
         except PowerDNSAPIError as exc:
+            if exc.code == CODE_RECORD_UNREADABLE and blind_rrsets:
+                # PowerDNS 5.1 kann den Bestand nicht auswerten; das Loeschen des RRsets nimmt es trotzdem an (P2)
+                await _write(list(blind_rrsets), None)
+                return
             if zone_not_found_for(exc):
                 _fail(STATUS_ZONE_MISSING, exc, count_error=False)
             else:
-                _fail(f"error: {exc.detail}", exc)
+                _fail(error_status(exc), exc)
             return
         try:
             payload = build(name, zone_json)
@@ -432,38 +478,7 @@ async def _apply_one(
         before = {k: rrset_snapshot(zone_json, k[0], k[1]) for k in _keys_of(payload)}
     else:
         payload = list(rrsets or [])
-
-    try:
-        await client.update_records(zone_id, payload, timeout=timeout)
-    except PowerDNSAPIError as exc:
-        if is_primary and exc.status_code in (502, 504):
-            outcome = await verify_after_transport_error(client, zone_id, expected_after or payload, before)
-            logger.warning("[%s] Transportfehler beim PATCH (%s) – Nachpruefung: %s", name, exc.status_code, outcome)
-            if outcome == "verified_after_timeout":
-                res.results[name] = success_status
-                res.per_server_rrsets[name] = payload
-                res.primary_success = True
-                res.primary_outcome = "verified_after_timeout"
-                res.primary_error = None
-                return
-            if outcome == "failed":
-                _fail(f"error: {exc.detail}", exc)
-                return
-            _fail(STATUS_UNCLEAR, exc)
-            res.primary_outcome = "unknown"
-            return
-        if zone_not_found_for(exc):
-            _fail(STATUS_ZONE_MISSING, exc, count_error=False)
-        else:
-            _fail(f"error: {exc.detail}", exc)
-        return
-
-    res.results[name] = success_status
-    res.per_server_rrsets[name] = payload
-    if is_primary:
-        res.primary_success = True
-        res.primary_outcome = "ok"
-        res.primary_error = None
+    await _write(payload, before)
 
 
 # =============================================================================
@@ -484,20 +499,32 @@ def _find_rrset(zone_json: Optional[dict], name: str, rtype: str) -> Optional[di
     return None
 
 
-def create_builder(name: str, rtype: str, ttl: int, records: Iterable[Any]) -> RRsetBuilder:
-    """Anlegen: Bestand des Servers + neue Werte (exakter Inhaltsvergleich), REPLACE mit neuer TTL.
+def _origin_of(zone_json: Optional[dict], name: str) -> str:
+    """Zonenname fuer ``content_key`` (PowerDNS liefert absolute Namen; relative kommen nur vom Aufrufer)."""
+    return str((zone_json or {}).get("name") or name)
 
-    Wie 2.4.1 wird immer geschrieben (Status ``saved``); Kommentare werden nicht gesendet
-    (PowerDNS behaelt sie).
+
+def create_builder(name: str, rtype: str, ttl: int, records: Iterable[Any]) -> RRsetBuilder:
+    """Anlegen: Bestand des Servers + neue Werte, REPLACE mit neuer TTL.
+
+    Ein Wert, den der Server schon in anderer Schreibweise hat (``rrsets.ValueIndex``), wird nicht doppelt gesendet; es
+    bleibt die Schreibweise des Servers. Ist er dort deaktiviert und soll aktiv angelegt werden, wird er eingeschaltet,
+    sonst kaeme ``saved``, obwohl der Record nicht antwortet. Wie 2.4.1 wird immer geschrieben (Status ``saved``);
+    Kommentare werden nicht gesendet (PowerDNS behaelt sie).
     """
     new_items = [_item(r) for r in records]
 
     def build(server_name: str, zone_json: dict) -> list[dict]:
         rr = _find_rrset(zone_json, name, rtype)
         combined = [_item(r) for r in ((rr or {}).get("records") or [])]
+        index = ValueIndex(combined, rtype, _origin_of(zone_json, name))
         for item in new_items:
-            if not any(ex["content"] == item["content"] for ex in combined):
+            hit = index.find(item["content"])
+            if hit is None:
                 combined.append(dict(item))
+                index.add(item["content"])
+            elif not item["disabled"]:
+                combined[hit]["disabled"] = False
         return [{"name": name, "type": rtype, "ttl": ttl, "changetype": "REPLACE", "records": combined}]
 
     return build
@@ -506,17 +533,20 @@ def create_builder(name: str, rtype: str, ttl: int, records: Iterable[Any]) -> R
 def update_builder(name: str, rtype: str, old_content: str, new_content: str, ttl: int,
                    disabled: bool = False) -> RRsetBuilder:
     """Aendern: Wert ``old_content`` durch ``new_content`` ersetzen; fehlt er -> ``None``
-    (``skipped (no matching content)``). SOA: ein vorhandener Eintrag wird immer ersetzt."""
+    (``skipped (no matching content)``). SOA: ein vorhandener Eintrag wird immer ersetzt.
+
+    Gesucht wird exakt, sonst ueber ``content_key`` (Server verschiedener Versionen speichern denselben Wert in
+    verschiedener Schreibweise, P8). Die uebrigen Werte behalten die Schreibweise des Servers."""
 
     def build(server_name: str, zone_json: dict) -> Optional[list[dict]]:
         rr = _find_rrset(zone_json, name, rtype)
         existing = (rr or {}).get("records") or []
         updated = []
-        found = False
-        for ex in existing:
-            if ex.get("content") == old_content:
+        hit = find_value(existing, rtype, old_content, _origin_of(zone_json, name))
+        found = hit is not None
+        for i, ex in enumerate(existing):
+            if i == hit:
                 updated.append({"content": new_content, "disabled": bool(disabled)})
-                found = True
             else:
                 updated.append({"content": ex.get("content"), "disabled": bool(ex.get("disabled", False))})
         if (rtype or "").upper() == "SOA" and existing and not found:
@@ -529,6 +559,11 @@ def update_builder(name: str, rtype: str, old_content: str, new_content: str, tt
     return build
 
 
+def delete_rrsets(name: str, rtype: str) -> list[dict]:
+    """PATCH-Eintrag zum Loeschen eines ganzen RRsets."""
+    return [{"name": name, "type": rtype, "changetype": "DELETE"}]
+
+
 def delete_builder(name: str, rtype: str, content: Optional[str] = None) -> RRsetBuilder:
     """Loeschen: mit ``content`` nur diesen Wert entfernen (fehlt er -> ``None``; letzter Wert ->
     DELETE; TTL, disabled-Flags und Kommentare bleiben), ohne ``content`` das ganze RRset (DELETE).
@@ -536,16 +571,17 @@ def delete_builder(name: str, rtype: str, content: Optional[str] = None) -> RRse
 
     def build(server_name: str, zone_json: dict) -> Optional[list[dict]]:
         if content is None:
-            return [{"name": name, "type": rtype, "changetype": "DELETE"}]
+            return delete_rrsets(name, rtype)
         rr = _find_rrset(zone_json, name, rtype)
         if rr is None:
             return None
         records = rr.get("records") or []
-        remaining = [r for r in records if r.get("content") != content]
-        if len(remaining) == len(records):
+        hit = find_value(records, rtype, content, _origin_of(zone_json, name))
+        if hit is None:
             return None
+        remaining = [r for i, r in enumerate(records) if i != hit]
         if not remaining:
-            return [{"name": name, "type": rtype, "changetype": "DELETE"}]
+            return delete_rrsets(name, rtype)
         replace = {
             "name": name,
             "type": rtype,

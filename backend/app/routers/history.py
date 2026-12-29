@@ -34,7 +34,13 @@ from app.schemas.dns import MessageResponse
 from app.schemas.history import HistoryEntry, HistoryListResponse, RollbackPreviewResponse, RollbackRequest
 from app.services import fanout
 from app.services.audit import write_audit
-from app.services.pdns_client import PowerDNSAPIError, pdns_manager
+from app.services.pdns_client import (
+    PowerDNSAPIError,
+    http_detail_text,
+    pdns_http_error,
+    pdns_manager,
+    zone_read_error,
+)
 from app.services.record_history import (
     BLOCK_MESSAGES,
     ROLLBACK_CONFLICT_MESSAGE,
@@ -119,7 +125,7 @@ async def _read_current(client: Any, zone_id: str, keys: list, *, zone: str, ser
     except PowerDNSAPIError as exc:
         if fanout.zone_not_found_for(exc):
             raise HTTPException(status_code=404, detail=f"Zone '{zone}' existiert auf Server '{server_name}' nicht")
-        raise HTTPException(status_code=exc.status_code or 502, detail=exc.detail)
+        raise await zone_read_error(client, zone_id, exc)
     except Exception as exc:  # noqa: BLE001 - httpx & Co.: Ursache nur ins Log
         logger.warning("History: Zustand von %s nicht lesbar (%s): %s", zone, server_name, type(exc).__name__)
         raise HTTPException(status_code=502, detail=PDNS_UNREACHABLE)
@@ -297,11 +303,11 @@ async def rollback_change(
         if fan.primary_status == fanout.STATUS_ZONE_MISSING:
             exc = HTTPException(status_code=404, detail=f"Zone '{zone}' existiert auf Server '{server_name}' nicht")
         elif fan.primary_error is not None:
-            exc = HTTPException(status_code=fan.primary_error.status_code or 502, detail=fan.primary_error.detail)
+            exc = pdns_http_error(fan.primary_error)
         else:
             exc = HTTPException(status_code=502, detail=NO_TARGET_DETAIL)
         await write_audit(
-            db, "RECORD_ROLLBACK", "record", res_name, status="error", error_message=str(exc.detail),
+            db, "RECORD_ROLLBACK", "record", res_name, status="error", error_message=http_detail_text(exc.detail),
             details=change.details, user_id=current_user.id, server_name=server_name, zone_name=zone,
             revert_of_id=audit_id,
         )

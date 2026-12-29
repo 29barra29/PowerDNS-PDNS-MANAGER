@@ -400,3 +400,39 @@ async def test_rollback_runs_ptr_sync_with_admin_default(pdns, admin, audit, eve
     assert res.details["ptr"][0]["action"] == "set"
     assert audit[-1]["details"]["ptr"] == ptr_service.compact(res.details["ptr"])
     assert events[-1]["data"]["ptr"] == audit[-1]["details"]["ptr"]
+
+
+# --- 3.0.2: PowerDNS 4.9/5.1 ------------------------------------------------------------------------------------
+@pytest.mark.parametrize("version", ["4.9.21", "5.1.8"])
+async def test_rollback_encodes_old_value_and_keeps_disabled(monkeypatch, pdns, admin, audit, events, version):
+    """Verlauf aus der Zeit vor dem Update: Rohwert mit Umlaut, dazu ein deaktivierter Wert (P1, P3)."""
+    from fakes.pdns import FakePowerDNSClient
+
+    srv = FakePowerDNSClient("ns1", version=version)
+    monkeypatch.setitem(pdns.manager.clients, "ns1", srv)
+    monkeypatch.delitem(pdns.manager.clients, "ns2")
+    before, after = snap('"Büro"', '"fest"'), snap('"neu"', '"fest"')
+    for s in (before, after):
+        s["records"][1]["disabled"] = True  # "fest"
+    stored = {**rr("t.example.com.", "TXT", '"fest"', '"neu"'), "records": after["records"]}
+    srv.add_zone(make_zone(Z, [stored]))
+    db = HistoryDB([entry([{"name": "t.example.com.", "type": "TXT", "before": before, "after": after}])])
+    res = await _rollback(db, admin)
+    assert res.details["fanout"]["ns1"] == "saved"
+    got = {r["content"]: r["disabled"] for r in srv.rrset(Z, "t.example.com.", "TXT")["records"]}
+    assert got == {'"B\\195\\188ro"': False, '"fest"': True}
+
+
+async def test_rollback_lua_refused_is_409(monkeypatch, pdns, admin, audit, events):
+    from fakes.pdns import FakePowerDNSClient
+
+    srv = FakePowerDNSClient("ns1", version="5.1.8", lua_updates=False)
+    monkeypatch.setitem(pdns.manager.clients, "ns1", srv)
+    old, new = snap('A "return \'192.0.2.1\'"'), snap('A "return \'192.0.2.2\'"')
+    srv.add_zone(make_zone(Z, [{**rr("l.example.com.", "LUA"), "ttl": 3600, "records": new["records"]}]))
+    db = HistoryDB([entry([{"name": "l.example.com.", "type": "LUA", "before": old, "after": new}])],
+                   lua_policy="admin")
+    with pytest.raises(HTTPException) as ei:
+        await _rollback(db, admin)
+    assert ei.value.status_code == 409 and ei.value.detail["code"] == "lua_updates_disabled"
+    assert audit[-1]["status"] == "error" and "enable-lua-record-updates=yes" in audit[-1]["error_message"]

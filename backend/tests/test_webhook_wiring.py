@@ -331,7 +331,8 @@ def test_zone_import_without_success_sends_nothing(pdns, recorder, monkeypatch):
     monkeypatch.setattr(pdns, "create_zone", fail, raising=False)
     c, _ = _admin_client(_import_session())
     r = c.post(f"{A}/zones/import", json={"name": "imp.example", "content": "x"})
-    assert r.status_code == 200 and r.json()["details"]["srv1"].startswith("error")
+    # auf keinem Server importiert = Fehler, nicht mehr 200 (3.0.2, Vertrag 5)
+    assert r.status_code == 422 and r.json()["detail"]["results"]["srv1"] == "error: kaputt"
     assert recorder.calls == []
 
 

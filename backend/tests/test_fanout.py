@@ -90,7 +90,9 @@ async def test_read_helpers_send_expected_params(mock_transport):
             {"name": "other.example.com.", "type": "A", "ttl": 60, "records": [{"content": "192.0.2.2", "disabled": False}]},
         ],
     }
-    mock_transport["handler"] = lambda req: httpx.Response(200, json=zone)
+    # gefiltert wird ab 5.0 gelesen: 4.9 laesst dabei deaktivierte Werte weg (3.0.2, P1)
+    mock_transport["handler"] = lambda req: httpx.Response(
+        200, json={"version": "5.0.11"} if req.url.path.rstrip("/").endswith("/servers/localhost") else zone)
     c = PowerDNSClient("ns1", "http://pdns.invalid:8081", "k")
 
     await c.get_zone_meta("example.com.")
@@ -148,8 +150,9 @@ async def test_timeout_parameters_are_passed(monkeypatch):
     await c.get_cryptokeys("z.", timeout=5.0)
     await c.get_config(timeout=6.0)
     await c.notify_zone("z.")
-    await c.get_rrsets("z.", "a.z.")
-    assert [t for _, _, t in seen] == [3.0, 4.0, 5.0, 6.0, 10.0, 10.0]
+    await c.get_rrsets("z.", "a.z.", timeout=7.0)
+    # vor dem Lesen wird die Version erfragt (3.0.2, P1); der eigentliche Abruf behaelt das Timeout
+    assert [t for _, e, t in seen if e] == [3.0, 4.0, 5.0, 6.0, 10.0, 7.0]
 
 
 def test_manager_unloaded_bookkeeping():
@@ -417,9 +420,10 @@ async def test_builder_exception_peer_vs_primary(two_backends, fake_db):
 
 
 async def test_read_rrset_uses_filtered_read(two_backends, fake_db):
+    two_backends.ns1.server_info["version"] = "5.0.11"  # 4.9 liest die ganze Zone, siehe test_pdns5_servers.py
     await apply_rrsets(fake_db, "ns1", Z, build=create_builder(WWW, "A", 300, [{"content": "192.0.2.9"}]),
                        read_rrset=(WWW, "A"))
-    gets = [c for c in two_backends.ns1.calls if c[0] == "GET"]
+    gets = [c for c in two_backends.ns1.calls if c[0] == "GET" and c[1]]
     assert gets and gets[0][3] == {"rrset_name": WWW, "rrset_type": "A"}
 
 
@@ -458,7 +462,7 @@ async def test_primary_error_blocks_peer_writes(two_backends, fake_db):
     two_backends.ns1.fail_on_patch = PowerDNSAPIError(422, '{"error": "RRset www: Conflicts"}', "ns1")
     payload = [{"name": WWW, "type": "A", "ttl": 60, "changetype": "REPLACE", "records": [{"content": "203.0.113.5"}]}]
     res = await apply_rrsets(fake_db, "ns1", Z, payload)
-    assert res.results == {"ns1": 'error: {"error": "RRset www: Conflicts"}'}
+    assert res.results == {"ns1": "error: RRset www: Conflicts"}  # lesbar statt JSON (3.0.2, P4)
     assert res.primary_success is False and res.primary_outcome == "failed"
     assert res.primary_error.status_code == 422 and res.all_4xx is True and res.any_success is False
     assert two_backends.ns2.count("PATCH") == 0

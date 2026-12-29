@@ -532,6 +532,7 @@ def _rrsets_from_bind(zone_name: str, content: str, *, rewritten: Optional[str] 
         origin=origin,
         relativize=True,
         allow_include=False,
+        check_origin=False,  # SOA und NS duerfen fehlen: PowerDNS ergaenzt sie beim Import (Nameserver-Feld)
     )
     out: List[RecordKey] = []
     for name, node in z.nodes.items():
@@ -577,6 +578,57 @@ def set_from_records(recs: List[RecordKey]) -> Set[RecordKey]:
     return set(recs)
 
 
+def _diff_index(recs: List[RecordKey]) -> Dict[RecordKey, RecordKey]:
+    """``{(Name, Typ, Vergleichsschluessel): Record}``.
+
+    Verglichen wird ueber ``rrsets.content_key``: die Datei liefert die dnspython-, PowerDNS seine eigene Schreibweise
+    (``alpn="h2"``/``alpn=h2``, Umlaute, ``\\;``, LOC). Vom SOA zaehlt das Serial nicht mit – PowerDNS vergibt es beim
+    Import neu (F7).
+    """
+    from app.services.rrsets import content_key  # lazy: rrsets wird auch ohne Import-Vorschau gebraucht
+
+    out: Dict[RecordKey, RecordKey] = {}
+    for name, rtype, content in recs:
+        key = content_key(rtype, content, ".")
+        if rtype == "SOA":
+            parts = key.lower().split()
+            key = " ".join(parts[:2] + parts[3:])
+        out.setdefault((name, rtype, key), (name, rtype, content))
+    return out
+
+
+def has_apex_ns(zone_name: str, content: str) -> bool:
+    """Enthaelt die Zonendatei NS-Records am Zonen-Apex? (wirft nie)
+
+    PowerDNS lehnt eine Nameserver-Liste ab, wenn die Datei selbst welche mitbringt.
+    """
+    try:
+        apex = dns.name.from_text(_norm_name(zone_name, zone_name))
+        logical = split_logical_lines(content or "")
+    except Exception:  # noqa: BLE001
+        return False
+    origin = apex
+    owner: Optional[dns.name.Name] = apex
+    for ll in logical:
+        toks = ll.text.split()
+        if ll.text.startswith("$"):
+            if toks[0].upper() == "$ORIGIN" and len(toks) > 1:
+                try:
+                    origin = dns.name.from_text(toks[1], origin)
+                except Exception:  # noqa: BLE001 - PowerDNS meldet die Zeile selbst
+                    pass
+            continue
+        if not ll.leading_ws:
+            try:
+                owner = origin if toks[0] == "@" else dns.name.from_text(toks[0], origin)
+            except Exception:  # noqa: BLE001
+                owner = None
+        hit = _record_type_token(ll)
+        if hit is not None and hit[1] == "NS" and owner == apex:
+            return True
+    return False
+
+
 def build_import_diff(
     zone_name: str,
     bind_content: str,
@@ -609,11 +661,11 @@ def build_import_diff(
             **lua_info,
         }
     ex_recs: List[RecordKey] = _rrsets_from_pdns(existing_zone) if existing_zone else []
-    A = set_from_records(new_recs)
-    B = set_from_records(ex_recs)
-    add = sorted(A - B)
-    rem = sorted(B - A)
-    unchanged = len(A & B)
+    A = _diff_index(new_recs)
+    B = _diff_index(ex_recs)
+    add = sorted(A[k] for k in A.keys() - B.keys())
+    rem = sorted(B[k] for k in B.keys() - A.keys())
+    unchanged = len(A.keys() & B.keys())
     return {
         "zone": _norm_name(zone_name, zone_name),
         "zone_exists": bool(existing_zone),

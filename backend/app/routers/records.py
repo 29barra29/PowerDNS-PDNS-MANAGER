@@ -33,7 +33,14 @@ from app.schemas.dns import RecordCreate, RecordDelete, MessageResponse, RecordU
 from app.services import bulk as bulk_service
 from app.services import fanout
 from app.services.audit import write_audit
-from app.services.pdns_client import pdns_manager, PowerDNSAPIError
+from app.services.pdns_client import (
+    PowerDNSAPIError,
+    http_detail_text,
+    pdns_http_error,
+    pdns_manager,
+    zone_read_error,
+)
+from app.services.rrsets import ValueIndex, find_value
 from app.services.record_history import (
     PrimaryCapture,
     RRKey,
@@ -99,12 +106,13 @@ async def _run_fanout(
     builder: fanout.RRsetBuilder,
     read_rrset: Optional[tuple[str, str]] = None,
     success_status: str = fanout.STATUS_SAVED,
+    blind_rrsets: Optional[list[dict]] = None,
 ) -> tuple[fanout.FanoutResult, PrimaryCapture, Any]:
     """Betriebsart B mit Erfassung des Vorher-Zustands am Primary. Rueckgabe ``(fan, capture, primary_client)``."""
     capture = PrimaryCapture(server_name, keys)
     fan = await fanout.apply_rrsets(
         db, server_name, zone_id, build=capture.wrap(builder), targets=targets, info=info,
-        read_rrset=read_rrset, success_status=success_status,
+        read_rrset=read_rrset, success_status=success_status, blind_rrsets=blind_rrsets,
     )
     return fan, capture, dict(targets).get(server_name)
 
@@ -119,7 +127,7 @@ def _primary_failure(fan: fanout.FanoutResult, *, zone_id: str, server_name: str
         return HTTPException(status_code=404,
                              detail=f"Zone '{zone_id}' existiert auf Server '{server_name}' nicht")
     if fan.primary_error is not None:
-        return HTTPException(status_code=fan.primary_error.status_code or 502, detail=fan.primary_error.detail)
+        return pdns_http_error(fan.primary_error)
     return HTTPException(status_code=502, detail=NO_TARGET_DETAIL)
 
 
@@ -141,10 +149,11 @@ def _missing_value_detail(zone_json: Any, value_deletes: Iterable[Any]) -> str:
             rr = _find_rrset(zone_json, vd.name, vd.type)
             if rr is None:
                 return f"RRset {vd.name} {vd.type} nicht vorhanden"
-            pending[key] = [r.get("content") for r in rr.get("records") or []]
-        if vd.content not in pending[key]:
+            pending[key] = list(rr.get("records") or [])
+        hit = find_value(pending[key], vd.type, vd.content, vd.name)
+        if hit is None:
             return f"Wert '{vd.content}' nicht im RRset {vd.name} {vd.type} vorhanden"
-        pending[key] = [c for c in pending[key] if c != vd.content]
+        pending[key].pop(hit)
     return "Zu löschender Wert nicht vorhanden"
 
 
@@ -217,7 +226,7 @@ async def list_records(
             "rrsets": rrsets,
         }
     except PowerDNSAPIError as e:
-        raise HTTPException(status_code=e.status_code, detail=e.detail)
+        raise await zone_read_error(client, zone_id, e)
 
 
 # WICHTIG: /bulk/preview und /bulk muessen VOR der allgemeinen POST-Route stehen. Starlette nimmt den ersten
@@ -294,7 +303,7 @@ async def create_record(
         exc = _primary_failure(fan, zone_id=zone_id, server_name=server_name)
         await _log_action(
             db, "CREATE", record.name, server_name, change.details, status="error",
-            error_message=str(exc.detail), user_id=current_user.id, zone_name=zone_norm,
+            error_message=http_detail_text(exc.detail), user_id=current_user.id, zone_name=zone_norm,
         )
         raise exc
 
@@ -306,10 +315,11 @@ async def create_record(
     )
 
     before_snap = (capture.before or {}).get(key)
-    existing = {r["content"] for r in (before_snap or {}).get("records") or []}
+    known = ValueIndex((before_snap or {}).get("records") or [], record.type, zone_norm)
     added: list[str] = []
     for r in record.records:
-        if r.content not in existing and r.content not in added:
+        if known.find(r.content) is None:
+            known.add(r.content)
             added.append(r.content)
 
     from app.services.webhook_outbox import enqueue_event
@@ -351,6 +361,8 @@ async def delete_record(
         db, server_name=server_name, zone_id=zone_id, targets=targets, info=info, keys=[key],
         builder=fanout.delete_builder(record.name, record.type, record.content),
         read_rrset=(record.name, record.type), success_status=fanout.STATUS_DELETED,
+        # das ganze RRset laesst sich auch loeschen, wenn PowerDNS 5.1 seinen Inhalt nicht auswerten kann (P2)
+        blind_rrsets=fanout.delete_rrsets(record.name, record.type) if record.content is None else None,
     )
     legacy = {"type": record.type, "content": record.content}
     change = await describe_change(fan, capture, primary_client, zone_id, zone_norm, legacy=legacy)
@@ -362,7 +374,7 @@ async def delete_record(
         )
         await _log_action(
             db, "DELETE", record.name, server_name, change.details, status="error",
-            error_message=str(exc.detail), user_id=current_user.id, zone_name=zone_norm,
+            error_message=http_detail_text(exc.detail), user_id=current_user.id, zone_name=zone_norm,
         )
         raise exc
 
@@ -422,7 +434,7 @@ async def update_record(
                                not_found_detail=f"Original record content not found in {update.name}")
         await _log_action(
             db, "UPDATE", update.name, server_name, change.details, status="error",
-            error_message=str(exc.detail), user_id=current_user.id, zone_name=zone_norm,
+            error_message=http_detail_text(exc.detail), user_id=current_user.id, zone_name=zone_norm,
         )
         raise exc
 

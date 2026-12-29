@@ -20,6 +20,7 @@ import dns.rdataclass
 import dns.rdatatype
 
 from app.core.names import normalize_rr_name
+from app.services.pdns_content import TXT_TYPES, encode_content, txt_key
 
 DNSSEC_AUTO_TYPES = frozenset({"RRSIG", "NSEC", "NSEC3", "NSEC3PARAM", "TYPE65534"})
 NAME_CONTENT_TYPES = frozenset({"CNAME", "NS", "PTR", "DNAME", "ALIAS", "MX", "SRV"})  # Inhalt case-insensitiv vergleichen
@@ -66,7 +67,11 @@ def canonical_content(rtype: str, content: str, origin: str) -> str:
 
 
 def content_key(rtype: str, content: str, origin: str) -> str:
-    """Vergleichsschluessel eines Inhalts: kanonisch, sonst whitespace-normalisiert; Namen-Typen klein."""
+    """Vergleichsschluessel eines Inhalts: kanonisch, sonst whitespace-normalisiert; Namen-Typen klein.
+
+    Gleiche Werte in verschiedener Schreibweise haben denselben Schluessel, u. a. ``"Büro"`` und ``"B\\195\\188ro"``,
+    ``\\;`` und ``;``, lange und kurze IPv6-Form. ``a\\.b`` und ``a.b`` bleiben verschieden (anderer Name).
+    """
     t = (rtype or "").strip().upper()
     c = content if isinstance(content, str) else str(content or "")
     if t == "LUA":
@@ -76,10 +81,68 @@ def content_key(rtype: str, content: str, origin: str) -> str:
     try:
         key = canonical_content(t, c, origin)
     except ValueError:
-        key = " ".join(c.split())
+        key = _fallback_key(t, c)
     if t in NAME_CONTENT_TYPES:
         key = key.lower()
     return key
+
+
+def _fallback_key(rtype: str, content: str) -> str:
+    """Schluessel fuer Inhalte, die dnspython nicht lesen kann (TXT ueber 255 Bytes, unbekannte SvcParams ...)."""
+    if rtype in TXT_TYPES:
+        try:
+            return txt_key(content)
+        except ValueError:
+            pass
+    return " ".join(encode_content(rtype, content).split())
+
+
+def find_value(records: Iterable[dict], rtype: str, content: str, origin: str) -> Optional[int]:
+    """Position von ``content`` in den Records eines RRsets; ``None``, wenn der Wert fehlt.
+
+    Zuerst exakt, dann ueber ``content_key``: PowerDNS gibt Werte nicht immer so zurueck, wie sie gesendet wurden, und
+    Server verschiedener Versionen speichern denselben Wert verschieden (5.1 macht aus ``\\;`` ein ``;``).
+    Fuer viele Suchen im selben RRset :class:`ValueIndex` verwenden.
+    """
+    return ValueIndex(records, rtype, origin).find(content)
+
+
+class ValueIndex:
+    """Werte eines RRsets zum mehrfachen Nachschlagen (Regel wie :func:`find_value`).
+
+    ``content_key`` ist teuer (dnspython) und wird je Wert hoechstens einmal berechnet, und nur, wenn ein Wert nicht
+    schon woertlich vorkommt – sonst waechst der Aufwand mit ``Bestand x neue Werte``.
+    """
+
+    def __init__(self, records: Iterable[dict], rtype: str, origin: str):
+        self._rtype, self._origin = rtype, origin
+        self._contents = [str(r.get("content", "")) for r in records]
+        self._exact: dict[str, int] = {}
+        for i, c in enumerate(self._contents):
+            self._exact.setdefault(c, i)
+        self._keys: Optional[dict[str, int]] = None
+
+    def _key(self, content: str) -> str:
+        return content_key(self._rtype, content, self._origin)
+
+    def find(self, content: str) -> Optional[int]:
+        """Position des Werts oder ``None``."""
+        hit = self._exact.get(content)
+        if hit is not None:
+            return hit
+        if self._keys is None:
+            self._keys = {}
+            for i, c in enumerate(self._contents):
+                self._keys.setdefault(self._key(c), i)
+        return self._keys.get(self._key(content))
+
+    def add(self, content: str) -> None:
+        """Weiteren Wert hinten anhaengen."""
+        pos = len(self._contents)
+        self._contents.append(content)
+        self._exact.setdefault(content, pos)
+        if self._keys is not None:
+            self._keys.setdefault(self._key(content), pos)
 
 
 def _snapshot_from_rr(rr: dict) -> Optional[dict]:
