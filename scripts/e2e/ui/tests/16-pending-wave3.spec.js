@@ -39,6 +39,15 @@ test.describe('Welle 3 (nach Integration)', () => {
     await add.getByRole('combobox').filter({ hasText: t('lua.templatesChoose') }).first()
       .selectOption({ label: t('lua.templates.pickwrandom.label') })
     await expect(field(add, t('lua.fieldCode'))).toHaveValue(/pickwrandom/)
+    if (!(await pdns.luaUpdates('ns1'))) {
+      // PowerDNS 5.1 ohne enable-lua-record-updates=yes (E2E_PDNS_LUA_UPDATES=no): der Server lehnt LUA-Records ab.
+      // Der Dialog nennt die fehlende Einstellung – vorab in der Warnbox oder nach dem Speichern.
+      const save = add.getByRole('button', { name: exact(t('common.save')) })
+      if (await save.isEnabled()) await save.click()
+      await expect(page.getByText(/enable-lua-record-updates/).first()).toBeVisible()
+      expect(await adminApi.rrsetContents('ns1', zone, `lua.${zone}`, 'LUA')).toEqual([])
+      return
+    }
     await add.getByRole('button', { name: exact(t('common.save')) }).click()
     await expect(page.getByText(t('zoneDetail.recordCreated', { type: 'LUA', name: `lua.${bare(zone)}` }))).toBeVisible()
     await expect(rowWith(page, 'pickwrandom')).toBeVisible()

@@ -1,4 +1,4 @@
-"""E2E-Checks fuer WS-F4-A (DNSSEC-Backend) gegen echtes PowerDNS (4.9, gsqlite3 mit DNSSEC).
+"""E2E-Checks fuer WS-F4-A (DNSSEC-Backend) gegen echtes PowerDNS (4.9 bis 5.1, gsqlite3 mit DNSSEC).
 
 Ablauf je Modus mit eigener Master-Zone (nur auf ns1, damit ns2 als Peer "zone_missing" meldet):
 Status vor dem Aktivieren -> Aktivieren (Standard bzw. im Upgrade-Pfad mit 2.x-Body ``nsec3param``) -> idempotentes
@@ -55,8 +55,8 @@ def _flow(ctx, prefix: str, enable_body: dict, expected_nsec3param: str) -> None
         ctx.eq(st["signed"], False, "signed vor dem Aktivieren")
         ctx.eq(st["keys"], [], "keine Schluessel")
         ctx.eq(st["zone_kind"], "Master", "zone_kind")
-        ctx.check(str(st.get("server_version") or "").startswith("4."), f"server_version: {st.get('server_version')}")
-        ctx.eq(st["capabilities"]["supports_published"], True, "supports_published (PowerDNS 4.9)")
+        ctx.eq(st.get("server_version"), ctx.pdns.version(SRV), "server_version")
+        ctx.eq(st["capabilities"]["supports_published"], True, "supports_published (PowerDNS ab 4.3)")
         ctx.eq(st["can_write"], True, "can_write fuer den Admin")
 
     with ctx.step("DNSSEC aktivieren"):

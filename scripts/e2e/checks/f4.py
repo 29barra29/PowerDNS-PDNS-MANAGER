@@ -1,4 +1,4 @@
-"""E2E-Checks fuer WS-F4-B (DNSSEC beim Zonenanlegen, Optionen, Schluessel-Lebenszyklus) gegen PowerDNS 4.9.
+"""E2E-Checks fuer WS-F4-B (DNSSEC beim Zonenanlegen, Optionen, Schluessel-Lebenszyklus) gegen PowerDNS 4.9 bis 5.1.
 
 pdns1/pdns2 haben getrennte gsqlite3-Datenbanken. Ablauf je Modus:
 
@@ -38,6 +38,12 @@ def _serial(ctx, zone: str) -> int:
     rr = ctx.pdns.rrset(SRV, zone, zone, "SOA")
     ctx.check(rr is not None, f"SOA fehlt in {zone}")
     return int(rr["records"][0]["content"].split()[2])
+
+
+def _panel_bumps(ctx, zone: str) -> int:
+    """Anzahl der Serial-Erhoehungen durch das Panel (Audit UPDATE der SOA mit ``source: dnssec``)."""
+    return int(ctx.db_value("SELECT COUNT(*) FROM audit_logs WHERE zone_name = %s AND action = 'UPDATE' "
+                            "AND status = 'success' AND details LIKE '%%\"source\": \"dnssec\"%%'", (zone,)) or 0)
 
 
 def _no_private(ctx, resp, label: str) -> None:
@@ -147,12 +153,19 @@ def _key_lifecycle(ctx, prefix: str) -> None:
         st = ctx.api("GET", f"{base}/status?peers=false", expect=200).json()
         ctx.eq(st["rollover"]["sep"]["phase"], "both_active", "Rollover-Phase nach dem Aktivieren")
 
-    with ctx.step("Ohne bump_serial: Serial bleibt"):
-        serial1 = _serial(ctx, zone)
+    with ctx.step("Ohne bump_serial: das Panel erhoeht den Serial nicht"):
+        serial1, bumps = _serial(ctx, zone), _panel_bumps(ctx, zone)
+        ctx.check(bumps > 0, "SOA-Audits der Serial-Erhoehung durch das Panel fehlen")
         d = ctx.api("PUT", f"{base}/keys/{old_id}", json={"active": False, "bump_serial": False},
                     expect=200).json()["details"]
         ctx.eq((d["serial_bumped"], d["notified"]), (False, False), "keine Folgeaktion")
-        ctx.eq(_serial(ctx, zone), serial1, "Serial unveraendert")
+        ctx.eq(_panel_bumps(ctx, zone), bumps, "SOA-Aenderungen durch das Panel")
+        # PowerDNS erhoeht den Serial ab 5.0 bei jeder Schluesselaenderung selbst (Changelog 5.0.0-beta1:
+        # "Increase zone serial number after zone key operations"); bis 4.9 bleibt er unveraendert.
+        if ctx.pdns.version(SRV).startswith("4."):
+            ctx.eq(_serial(ctx, zone), serial1, "Serial unveraendert (PowerDNS 4.x)")
+        else:
+            ctx.check(_serial(ctx, zone) > serial1, "PowerDNS ab 5.0 erhoeht den Serial selbst")
 
     with ctx.step("NSEC3 aendern: 1 0 0 - mit Narrow"):
         d = ctx.api("PUT", f"{base}/nsec3", json={"nsec_mode": "nsec3", "nsec3_iterations": 0, "nsec3_salt": "-",

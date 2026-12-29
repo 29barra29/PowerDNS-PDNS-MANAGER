@@ -37,12 +37,14 @@ services:
 
   pdns1:
     <<: *limits
-    image: powerdns/pdns-auth-49:latest
+    image: powerdns/pdns-auth-${E2E_PDNS1_VERSION:-51}:latest
     container_name: pdnsmgr-e2e-pdns1
-    # Gemeinsame Einstellungen (API, Webserver, LUA, SOA-Default) stehen in pdns.conf.
+    # Gemeinsame Einstellungen (API, Webserver, LUA, SOA-Default) stehen in pdns.conf, versionsabhaengige in
+    # pdns.d/<version>.conf (unbekannte Einstellungen verhindern den Start). Auswahl: lib.sh e2e_pdns_select.
     command: ["--api-key=${E2E_PDNS1_KEY:-e2ekey}", "--loglevel=${E2E_PDNS_LOGLEVEL:-5}"]
     volumes:
       - ./pdns.conf:/etc/powerdns/pdns.d/e2e.conf:ro
+      - ./pdns.d/${E2E_PDNS1_SNIPPET:-51}.conf:/etc/powerdns/pdns.d/e2e-version.conf:ro
     mem_limit: 256m
     cpus: 0.5
     healthcheck:
@@ -53,11 +55,12 @@ services:
 
   pdns2:
     <<: *limits
-    image: powerdns/pdns-auth-49:latest
+    image: powerdns/pdns-auth-${E2E_PDNS2_VERSION:-51}:latest
     container_name: pdnsmgr-e2e-pdns2
     command: ["--api-key=${E2E_PDNS2_KEY:-e2ekey2}", "--loglevel=${E2E_PDNS_LOGLEVEL:-5}"]
     volumes:
       - ./pdns.conf:/etc/powerdns/pdns.d/e2e.conf:ro
+      - ./pdns.d/${E2E_PDNS2_SNIPPET:-51}.conf:/etc/powerdns/pdns.d/e2e-version.conf:ro
     mem_limit: 256m
     cpus: 0.5
     healthcheck:

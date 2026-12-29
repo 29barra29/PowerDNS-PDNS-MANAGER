@@ -83,6 +83,9 @@ Arbeitsordner des Laufs beschreibbar unter `/state`.
 |---|---|
 | `ctx.pdns.servers` | `["ns1", "ns2"]` (Panel-Servernamen = Schluessel) |
 | `ctx.pdns.url(srv)`, `ctx.pdns.api_key(srv)` | URL/API-Key im E2E-Netz (ns1: `e2ekey`, ns2: `e2ekey2`) |
+| `ctx.pdns.version(srv)` | Version laut API, z. B. `"5.1.8"` |
+| `ctx.pdns.config(srv)` | laufende Einstellungen (`GET /config`) als dict |
+| `ctx.pdns.lua_updates(srv)` | `False`, wenn der Server LUA-Records per API ablehnt (5.1 ohne `enable-lua-record-updates=yes`) |
 | `ctx.pdns.zone(srv, zone)` | Zonen-JSON oder `None` |
 | `ctx.pdns.zones(srv)` | Liste der Zonennamen |
 | `ctx.pdns.rrset(srv, zone, name, type)` | RRset-JSON oder `None` |

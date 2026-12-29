@@ -10,6 +10,9 @@ Neuinstallation:
 - Policy ``admin``: Nicht-Admin mit Zonenrecht -> 403 (vor jedem PowerDNS-Zugriff), Policy ``manage`` -> erlaubt.
 - Policy ``disabled``: Anlegen 403 (auch Admin), Import-Vorschau ``lua_blocked``/``lua_blocked_lines``, Import 403
   ohne Zone (auch ``IN IN LUA``), Loeschen bleibt erlaubt; ``LUA_SETTINGS_UPDATE`` im Audit-Log (from/to).
+- PowerDNS 5.1 ohne ``enable-lua-record-updates=yes`` (E2E_PDNS_LUA_UPDATES=no): statt der Schreibschritte prueft
+  ``_check_updates_off`` die Ablehnung – nichts gespeichert, die uebrige Zone bleibt bearbeitbar, und die Meldung
+  nennt die Einstellung.
 Upgrade: kein ``lua_records_policy``-Key -> ``admin``; ``alice`` (alpha=manage) darf keinen LUA-Record anlegen,
 sieht aber den Server-Status; Admin legt in einer eigenen Zone einen LUA-Record an, der per DNS antwortet.
 """
@@ -22,6 +25,7 @@ from urllib.parse import quote
 MSG_DENIED_ADMIN = "LUA-Records dürfen nur Administratoren anlegen oder ändern."
 MSG_DENIED_DISABLED = "LUA-Records sind in diesem Panel deaktiviert (Einstellungen → DNS-Optionen)."
 MSG_IMPORT_BLOCKED = "Die Zonendatei enthält LUA-Records, LUA-Records sind in diesem Panel deaktiviert."
+MSG_SETTING = "enable-lua-record-updates"
 STATUS_KEYS = {"name", "reachable", "lua_records", "geoip_backend", "edns_subnet_processing", "exec_limit",
                "health_checks_interval", "error", "checked_at"}
 
@@ -95,6 +99,31 @@ def _check_status(ctx, body: dict) -> None:
         ctx.eq(s["error"], None, f"{name}: kein Fehler")
 
 
+def _locked(ctx) -> list[str]:
+    """Server, die LUA-Records per API ablehnen (5.1 ohne ``enable-lua-record-updates=yes``)."""
+    return [srv for srv in ctx.pdns.servers if not ctx.pdns.lua_updates(srv)]
+
+
+def _check_updates_off(ctx, zone: str, locked: list[str]) -> None:
+    """LUA-Schreibversuche, wenn mindestens ein Server sie ablehnt (E2E_PDNS_LUA_UPDATES=no)."""
+    name, www = f"geo.{zone}", f"www.{zone}"
+    with ctx.step(f"LUA-Record anlegen, {', '.join(locked)} lehnt ihn ab"):
+        r = _create_lua(ctx, zone, name, _lua("192.0.2.50"), expect=422 if "ns1" in locked else 200)
+        if "ns1" not in locked:  # nur der zweite Server lehnt ab: Teil-Ergebnis je Server
+            details = r.json().get("details") or {}
+            ctx.eq(details.get("ns1"), "saved", "ns1 gespeichert")
+            ctx.check(all(str(details.get(srv, "")).startswith("error:") for srv in locked), f"Fan-out: {details}")
+        for srv in locked:
+            ctx.eq(ctx.pdns.contents(srv, zone, name, "LUA"), [], f"LUA-RRset auf {srv}")
+        # Wer die Meldung liest, muss erfahren, was in der pdns.conf fehlt.
+        ctx.check(MSG_SETTING in r.text, f"Meldung nennt {MSG_SETTING} nicht: {r.text}")
+
+    with ctx.step("Uebrige Records der Zone bleiben bearbeitbar"):
+        res = ctx.api("POST", f"records/ns1/{_z(zone)}", json={
+            "name": www, "type": "A", "ttl": 300, "records": [{"content": "192.0.2.51"}]}, expect=200).json()
+        ctx.eq(res.get("details"), {srv: "saved" for srv in ctx.pdns.servers}, "Fan-out A-Record")
+
+
 def check_fresh(ctx) -> None:
     with ctx.step("Einstellungen nur per Browser-Session, Default-Policy admin"):
         ctx.api("GET", "settings/lua", expect=403)  # Admin-Panel-Token (allow_admin) reicht nicht
@@ -120,6 +149,10 @@ def check_fresh(ctx) -> None:
         ctx.api("GET", "lua/server-status", token=None, expect=401)
 
     zone = _create_zone(ctx, "f15")
+    locked = _locked(ctx)
+    if locked:
+        _check_updates_off(ctx, zone, locked)
+        return
     name = f"geo.{zone}"
     with ctx.step("LUA-Record anlegen (Admin), gespeichert auf ns1/ns2, PowerDNS wertet ihn aus"):
         res = _create_lua(ctx, zone, name, "a   \"pickrandom({'192.0.2.50'})\"").json()
@@ -213,5 +246,9 @@ def check_upgrade(ctx) -> None:
     zone = _create_zone(ctx, "f15-up")
     with ctx.step("Admin legt nach dem Upgrade einen LUA-Record an, PowerDNS wertet ihn aus"):
         _check_status(ctx, ctx.api("GET", "lua/server-status?refresh=true", expect=200).json())
+        locked = _locked(ctx)
+        if locked:
+            _check_updates_off(ctx, zone, locked)
+            return
         _create_lua(ctx, zone, f"www.{zone}", _lua("192.0.2.91"))
         _check_lua_answer(ctx, zone, f"www.{zone}", "192.0.2.91")

@@ -189,6 +189,19 @@ class PdnsClient:
     def api_key(self, server: str) -> str:
         return self._servers[server]["api_key"]
 
+    def version(self, server: str) -> str:
+        """Version laut PowerDNS-API, z. B. ``"5.1.8"``."""
+        return str(self.request(server, "GET", "", expect=200).json().get("version", ""))
+
+    def config(self, server: str) -> dict[str, str]:
+        """Laufende pdns.conf-Einstellungen (``GET /config``)."""
+        return {c["name"]: c.get("value", "") for c in self.request(server, "GET", "/config", expect=200).json()}
+
+    def lua_updates(self, server: str) -> bool:
+        """Nimmt der Server LUA-Records ueber die API an? Bis 5.0 immer (die Einstellung fehlt), ab 5.1 nur mit
+        ``enable-lua-record-updates=yes`` (E2E_PDNS_LUA_UPDATES)."""
+        return self.config(server).get("enable-lua-record-updates", "yes") == "yes"
+
     def request(self, server: str, method: str, path: str, json_body: Any = None, expect=None) -> Response:
         srv = self._servers[server]
         url = f"{srv['url']}/api/v1/servers/localhost{path}"
@@ -614,6 +627,11 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.time()
     try:
         ctx.wait_healthy()
+        pdns_info = {}
+        for srv in ctx.pdns.servers:
+            pdns_info[srv] = {"version": ctx.pdns.version(srv), "lua_updates": ctx.pdns.lua_updates(srv)}
+            print(f"   PowerDNS {srv}: {pdns_info[srv]['version']}, LUA-Records per API: "
+                  f"{'ja' if pdns_info[srv]['lua_updates'] else 'nein (enable-lua-record-updates=no)'}", flush=True)
         _load_state(ctx)
         if mode == "fresh":
             _bootstrap_fresh(ctx)
@@ -657,5 +675,5 @@ def main(argv: list[str] | None = None) -> int:
           f"({time.time() - t0:.1f} s)", flush=True)
     for r in results:
         print(f"   {r['status']:5} {r['module']}{' – ' + r['detail'] if r['detail'] else ''}")
-    _save(ctx, {"mode": mode, "results": results, "failed": len(failed)})
+    _save(ctx, {"mode": mode, "pdns": pdns_info, "results": results, "failed": len(failed)})
     return 1 if failed else 0

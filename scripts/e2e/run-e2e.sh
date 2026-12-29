@@ -18,7 +18,9 @@
 #   --ui-only    nur die UI-Smoke-Tests (ohne API-Checks); Playwright-Argumente: E2E_UI_ARGS="tests/x.spec.js"
 #
 # Umgebung: E2E_IMAGE (Default pdnsmgr-e2e:local), E2E_WORKDIR (Arbeitsordner, Default mktemp),
-#           E2E_WAIT_TIMEOUT (Sekunden, Default 240), E2E_LOG_LEVEL (Backend, Default info).
+#           E2E_WAIT_TIMEOUT (Sekunden, Default 240), E2E_LOG_LEVEL (Backend, Default info),
+#           E2E_PDNS_VERSION (49 | 50 | 51, Default 51), E2E_PDNS1_VERSION/E2E_PDNS2_VERSION (je Server),
+#           E2E_PDNS_LUA_UPDATES (yes | no, enable-lua-record-updates auf 5.1, Default yes) – siehe README.md.
 # Exit-Code: 0 = alle Checks ok, 1 = Check-Fehler oder Startproblem, 2 = Aufruffehler.
 set -euo pipefail
 
@@ -37,7 +39,7 @@ while [ "$#" -gt 0 ]; do
     --list) LIST=1 ;;
     --ui) UI=1 ;;
     --ui-only) UI=1; API_CHECKS=0 ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekanntes Argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -91,7 +93,7 @@ docker image inspect "$E2E_IMAGE" >/dev/null 2>&1 || e2e_die "Image $E2E_IMAGE f
 e2e_log "raeume Reste frueherer Laeufe ab"
 e2e_down
 
-e2e_log "starte db, pdns1, pdns2, receiver, backend (Projekt $E2E_PROJECT)"
+e2e_log "starte db, pdns1 ($E2E_PDNS1_SNIPPET), pdns2 ($E2E_PDNS2_SNIPPET), receiver, backend (Projekt $E2E_PROJECT)"
 if ! e2e_up db pdns1 pdns2 receiver backend; then
   e2e_save_backend_log "$E2E_WORKDIR/backend-start.log"
   tail -n 60 "$E2E_WORKDIR/backend-start.log" >&2 || true

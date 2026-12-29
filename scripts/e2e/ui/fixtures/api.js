@@ -205,6 +205,20 @@ const pdns = {
       await ctx.dispose()
     }
   },
+  /** Nimmt der Server LUA-Records per API an? Ab PowerDNS 5.1 nur mit enable-lua-record-updates=yes. */
+  async luaUpdates(server) {
+    const cfg = PDNS[server]
+    if (!cfg?.url) throw new Error(`E2E_PDNS kennt Server ${server} nicht`)
+    const ctx = await request.newContext({ baseURL: cfg.url, extraHTTPHeaders: { 'X-API-Key': cfg.key } })
+    try {
+      const res = await ctx.get('/api/v1/servers/localhost/config')
+      if (!res.ok()) throw new Error(`PowerDNS ${server} config: ${res.status()}`)
+      const setting = (await res.json()).find((c) => c.name === 'enable-lua-record-updates')
+      return !setting || setting.value === 'yes'
+    } finally {
+      await ctx.dispose()
+    }
+  },
   /** RRset (name/type) mit Werten setzen. */
   replace(server, zone, name, type, contents, ttl = 300) {
     return pdns.patch(server, zone, [{

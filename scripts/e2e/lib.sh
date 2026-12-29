@@ -19,6 +19,39 @@ E2E_WITH_SLOT="$E2E_REPO_ROOT/scripts/dev/with-slot.sh"
 E2E_IMAGE="${E2E_IMAGE:-pdnsmgr-e2e:local}"
 export E2E_IMAGE
 
+# PowerDNS-Versionen der beiden Testserver, exportiert fuer compose.e2e.yaml (Image powerdns/pdns-auth-<version>
+# und Konfigurationsschnipsel pdns.d/<schnipsel>.conf):
+#   E2E_PDNS_VERSION       49 | 50 | 51 fuer beide Server (Default 51; auch "4.9", "5.0", "5.1")
+#   E2E_PDNS1_VERSION / E2E_PDNS2_VERSION   abweichende Version fuer ns1 bzw. ns2 (gemischter Betrieb)
+#   E2E_PDNS_LUA_UPDATES   yes (Default) | no: enable-lua-record-updates, nur 5.1 ("no" = Auslieferungszustand)
+e2e_pdns_select() {
+  local n var ver
+  E2E_PDNS_VERSION="${E2E_PDNS_VERSION:-51}"
+  E2E_PDNS_LUA_UPDATES="${E2E_PDNS_LUA_UPDATES:-yes}"
+  case "$E2E_PDNS_LUA_UPDATES" in
+    yes|no) ;;
+    *) echo "E2E_PDNS_LUA_UPDATES muss yes oder no sein (ist: $E2E_PDNS_LUA_UPDATES)" >&2; exit 2 ;;
+  esac
+  for n in 1 2; do
+    var="E2E_PDNS${n}_VERSION"
+    ver="${!var:-$E2E_PDNS_VERSION}"
+    ver="${ver//./}"
+    case "$ver" in
+      49|50|51) ;;
+      *) echo "$var/E2E_PDNS_VERSION: unbekannte PowerDNS-Version '$ver' (moeglich: 49, 50, 51)" >&2; exit 2 ;;
+    esac
+    printf -v "$var" '%s' "$ver"
+    if [ "$ver" = 51 ] && [ "$E2E_PDNS_LUA_UPDATES" = no ]; then
+      printf -v "E2E_PDNS${n}_SNIPPET" '%s' "51-no-lua-updates"
+    else
+      printf -v "E2E_PDNS${n}_SNIPPET" '%s' "$ver"
+    fi
+  done
+  export E2E_PDNS_VERSION E2E_PDNS_LUA_UPDATES
+  export E2E_PDNS1_VERSION E2E_PDNS2_VERSION E2E_PDNS1_SNIPPET E2E_PDNS2_SNIPPET
+}
+e2e_pdns_select
+
 e2e_log() { printf '[e2e %s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
 e2e_die() { e2e_log "FEHLER: $*"; exit 1; }
 

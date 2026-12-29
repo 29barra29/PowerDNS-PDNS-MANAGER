@@ -1,7 +1,7 @@
 # E2E-Tests (`scripts/e2e/`)
 
 End-to-End-Tests von PDNS Manager gegen echte Dienste: MariaDB 11, zwei PowerDNS-Server
-(`powerdns/pdns-auth-49`, API + LUA-Records) und einen Webhook-Empfaenger. Alles laeuft isoliert im
+(Default 5.1, waehlbar 4.9/5.0/5.1; API + LUA-Records) und einen Webhook-Empfaenger. Alles laeuft isoliert im
 Compose-Projekt `pdnsmgr-e2e` und beruehrt eine parallel laufende Produktion nicht.
 
 | Datei | Zweck |
@@ -13,7 +13,8 @@ Compose-Projekt `pdnsmgr-e2e` und beruehrt eine parallel laufende Produktion nic
 | `lib.sh` | gemeinsame Shell-Funktionen der beiden Lauf-Skripte |
 | `seed_241.py` | erzeugt im Altstand-Image (Code und Pakete von 2.4.1) Schema und Altdaten fuer den Upgrade-Test |
 | `webhook-receiver.py` | Webhook-Empfaenger (nur Standardbibliothek) |
-| `pdns.conf` | gemeinsame PowerDNS-Einstellungen beider Testserver |
+| `pdns.conf` | gemeinsame PowerDNS-Einstellungen beider Testserver (nur Optionen, die alle Versionen kennen) |
+| `pdns.d/` | versionsabhaengige PowerDNS-Einstellungen, siehe [PowerDNS-Versionen](#powerdns-versionen) |
 | `checks/` | Check-Framework (`__init__.py`), Basis-Checks (`base.py`), Feature-Checks je Workstream, [ctx-API](checks/README.md) |
 | `ui/` | UI-Smoke-Tests (Playwright/Chromium im Container gegen den E2E-Stack), Start ueber `run-e2e.sh --ui`; Details in [ui/README.md](ui/README.md) |
 
@@ -53,7 +54,7 @@ Altstand (Default `v2.4.1`, braucht die Git-Tags), `--rebuild-legacy` baut desse
 Umgebung: `E2E_IMAGE` (Default `pdnsmgr-e2e:local`), `E2E_LEGACY_IMAGE` (nur Upgrade: fertiges Image des
 Altstands statt des eigenen Builds `pdnsmgr-e2e-legacy:<ref>`), `E2E_WORKDIR` (Arbeitsordner, Default `mktemp`),
 `E2E_WAIT_TIMEOUT` (Sekunden bis „healthy“, Default 240), `E2E_LOG_LEVEL` (Backend, Default `info`),
-`E2E_PDNS_LOGLEVEL` (PowerDNS, Default 5).
+`E2E_PDNS_LOGLEVEL` (PowerDNS, Default 5), `E2E_PDNS_VERSION` und weitere (naechster Abschnitt).
 
 Exit-Code 0 = alle Checks bestanden. Bei Fehlern bleibt der Arbeitsordner erhalten (Pfad steht am
 Ende der Ausgabe) mit `backend-*.log`, `report-<modus>.json` und – beim Upgrade – `seed.json`
@@ -62,6 +63,35 @@ Ende der Ausgabe) mit `backend-*.log`, `report-<modus>.json` und – beim Upgrad
 Typische Laufzeiten auf dem Entwicklungs-Host (warmer Build-Cache): Image ~20 s, Neuinstallation ~35 s,
 Upgrade ~40 s. Kalter Build 3–5 Minuten (npm ci + Frontend-Build im Dockerfile); das gilt beim ersten
 Upgrade-Lauf auch fuer das Altstand-Image, danach wird es wiederverwendet.
+
+## PowerDNS-Versionen
+
+Beide Lauf-Skripte testen gegen `powerdns/pdns-auth-<version>:latest`:
+
+| Variable | Werte | Bedeutung |
+|---|---|---|
+| `E2E_PDNS_VERSION` | `49`, `50`, `51` (Default `51`; auch `4.9` usw.) | Version beider Testserver |
+| `E2E_PDNS1_VERSION`, `E2E_PDNS2_VERSION` | wie oben | abweichende Version fuer ns1 bzw. ns2, z. B. mitten in einem Upgrade |
+| `E2E_PDNS_LUA_UPDATES` | `yes` (Default), `no` | nur 5.1: `enable-lua-record-updates`. `no` = Auslieferungszustand, PowerDNS lehnt LUA-Records per API ab |
+
+```bash
+scripts/e2e/run-e2e.sh --ui                                    # 5.1 mit UI-Smoke-Tests
+E2E_PDNS_VERSION=49 scripts/e2e/run-e2e.sh --no-build          # 4.9
+E2E_PDNS1_VERSION=49 scripts/e2e/run-e2e.sh --no-build         # gemischt: ns1 4.9, ns2 5.1
+E2E_PDNS_LUA_UPDATES=no scripts/e2e/run-e2e.sh --no-build      # 5.1 im Auslieferungszustand
+```
+
+PowerDNS startet nicht, wenn eine Einstellung unbekannt ist. `pdns.conf` enthaelt deshalb nur Optionen, die alle
+drei Versionen kennen; der Rest steht in `pdns.d/49.conf`, `50.conf`, `51.conf` bzw. `51-no-lua-updates.conf`
+(Auswahl: `lib.sh`, `e2e_pdns_select`). Der Runner schreibt Version und LUA-Status beider Server an den Anfang der
+Ausgabe und in `report-<modus>.json`. Images aktualisieren: `docker pull powerdns/pdns-auth-51:latest`.
+
+Checks fragen die Version nicht aus der Umgebung ab, sondern den Server: `ctx.pdns.version("ns1")` und
+`ctx.pdns.lua_updates("ns1")`, in den UI-Specs `pdns.luaUpdates('ns1')`. Unterschiede, die die Checks beruecksichtigen:
+
+- **Serial bei Schluesselaenderungen** (`f4.py`): PowerDNS erhoeht ihn ab 5.0 selbst, bis 4.9 nur das Panel.
+- **LUA-Records** (`f15.py`, `ui/tests/16-pending-wave3.spec.js`): Mit `E2E_PDNS_LUA_UPDATES=no` pruefen sie statt
+  des Anlegens die Ablehnung. Die Meldung muss `enable-lua-record-updates` nennen.
 
 ## Ablauf im Detail
 

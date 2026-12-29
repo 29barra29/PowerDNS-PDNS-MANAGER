@@ -36,6 +36,9 @@
 # Seed und Downgrade-Container laufen im Altstand-Image (compose-Dienste tools bzw. backend mit
 # E2E_IMAGE=$E2E_LEGACY_IMAGE) – das aktuelle Image hat nicht mehr alle Pakete des Altstands (3.0.1: kein
 # python-jose mehr), und Schema, Hashes und Datenformate sollen exakt aus dem Altstand stammen.
+#
+# PowerDNS-Version der Testserver wie bei run-e2e.sh: E2E_PDNS_VERSION (49 | 50 | 51, Default 51),
+# E2E_PDNS1_VERSION/E2E_PDNS2_VERSION, E2E_PDNS_LUA_UPDATES – siehe README.md.
 set -euo pipefail
 
 # shellcheck source=scripts/e2e/lib.sh
@@ -53,7 +56,7 @@ while [ "$#" -gt 0 ]; do
     --only=*) ONLY="${1#--only=}" ;;
     --with-downgrade) DOWNGRADE=1 ;;
     --rebuild-legacy) REBUILD_LEGACY=force ;;
-    -h|--help) sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,41p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekanntes Argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -107,7 +110,7 @@ legacy_compose() {
 e2e_log "raeume Reste frueherer Laeufe ab"
 e2e_down
 
-e2e_log "starte db, pdns1, pdns2, receiver"
+e2e_log "starte db, pdns1 ($E2E_PDNS1_SNIPPET), pdns2 ($E2E_PDNS2_SNIPPET), receiver"
 e2e_up db pdns1 pdns2 receiver || exit 1
 
 e2e_log "Seed mit dem $REF-Code im Altstand-Image (init_db + Altdaten)"
