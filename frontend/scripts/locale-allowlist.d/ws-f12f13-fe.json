@@ -9,7 +9,6 @@
       "zoneDetail.tabPropagation",
       "propagation.colSerial",
       "propagation.colStatus",
-      "propagation.colRecord",
       "settings.monitoring.tab",
       "settings.monitoring.statusVersion"
     ]

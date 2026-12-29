@@ -1,0 +1,27 @@
+{
+  "set": {
+    "zones.createFailed": "Zona nije kreirana ni na jednom serveru.",
+    "zones.createPartial": "Zona je samo delimično kreirana. Postoji na: {{servers}}. Greške na ostalim serverima:",
+    "zones.createNothing": "Zona {{zone}} već postoji na: {{servers}}. Ništa nije kreirano ni promenjeno.",
+    "zones.createPartialDnssec": "DNSSEC je isključen za sledeći pokušaj: pripada serveru {{server}}, a drugi server bi napravio sopstvene ključeve.",
+    "apiErrors.pdnsUnreachable": "{{server}} ne odgovara. Proverite da li PowerDNS tamo radi i da li je dostupan iz panela.",
+    "apiErrors.pdnsUnreachableAt": "{{server}} ({{url}}) ne odgovara. Proverite da li PowerDNS tamo radi i da li je dostupan iz panela.",
+    "zoneDetail.unreadableIntro": "{{server}} ne može da prikaže ovu zonu: zapis {{record}} sadrži vrednost koju PowerDNS ne može da pročita.",
+    "zoneDetail.recordUnreadableOpenZone": "{{server}} ne može da prikaže ovu zonu: zapis {{record}} sadrži vrednost koju PowerDNS ne može da pročita. Možete ga obrisati u prikazu zone ili ispraviti vrednost direktno na serveru.",
+    "zoneDetail.unreadableDeleteHint": "Ovde ga ne možete izmeniti, ali ga možete obrisati. Zona je posle toga ponovo čitljiva, osim ako u njoj postoji još neki takav zapis. Ili ispravite vrednost direktno na serveru.",
+    "zoneDetail.unreadableDeleteButton": "Izbriši zapis",
+    "zoneDetail.unreadableDeleteConfirm": "Obrisati zapis {{name}} ({{type}}) sa svim njegovim vrednostima? Obuhvaćeni serveri: {{servers}}\n\nPanel ne zna te vrednosti i ne može da ih vrati.",
+    "settings.integrations.apiInfoP3": "Pisani pregled (curl primer, vrste tokena) nalazi se u repozitorijumu u docs/PANEL-API.en.md. Ako admin omogući, interaktivni OpenAPI je dostupan na /docs (DOCS_ENABLED u okruženju servera).",
+    "settings.integrations.apiDocHint": "Detaljniji opis: u repozitorijumu projekta, datoteka docs/PANEL-API.en.md",
+    "dashboard.daemonAuthoritative": "Autoritativni",
+    "zoneDetail.hintA": "Samo IPv4 adresa, bez porta.\nPrimer: 192.0.2.10",
+    "zoneDetail.invalidIpv4": "Nije važeća IPv4 adresa (npr. 192.0.2.10).",
+    "history.filterSearchPlaceholder": "Naziv ili sadržaj",
+    "settings.apiKeyKeepPlaceholder": "•••••••• (prazno = bez promene)",
+    "settings.sso.securityLdaps": "LDAPS (TLS od uspostavljanja veze)",
+    "settings.sso.roleModeOff": "Ne – uloge samo u panelu",
+    "ttlInput.presetPlaceholder": "Predlog …",
+    "zoneDetail.recordSVCB": "SVCB – povezivanje servisa"
+  },
+  "remove": []
+}
