@@ -11,6 +11,7 @@ import smtplib
 import ssl
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.utils import formataddr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import is_unreadable
@@ -88,6 +89,15 @@ async def save_smtp_settings(db: AsyncSession, settings: dict):
     await set_settings(db, values)
 
 
+def _from_header(name: str, address: str) -> str:
+    """``Name <adresse>``, nur der Name kodiert bzw. in Anfuehrungszeichen.
+
+    Als ein Text uebergeben, kodiert ``email`` bei einem Umlaut im Namen die Adresse mit: der Absender ist dann ungueltig
+    und Mailserver lehnen die Mail ab.
+    """
+    return formataddr((name, address)) if address.isascii() else f"{name} <{address}>"
+
+
 def send_email(smtp_settings: dict, to_email: str, subject: str, body_html: str, body_text: str = None):
     """Send an email using the configured SMTP settings. Runs synchronously."""
     if not smtp_settings.get("enabled"):
@@ -106,7 +116,7 @@ def send_email(smtp_settings: dict, to_email: str, subject: str, body_html: str,
         raise RuntimeError(M("Ungueltige Empfaengeradresse."))
 
     msg = MIMEMultipart("alternative")
-    msg["From"] = f"{smtp_settings.get('from_name', 'PDNS Manager')} <{smtp_settings['from_email']}>"
+    msg["From"] = _from_header(smtp_settings.get("from_name", "PDNS Manager"), smtp_settings["from_email"])
     msg["To"] = to_email
     msg["Subject"] = subject
     
