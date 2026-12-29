@@ -94,12 +94,15 @@ export default function DnssecAddKeyModal({ server, zoneId, zoneName, status, on
                 </fieldset>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className={algo?.rsa ? 'sm:col-span-2' : 'sm:col-span-3'}>
-                        <label htmlFor="dnssec-add-algo" className="block text-sm font-medium text-text-secondary mb-1">{t('dnssec.fieldAlgorithm')}</label>
+                        <label htmlFor="dnssec-add-algo" className="block text-sm font-medium text-text-secondary mb-1">
+                            {t('dnssec.fieldAlgorithm')}
+                            {algo?.recommended && <>{' '}<span className="text-xs px-1.5 py-0.5 rounded bg-success/15 text-success">{t('dnssec.recommended')}</span></>}
+                        </label>
                         <select id="dnssec-add-algo" value={form.algorithm} disabled={busy}
                             onChange={(e) => setAlgorithm(e.target.value)} className="w-full px-3 py-2 text-sm">
                             {algorithms.map((a) => (
                                 <option key={a.name} value={a.name}>
-                                    {`${a.label} (${a.number})${a.recommended ? ` – ${t('dnssec.recommended')}` : ''}`}
+                                    {`${a.label} (${a.number})${a.recommended && a !== algo ? ` – ${t('dnssec.recommended')}` : ''}`}
                                 </option>
                             ))}
                         </select>

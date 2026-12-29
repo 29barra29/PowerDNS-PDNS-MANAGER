@@ -306,7 +306,7 @@ export default function PanelTokenFormModal({ mode, token, isAdmin, zonePermissi
                                             <label htmlFor={`${titleId}-manual`} className="block text-xs text-text-secondary mb-0.5">
                                                 {t('panelTokens.zoneAddManual')}
                                             </label>
-                                            <div className="flex gap-2">
+                                            <div className="flex flex-wrap gap-2">
                                                 <input
                                                     id={`${titleId}-manual`}
                                                     value={manualZone}
@@ -318,7 +318,7 @@ export default function PanelTokenFormModal({ mode, token, isAdmin, zonePermissi
                                                         }
                                                     }}
                                                     placeholder={t('panelTokens.zoneAddPlaceholder')}
-                                                    className="flex-1 px-3 py-1.5 text-sm font-mono"
+                                                    className="flex-1 basis-48 px-3 py-1.5 text-sm font-mono"
                                                     autoComplete="off"
                                                     aria-invalid={!!manualError}
                                                 />

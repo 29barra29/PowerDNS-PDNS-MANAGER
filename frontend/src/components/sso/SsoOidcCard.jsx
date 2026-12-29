@@ -10,7 +10,7 @@ import { applyPreset } from './ssoModel'
 // Karte "OpenID Connect" des SSO-Tabs (F10 §2.5/§6.4). Formularzustand haelt der Tab (sso.tab.jsx).
 export default function SsoOidcCard({ form, setForm, general, busy, onSave, onTest, test, warnings, blockers, stepUpHint }) {
     const { t } = useTranslation()
-    const [issuerPlaceholder, setIssuerPlaceholder] = useState('https://sso.example.com/realms/<realm>')
+    const [issuerPlaceholder, setIssuerPlaceholder] = useState('https://sso.example.com/realms/…')
     const [presetInfo, setPresetInfo] = useState('')
     const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }))
     const noBaseUrl = !general?.base_url

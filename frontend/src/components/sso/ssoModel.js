@@ -399,7 +399,7 @@ export const OIDC_PRESETS = Object.freeze({
     keycloak: Object.freeze({
         labelKey: 'settings.sso.presetKeycloak',
         values: { scopes: 'openid profile email', username_claim: 'preferred_username', email_claim: 'email', name_claim: 'name', groups_claim: 'groups', token_auth_method: 'client_secret_basic' },
-        issuerPlaceholder: 'https://sso.example.com/realms/<realm>',
+        issuerPlaceholder: 'https://sso.example.com/realms/…',
     }),
     authentik: Object.freeze({
         labelKey: 'settings.sso.presetAuthentik',

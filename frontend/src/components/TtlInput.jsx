@@ -14,7 +14,8 @@ export default function TtlInput({ id, value, onChange, disabled = false, min = 
 
     return (
         <div className="min-w-0">
-            <div className="grid grid-cols-[1fr_auto] gap-2">
+            {/* Zahlenfeld behaelt Platz fuer sechs Ziffern (Woche = 604800); die Auswahl gibt nach */}
+            <div className="grid grid-cols-[minmax(5.5rem,1fr)_minmax(0,auto)] gap-2">
                 <input
                     id={inputId}
                     type="number"
