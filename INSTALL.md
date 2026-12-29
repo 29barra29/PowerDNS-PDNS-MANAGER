@@ -1,5 +1,7 @@
 # PDNS Manager – Installation und Betrieb
 
+**Deutsch** | [English](INSTALL.en.md)
+
 Diese Anleitung beschreibt Installation, Konfiguration, Updates, Backup und Fehlersuche für **PDNS Manager 3.0**.
 Den Schnellüberblick gibt das [README](README.md), ausführliche Feature-Anleitungen stehen auf der Doku-Seite
 [pdns-manager.gemtecgames.com](https://pdns-manager.gemtecgames.com).
@@ -13,6 +15,7 @@ Den Schnellüberblick gibt das [README](README.md), ausführliche Feature-Anleit
 - [Schnellstart](#schnellstart)
 - [Voraussetzungen](#voraussetzungen)
 - [Manuelle Installation](#manuelle-installation)
+- [Panel erreichen](#panel-erreichen)
 - [Umgebungsvariablen](#umgebungsvariablen)
 - [Geheimnisse & Schlüssel](#geheimnisse--schlüssel)
 - [Sicherheits-Checkliste](#sicherheits-checkliste)
@@ -35,14 +38,25 @@ Den Schnellüberblick gibt das [README](README.md), ausführliche Feature-Anleit
 ```bash
 git clone https://github.com/29barra29/PowerDNS-PDNS-MANAGER.git
 cd PowerDNS-PDNS-MANAGER
-./setup.sh            # erzeugt die .env mit zufälligen Passwörtern und Schlüsseln (chmod 600)
+./setup.sh                     # fragt ein paar Dinge ab und erzeugt die .env (chmod 600)
 docker compose up -d
-# Browser: http://localhost:5380
+./setup.sh --print-access      # zeigt, wie du das Panel erreichst
 ```
 
-`setup.sh` erzeugt `JWT_SECRET_KEY`, beide Datenbank-Passwörter und `SECRET_ENCRYPTION_KEY` (Schlüssel für die
-verschlüsselten Geheimnisse). Eine vorhandene `.env` wird vorher als `.env.backup.<Zeitstempel>` gesichert; ein
-bereits vorhandener `SECRET_ENCRYPTION_KEY` (sowie `SECRET_ENCRYPTION_KEY_PREVIOUS`/`_FILE`) wird übernommen.
+`setup.sh` fragt nach der Sprache (Deutsch oder Englisch), dem Namen des Panels, dem ersten Admin-Konto und danach,
+wie du das Panel erreichen willst. Enter übernimmt den Vorschlag in eckigen Klammern. Ohne andere Angabe ist das
+Panel nur auf dem Server selbst erreichbar (`127.0.0.1`), siehe [Panel erreichen](#panel-erreichen).
+
+Das Skript erzeugt `JWT_SECRET_KEY`, beide Datenbank-Passwörter und `SECRET_ENCRYPTION_KEY` (Schlüssel für die
+verschlüsselten Geheimnisse). Du kannst es jederzeit erneut ausführen: Eine vorhandene `.env` wird vorher als
+`.env.backup.<Zeitstempel>` gesichert, geändert werden nur Name, Sprache und Erreichbarkeit. Passwörter, Schlüssel und
+eigene Zeilen bleiben.
+
+| Schalter | Wirkung |
+|---|---|
+| `--lang de`, `--lang en` | Sprache festlegen, die Frage danach entfällt |
+| `--print-access` | nur anzeigen, wie das Panel erreichbar ist |
+| `--help` | Kurzhilfe |
 
 ### Option 2: One-Liner
 
@@ -50,20 +64,28 @@ bereits vorhandener `SECRET_ENCRYPTION_KEY` (sowie `SECRET_ENCRYPTION_KEY_PREVIO
 curl -sSLO https://raw.githubusercontent.com/29barra29/PowerDNS-PDNS-MANAGER/main/install.sh && bash install.sh
 ```
 
-`install.sh` holt das neueste Release, erzeugt eine `.env` (inklusive `SECRET_ENCRYPTION_KEY`) und startet die
-Container.
+`install.sh` holt das neueste Release (Vorschlag: Ordner `./pdns-manager`), startet `setup.sh`, baut das Image und
+startet die Container. Fertig meldet es erst, wenn das Backend antwortet; danach steht dort, wie du das Panel
+erreichst. Das Skript kennt ebenfalls `--lang de`, `--lang en` und `--help`. Es überschreibt und löscht keine
+vorhandenen Ordner. Der Aufruf über eine Pipe (`curl … | bash`) geht nicht, weil das Skript Fragen stellt.
 
 ---
 
 ## Voraussetzungen
 
-- Docker mit Compose-Plugin (`docker compose`), Linux, macOS oder Windows mit WSL2, mindestens 1 GB RAM.
-- Freier Port `5380` (änderbar über `HOST_PORT` in der `.env`).
-- Ein oder mehrere **PowerDNS Authoritative 4.x** mit aktivierter HTTP-API (siehe [PowerDNS anbinden](#powerdns-anbinden)).
-- Datenbank: Der Stack bringt **MariaDB 11** mit (Container `dns-manager-db`). Wer eine eigene Datenbank nutzt, braucht
-  **MariaDB ab 10.6 oder MySQL ab 8.0** (die Webhook-Warteschlange nutzt `SELECT … FOR UPDATE SKIP LOCKED`). Der
-  Datenbank-Benutzer muss Tabellen anlegen und ändern dürfen (`CREATE`, `ALTER`): Das Backend migriert das Schema
-  bei jedem Start selbst und startet nicht, wenn danach eine benötigte Spalte fehlt.
+- Linux, macOS oder Windows mit WSL2, mindestens 1 GB RAM.
+- **Docker mit dem Compose-Plugin** (`docker compose version` muss funktionieren; das alte `docker-compose` v1 reicht
+  nicht). Empfohlen ist Docker 28 oder neuer: Ältere Versionen können Ports, die nur an `127.0.0.1` gebunden sind, für
+  Rechner im selben lokalen Netz erreichbar machen.
+- `git`, `openssl` und `curl` oder `wget`.
+- Freier Port `5380`. Ist er belegt, schlägt `setup.sh` den nächsten freien vor (`HOST_PORT` in der `.env`).
+- Ein oder mehrere **PowerDNS Authoritative 4.9, 5.0 oder 5.1** mit aktivierter HTTP-API (siehe
+  [PowerDNS anbinden](#powerdns-anbinden)).
+- Datenbank: Der Stack bringt **MariaDB 11** mit (Container `dns-manager-db`). Wer eine
+  [eigene Datenbank](#eigene-datenbank) nutzt, braucht **MariaDB ab 10.6 oder MySQL ab 8.0** (die
+  Webhook-Warteschlange nutzt `SELECT … FOR UPDATE SKIP LOCKED`). Der Datenbank-Benutzer muss Tabellen anlegen und
+  ändern dürfen (`CREATE`, `ALTER`): Das Backend migriert das Schema bei jedem Start selbst und startet nicht, wenn
+  danach eine benötigte Spalte fehlt.
 - Ausgehende Verbindungen des Backend-Containers: zur PowerDNS-API; je nach Nutzung zum SMTP-Server, zu
   Webhook-Zielen, zum OIDC-Anbieter bzw. LDAP-Server und – nur nach Freischaltung unter
   **Einstellungen → Monitoring** – DNS (UDP/TCP 53) zu öffentlichen Resolvern und den Nameservern der Zonen
@@ -87,8 +109,16 @@ Mindestens diese Werte setzen:
 ```env
 # PFLICHT: beide DB-Passwörter (z. B. openssl rand -base64 32). Bleiben sie leer,
 # bricht docker compose absichtlich mit einer Fehlermeldung ab.
+# @ und % sind nicht erlaubt, sie brechen die Verbindung zur Datenbank.
 DB_ROOT_PASSWORD=...
 DB_PASSWORD=...
+
+# Nur auf diesem Server erreichbar. Fehlt die Zeile, ist der Port auf allen Adressen offen.
+# Andere Möglichkeiten: siehe "Panel erreichen".
+BIND_ADDR=127.0.0.1
+
+# Standardsprache des Panels und der E-Mails (de, en, sr, hr, bs, hu)
+DEFAULT_LANGUAGE=de
 
 # Empfohlen: fester Schlüssel für die Session-Tokens (openssl rand -hex 64).
 # Leer = das Backend erzeugt einmalig /app/data/.jwt_secret im Volume backend_data.
@@ -106,14 +136,20 @@ ENABLE_REGISTRATION=true
 # ENABLE_REGISTRATION=false
 # INITIAL_ADMIN_PASSWORD=dein-sicheres-passwort
 
-# Auf true, sobald HTTPS über einen Reverse-Proxy läuft
+# Beide auf true, sobald HTTPS über einen Reverse-Proxy läuft
 AUTH_COOKIE_SECURE=false
+TRUST_PROXY_HEADERS=false
 ```
+
+Werte mit `$`, `#` oder Leerzeichen in einfache Anführungszeichen setzen: `APP_NAME='Firma #1'`.
 
 ### Erster Login
 
-- **Mit `ENABLE_REGISTRATION=true`:** http://localhost:5380 öffnen, der Einrichtungsassistent legt den ersten
-  Benutzer als Admin an. Danach schaltet sich die Registrierung selbst ab.
+Öffne das Panel, bei lokaler Bindung also http://localhost:5380 auf dem Server oder über einen
+[SSH-Tunnel](#von-deinem-rechner-per-ssh-tunnel).
+
+- **Mit `ENABLE_REGISTRATION=true`:** Der Einrichtungsassistent legt den ersten Benutzer als Admin an. Danach schaltet
+  sich die Registrierung selbst ab.
 - **Mit `INITIAL_ADMIN_PASSWORD`:** Benutzer `admin` mit diesem Passwort. Den Wert nach dem ersten Login aus der
   `.env` entfernen.
 - **Ohne beides:** Das Backend erzeugt ein Zufallspasswort für `admin` und legt es in
@@ -123,6 +159,71 @@ AUTH_COOKIE_SECURE=false
   ```
   Die Datei nach dem ersten Login löschen. Kann sie nicht geschrieben werden, steht das Passwort einmalig im
   Container-Log (`docker compose logs backend | grep -i "initial admin"`).
+
+---
+
+## Panel erreichen
+
+Neue Installationen öffnen den Port nur auf `127.0.0.1`: Das Panel ist dann auf dem Server selbst erreichbar, aber
+nicht aus dem Netz. Das ist Absicht: Ohne Reverse-Proxy läuft es ohne HTTPS, und bei der Einrichtung im Browser wird
+Admin, wer die Seite zuerst öffnet. `./setup.sh --print-access` zeigt jederzeit, wie dein Panel erreichbar ist.
+Die Adresse steht als `BIND_ADDR` in der `.env`. Wer den Stack ohne `setup.sh` und `.env.example` anlegt (z. B. in Dockge
+oder Portainer), muss sie selbst setzen, sonst ist der Port auf allen Adressen offen.
+
+| Ziel | `BIND_ADDR` in der `.env` |
+|---|---|
+| nur dieser Server, SSH-Tunnel, Reverse-Proxy auf demselben Server oder als Container | `127.0.0.1` |
+| LAN oder VPN, Reverse-Proxy auf einem anderen Rechner | die Adresse des Servers in diesem Netz, z. B. `192.0.2.20` |
+| alle Adressen, auch aus dem Internet | `0.0.0.0` (nicht empfohlen) |
+
+Nach jeder Änderung `docker compose up -d` ausführen. Eine Firewall auf dem Server (ufw, firewalld) schützt den Port
+nicht: Docker öffnet veröffentlichte Ports an ihr vorbei.
+
+### Von deinem Rechner per SSH-Tunnel
+
+```bash
+ssh -L 5380:127.0.0.1:5380 <user>@<server>
+```
+
+Das Fenster offen lassen und auf dem eigenen Rechner http://localhost:5380 öffnen.
+
+Hast du die Ersteinrichtung über den Tunnel gemacht, merkt sich das Panel `http://localhost:5380` als öffentliche
+Basis-URL. Sobald es über eine feste Adresse läuft, trage diese unter
+**Einstellungen → Profil → Öffentliche Basis-URL** ein (z. B. `https://dns.example.com`), sonst zeigen Links in E-Mails
+auf `localhost`.
+
+### Über eine LAN- oder VPN-Adresse
+
+```env
+BIND_ADDR=192.0.2.20
+```
+
+Danach ist das Panel unter `http://192.0.2.20:5380` erreichbar, allerdings unverschlüsselt. Im LAN ist ein
+Reverse-Proxy mit HTTPS die bessere Wahl; ein VPN verschlüsselt den Weg selbst.
+
+Gehört die Adresse zu einem VPN, muss sie vorhanden sein, bevor Docker den Container startet. Sonst meldet Docker
+`cannot assign requested address`, und das Panel bleibt nach einem Neustart des Servers aus. Mit systemd wartet Docker
+über ein Drop-in auf die Adresse, z. B. angelegt mit `sudo systemctl edit docker.service`:
+
+```ini
+# /etc/systemd/system/docker.service.d/wait-for-vpn.conf
+[Service]
+# Bis zu 60 s auf die Adresse warten; das "-" sorgt dafür, dass Docker danach trotzdem startet.
+ExecStartPre=-/usr/bin/timeout 60 /bin/sh -c 'until ip -4 addr | grep -qF "192.0.2.20/"; do sleep 1; done'
+```
+
+### Über einen Reverse-Proxy mit HTTPS
+
+Für den Dauerbetrieb empfohlen. Was in `BIND_ADDR` gehört und welches Ziel der Proxy bekommt, hängt davon ab, wo er
+läuft: siehe [HTTPS mit Reverse-Proxy](#https-mit-reverse-proxy).
+
+### Bestehende Installationen
+
+Beim Update ändert sich nichts: Ohne `BIND_ADDR` in der `.env` bleibt der Port wie bisher auf allen Adressen offen,
+`./update.sh` weist nur darauf hin. Empfohlen ist trotzdem, `BIND_ADDR` zu setzen: `127.0.0.1` bei einem Reverse-Proxy
+auf demselben Server oder als Container mit gemeinsamem Docker-Netz, sonst die LAN- oder VPN-Adresse. `./setup.sh` fragt
+das ab und lässt alles andere in der `.env` stehen. Greift dein Proxy-Container bisher über die Adresse des Servers auf
+Port 5380 zu, richte zuerst das [gemeinsame Netz](#wo-läuft-der-proxy) ein.
 
 ---
 
@@ -142,7 +243,7 @@ durch. Die `compose.yaml` selbst bitte nicht editieren – lokale Änderungen an
 | `DB_PASSWORD` | – (Pflicht) | Passwort des App-Benutzers |
 | `DB_NAME` | `dns_manager` | Datenbankname |
 | `DB_USER` | `dns_admin` | Datenbank-Benutzer |
-| `BIND_ADDR` | `0.0.0.0` | Host-Adresse des Ports; hinter einem Reverse-Proxy auf demselben Host `127.0.0.1` |
+| `BIND_ADDR` | `0.0.0.0` | Host-Adresse des Ports. `setup.sh` und `.env.example` setzen `127.0.0.1`; der Standard `0.0.0.0` (alle Adressen) gilt nur, wenn die Zeile fehlt. Siehe [Panel erreichen](#panel-erreichen) |
 | `HOST_PORT` | `5380` | Host-Port des Panels |
 
 **App**
@@ -151,7 +252,7 @@ durch. Die `compose.yaml` selbst bitte nicht editieren – lokale Änderungen an
 |---|---|---|
 | `APP_NAME` | `PDNS Manager` | Anzeigename |
 | `LOG_LEVEL` | `info` | Log-Level des Backends |
-| `DEFAULT_LANGUAGE` | `de` | Standardsprache der Oberfläche (gilt nur, solange im Browser keine eigene Sprachwahl gespeichert ist) und der E-Mails (Deutsch oder Englisch), wenn im Profil keine Sprache gewählt ist |
+| `DEFAULT_LANGUAGE` | `de` | Standardsprache der Oberfläche (gilt nur, solange im Browser keine eigene Sprachwahl gespeichert ist) und der E-Mails, wenn im Profil keine Sprache gewählt ist: `de`, `en`, `sr`, `hr`, `bs` oder `hu`. Auch `./update.sh` richtet sich danach (Deutsch oder Englisch) |
 | `INSTALL_PATH` | leer | Projektpfad auf dem Host (Anzeige unter Einstellungen → Updates); setzen `install.sh`/`setup.sh` |
 | `PDNS_SERVERS` | leer | `name\|url\|api_key[,name\|url\|api_key]` – wird nur importiert, solange noch kein Server in der Datenbank steht; danach im Panel pflegen |
 
@@ -159,7 +260,7 @@ durch. Die `compose.yaml` selbst bitte nicht editieren – lokale Änderungen an
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `ENABLE_REGISTRATION` | `false` | Einrichtungsassistent für den ersten Admin |
+| `ENABLE_REGISTRATION` | `false` | Einrichtungsassistent für den ersten Admin; ohne Wirkung, sobald ein Benutzer existiert. Ob sich weitere Benutzer selbst registrieren dürfen, regelt das Panel (Einstellungen → Profil → „Registrierung erlauben“, Standard aus) |
 | `INITIAL_ADMIN_PASSWORD` | leer | Passwort für den automatisch angelegten Benutzer `admin` |
 | `JWT_SECRET_KEY` | leer | Schlüssel der Session-Tokens; leer = `/app/data/.jwt_secret`. Ein Wechsel meldet alle Benutzer ab |
 | `AUTH_COOKIE_SECURE` | `false` | `true`, sobald HTTPS läuft (Cookie nur über HTTPS; setzt zusätzlich HSTS) |
@@ -327,11 +428,12 @@ Ohne `--yes` laufen sie als Trockenlauf. Die CLI gibt nie Werte, Chiffretexte od
 - [ ] Admin-Passwort nach dem ersten Login geändert, `INITIAL_ADMIN_PASSWORD` aus der `.env` entfernt.
 - [ ] `JWT_SECRET_KEY` und `SECRET_ENCRYPTION_KEY` gesetzt (bzw. Schlüsselkopie mit `./update.sh --backup-key-only`
       angelegt) und **getrennt** vom Datenbank-Backup gesichert.
-- [ ] Port 5380 nicht öffentlich: `BIND_ADDR=127.0.0.1` in der `.env` (eine Host-Firewall greift bei Docker-Ports nicht).
+- [ ] Port 5380 nicht öffentlich: `BIND_ADDR=127.0.0.1` in der `.env` (Standard bei neuen Installationen; eine
+      Host-Firewall greift bei Docker-Ports nicht).
 
 **Empfohlen**
 - [ ] HTTPS über einen Reverse-Proxy, danach `AUTH_COOKIE_SECURE=true` und `TRUST_PROXY_HEADERS=true`.
-- [ ] `ENABLE_REGISTRATION=false`, sobald der erste Admin angelegt ist.
+- [ ] Selbstregistrierung nur, wenn du sie brauchst: **Einstellungen → Profil → Registrierung erlauben** (Standard aus).
 - [ ] API-Tokens auf die nötigen Zonen beschränken, wo möglich nur Leserecht, immer mit Laufzeit.
 - [ ] `/metrics` im Proxy nur für den Prometheus-Server freigeben (falls genutzt).
 - [ ] Aufbewahrung des Audit-Logs festlegen (Protokoll → „Aufbewahrung“, Standard unbegrenzt).
@@ -341,13 +443,56 @@ Ohne `--yes` laufen sie als Trockenlauf. Die CLI gibt nie Werte, Chiffretexte od
 
 ## HTTPS mit Reverse-Proxy
 
-Das Panel bringt kein TLS mit. Davor gehört ein Reverse-Proxy (Caddy, nginx, Traefik, Cloudflare Tunnel).
+Das Panel bringt kein TLS mit. Davor gehört ein Reverse-Proxy (Caddy, nginx, Traefik, Cloudflare Tunnel). In die `.env`
+kommen dann:
+
+```env
+AUTH_COOKIE_SECURE=true
+TRUST_PROXY_HEADERS=true
+```
+
+Danach `docker compose up -d`. Anmelden geht mit `AUTH_COOKIE_SECURE=true` nur noch über die HTTPS-Adresse, nicht mehr
+über `http://<Adresse>:5380`. Trage die HTTPS-Adresse außerdem unter **Einstellungen → Profil → Öffentliche Basis-URL**
+ein.
+
+### Wo läuft der Proxy?
+
+| Proxy läuft | `BIND_ADDR` | Ziel im Proxy |
+|---|---|---|
+| direkt auf diesem Server | `127.0.0.1` | `http://127.0.0.1:5380` |
+| als Docker-Container auf diesem Server | `127.0.0.1` | `http://dns-manager-api:8000` über ein gemeinsames Docker-Netz |
+| auf einem anderen Rechner | LAN- oder VPN-Adresse dieses Servers, z. B. `192.0.2.20` | `http://192.0.2.20:5380` |
+
+**Proxy als Container** (Nginx Proxy Manager, Traefik, Caddy im Container …): Für ihn ist `127.0.0.1` der eigene
+Container, nicht der Server. Er erreicht das Panel deshalb über ein Docker-Netz, in dem beide Container hängen. Den Namen
+des Proxy-Netzes zeigt `docker network ls`. `setup.sh` fragt danach und legt diese Datei selbst an; von Hand:
+
+```yaml
+# compose.override.yaml
+services:
+  backend:
+    networks:
+      - dns-manager-net
+      - proxy
+
+networks:
+  proxy:
+    name: mein-netz
+    external: true
+```
+
+Danach `docker compose up -d` und im Proxy als Ziel `http://dns-manager-api:8000` eintragen (Port 8000, nicht 5380).
+
+**Proxy auf einem anderen Rechner:** Der Weg zwischen Proxy und Panel ist unverschlüsselt, er gehört in ein eigenes Netz
+oder ein VPN. Port 5380 sollte nur der Proxy erreichen; sonst lassen sich die Proxy-Header fälschen. Weil Docker-Ports an
+ufw und firewalld vorbeigehen, begrenzt du den Zugriff in einer Firewall vor dem Server oder in der iptables-Kette
+`DOCKER-USER`.
 
 ### nginx
 
 ```nginx
 server {
-    listen 443 ssl http2;
+    listen 443 ssl http2;    # ab nginx 1.25.1 besser: listen 443 ssl; und http2 on;
     server_name dns.example.com;
 
     ssl_certificate     /path/to/cert.pem;
@@ -375,6 +520,66 @@ server {
 }
 ```
 
+### Caddy
+
+```
+dns.example.com {
+    # Prometheus: /metrics nur für den Prometheus-Server
+    @metrics {
+        path /metrics
+        not remote_ip 192.0.2.10    # IP des Prometheus-Servers
+    }
+    respond @metrics 403
+
+    # Alles andere, inklusive /nic/update (DynDNS) und /api/v1/auth/oidc/callback (SSO)
+    reverse_proxy 127.0.0.1:5380
+}
+```
+
+Caddy besorgt das Zertifikat selbst und setzt die nötigen Header von sich aus. Läuft Caddy als Container, lautet das Ziel
+`dns-manager-api:8000`.
+
+### Traefik
+
+Traefik im Container braucht das gemeinsame Netz und die Labels. Beides gehört in die `compose.override.yaml`, nicht in
+die `compose.yaml`:
+
+```yaml
+# compose.override.yaml
+services:
+  backend:
+    networks:
+      - dns-manager-net
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=mein-netz"    # Netz, in dem Traefik hängt
+      - "traefik.http.routers.dns-manager.rule=Host(`dns.example.com`)"
+      - "traefik.http.routers.dns-manager.entrypoints=websecure"
+      - "traefik.http.routers.dns-manager.tls.certresolver=letsencrypt"
+      - "traefik.http.services.dns-manager.loadbalancer.server.port=8000"
+
+networks:
+  proxy:
+    name: mein-netz
+    external: true
+```
+
+`websecure` und `letsencrypt` sind die Namen aus deiner Traefik-Konfiguration. Ohne `traefik.docker.network` kann Traefik
+die Adresse aus dem internen Netz `dns-manager-net` wählen und erreicht das Panel dann nicht.
+
+### Cloudflare Tunnel
+
+```bash
+cloudflared tunnel login
+cloudflared tunnel create dns-manager
+cloudflared tunnel route dns dns-manager dns.example.com
+cloudflared tunnel run --url http://localhost:5380 dns-manager
+```
+
+Läuft `cloudflared` als Container, gehört er in das gemeinsame Netz, und das Ziel ist `http://dns-manager-api:8000`.
+Steht Cloudflare als Proxy vor einem eigenen nginx: `TRUSTED_PROXY_HOPS=2`.
+
 ### Was jeder Proxy erfüllen muss
 
 - **`TRUST_PROXY_HEADERS=true`** in der `.env` (bei einem weiteren Proxy davor, z. B. Cloudflare vor nginx, zusätzlich
@@ -382,7 +587,8 @@ server {
   Benutzer gemeinsam (25 Fehlversuche je IP in 15 Minuten), das Audit-Log zeigt die Proxy-IP, und DynDNS erkennt die
   Router-IP nicht. Läuft das Panel erkennbar hinter einem Proxy ohne diese Einstellung, zeigt es Admins einen gelben
   Hinweis.
-- **Port 5380 nicht öffentlich** (`BIND_ADDR=127.0.0.1`), damit niemand die Proxy-Header am Proxy vorbei fälschen kann.
+- **Port 5380 nicht öffentlich** (`BIND_ADDR`, siehe [oben](#wo-läuft-der-proxy)), damit niemand die Proxy-Header am
+  Proxy vorbei fälschen kann.
 - **`Host`-Header durchreichen** (`proxy_set_header Host $host`; bei Traefik und Caddy Standard). Sonst lehnt der
   CSRF-Schutz zustandsändernde Anfragen aus dem Browser ab. Für abweichende Hostnamen `ALLOWED_ORIGINS` setzen.
 - **`Authorization`-Header nicht protokollieren.** Er enthält bei DynDNS (Basic-Auth) und bei API-Aufrufen den Token.
@@ -412,31 +618,22 @@ Prometheus-Server freigeben (Beispiel oben). Der Scrape-Token gehört in eine Da
 - Für LDAP die CA des Verzeichnisservers bereithalten (nur LDAPS oder StartTLS mit Zertifikatsprüfung).
 - Notfallzugang bei abgeschalteter lokaler Anmeldung: `https://<host>/login?local=1` (nur Admins).
 
-### Traefik
-
-```yaml
-labels:
-  - "traefik.enable=true"
-  - "traefik.http.routers.dns-manager.rule=Host(`dns.example.com`)"
-  - "traefik.http.routers.dns-manager.tls=true"
-  - "traefik.http.routers.dns-manager.tls.certresolver=letsencrypt"
-```
-
-Labels gehören in eine `compose.override.yaml` (siehe unten), nicht in die `compose.yaml`.
-
-### Cloudflare Tunnel
-
-```bash
-cloudflared tunnel create dns-manager
-cloudflared tunnel route dns --tunnel-id [TUNNEL_ID] dns.example.com
-cloudflared tunnel run --url http://localhost:5380 dns-manager
-```
-
-Mit Cloudflare als Proxy vor einem eigenen nginx: `TRUSTED_PROXY_HOPS=2`.
-
 ---
 
 ## PowerDNS anbinden
+
+### Unterstützte Versionen
+
+| PowerDNS Authoritative | Stand | Hinweis |
+|---|---|---|
+| **5.1** | empfohlen, ab 5.1.8 | getestet mit 5.1.8; 5.1.0 bis 5.1.7 haben Fehler im Umgang mit Backslashes in Records |
+| **5.0** | unterstützt | getestet mit 5.0.11; bekommt nur noch kritische Korrekturen |
+| **4.9** | unterstützt | getestet mit 4.9.21; bekommt nur noch kritische Korrekturen, der Support endet mit dem Erscheinen von 5.2 |
+
+Mehrere Server mit verschiedenen Versionen sind möglich. Ältere Versionen als 4.9 werden nicht mehr getestet. Wer 4.9
+einsetzt, sollte das Upgrade einplanen; aktuelle Termine nennt die
+[EOL-Seite von PowerDNS](https://doc.powerdns.com/authoritative/appendices/EOL.html). Vor dem Wechsel auf 5.1 bitte
+[diese Punkte prüfen](#vor-dem-upgrade-auf-powerdns-51).
 
 ### PowerDNS vorbereiten
 
@@ -448,21 +645,97 @@ webserver=yes
 webserver-address=0.0.0.0
 webserver-port=8081
 webserver-allow-from=127.0.0.1,192.0.2.0/24   # Adresse(n), von denen das Panel zugreift
-# enable-lua-records=yes   # nur wenn LUA-/Geo-Records genutzt werden
 ```
 
-Danach `systemctl restart pdns`.
+Danach `sudo systemctl restart pdns`. Die API überträgt den Schlüssel unverschlüsselt: Zwischen Panel und PowerDNS gehört
+ein eigenes Netz, ein VPN oder ein Reverse-Proxy mit HTTPS.
 
-LUA-Records (dynamische Antworten, Failover, Geo-Funktionen) brauchen `enable-lua-records=yes` (oder `shared`) in der
-`pdns.conf` **jedes** Servers, der die Zone ausliefert; für Geo-Funktionen zusätzlich das geoip-Backend mit
-GeoIP-Datenbank und `edns-subnet-processing=yes`. Wer LUA-Records im Panel anlegen darf, steuert
-**Einstellungen → DNS-Optionen → LUA-Records** (Standard: nur Admins). Anleitung:
-[LUA- & Geo-Records](https://pdns-manager.gemtecgames.com/docs/features/lua-geo/).
+### PowerDNS auf demselben Server
+
+Das Panel läuft in einem Container. `localhost` und `127.0.0.1` zeigen dort auf den Container selbst, nicht auf den
+Server. Dadurch gilt für ein PowerDNS, das direkt auf demselben Server läuft:
+
+- **URL im Panel:** die Adresse des Servers, z. B. `http://192.0.2.20:8081`.
+- **`webserver-address`:** diese Adresse oder `0.0.0.0`, nicht `127.0.0.1`.
+- **`webserver-allow-from`:** PowerDNS sieht als Absender die Adresse des Containers im Docker-Netz, nicht die des
+  Servers. Das Docker-Netz muss also mit hinein:
+
+```ini
+webserver-allow-from=127.0.0.1,172.16.0.0/12   # 172.16.0.0/12 enthält die üblichen Docker-Netze
+```
+
+Welche Adresse der Container wirklich hat, zeigt:
+
+```bash
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' dns-manager-api
+```
+
+Liegt sie außerhalb von `172.16.0.0/12` (Docker nutzt auch `192.168.0.0/16`), trage diesen Bereich ein. Läuft auf dem
+Server eine Firewall, muss sie Port 8081 aus dem Docker-Netz erlauben, bei ufw z. B. mit
+`sudo ufw allow from 172.16.0.0/12 to any port 8081 proto tcp`.
+
+Läuft PowerDNS selbst als Container, hänge beide Container in ein gemeinsames Netz (siehe
+[Weitere Variablen und eigenes Netz](#weitere-variablen-und-eigenes-netz)); die URL ist dann
+`http://<Containername>:8081`.
+
+### LUA-Records
+
+LUA-Records (dynamische Antworten, Failover, Geo-Funktionen) brauchen auf **jedem** Server, der die Zone ausliefert, auch
+auf Secondaries:
+
+```ini
+enable-lua-records=yes
+enable-lua-record-updates=yes   # NUR ab PowerDNS 5.1, ältere Versionen starten mit dieser Zeile nicht
+```
+
+Danach PowerDNS neu starten (`sudo systemctl restart pdns`).
+
+- **`enable-lua-record-updates` gibt es erst ab PowerDNS 5.1**, der Standard ist dort `no`. Ohne die Einstellung lehnt
+  5.1 jede Änderung an LUA-Records ab: über die API (also auch aus dem Panel), per DNS-Update und beim Zonentransfer.
+  Secondaries übernehmen eine Zone mit LUA-Records dann nicht. In 4.9 und 5.0 gehört die Zeile nicht hinein; dort sind
+  Änderungen ohne sie erlaubt.
+- Welche Version ein Server hat und ob er Änderungen annimmt, zeigt
+  **Einstellungen → DNS-Optionen → LUA-Records**. Dort legst du auch fest, wer LUA-Records anlegen darf (Standard: nur
+  Administratoren).
+- LUA-Code am besten als einen Textteil speichern. Besteht er aus mehreren `"…"`-Teilen, fügt PowerDNS 4.9 dazwischen ein
+  Leerzeichen ein, ab 5.0 nicht mehr (`lua-records-insert-whitespace`).
+- Für Geo-Funktionen zusätzlich das geoip-Backend mit GeoIP-Datenbank und `edns-subnet-processing=yes`. Anleitung:
+  [LUA- & Geo-Records](https://pdns-manager.gemtecgames.com/docs/features/lua-geo/).
+
+### Vor dem Upgrade auf PowerDNS 5.1
+
+PowerDNS 5.1 prüft Records strenger als frühere Versionen. Vorher:
+
+1. Datenbank von PowerDNS sichern und die
+   [Upgrade-Hinweise von PowerDNS](https://doc.powerdns.com/authoritative/upgrading.html) lesen.
+2. **Records suchen, die PowerDNS nicht lesen kann**, noch mit der alten Version auf dem PowerDNS-Server:
+   ```bash
+   sudo pdnsutil check-all-zones
+   ```
+   Der Befehl nennt jeden betroffenen Record („Following record had a problem“). Typisch ist ein einzelner Backslash vor
+   einer Ziffer, z. B. `\1` statt `\\1` im regulären Ausdruck eines NAPTR-Records. Ein einziger solcher Record genügt, und
+   5.1 gibt die ganze Zone nicht mehr über die API aus; im Panel lässt sie sich dann nicht öffnen. Vorher korrigieren oder
+   löschen. Wie das nachträglich geht, steht unter
+   [Troubleshooting](#zone-lässt-sich-nicht-öffnen-record-nicht-lesbar).
+3. **Namen mit maskiertem Punkt oder Leerzeichen** in Record-Werten suchen (`\.` oder `\032`); `check-all-zones` meldet
+   sie nicht. Typisch ist der Hostmaster im SOA, wenn der Postfachname einen Punkt enthält:
+   `max\.muster.example.com.` für `max.muster@example.com`. 5.1 entfernt den Backslash beim Speichern über die API und
+   würde den Namen verändern. Das Panel lehnt solche Änderungen deshalb ab. Stelle den Hostmaster vorher auf ein Postfach
+   ohne Punkt um, z. B. `hostmaster.example.com.`
+4. **Umlaute in Record-Werten** (z. B. in TXT) brauchen keine Vorarbeit. Alte Werte liefert 5.1 weiter aus, und das Panel
+   schreibt sie bei der nächsten Änderung in der Form, die 5.1 verlangt (`ü` wird zu `\195\188`, die DNS-Antwort bleibt
+   gleich). Eigene Skripte, die direkt mit der PowerDNS-API sprechen, müssen das selbst tun.
+
+Nach dem Upgrade (auf 5.1.8 oder neuer):
+
+1. Wer LUA-Records nutzt, trägt jetzt `enable-lua-record-updates=yes` auf allen Servern ein, auch auf den Secondaries
+   (siehe [LUA-Records](#lua-records)), und startet PowerDNS neu. Nicht vorher: Die alte Version startet damit nicht.
+2. Im Panel **Einstellungen → DNS-Server → Verbindung testen** und ein paar Zonen öffnen.
 
 ### Server im Panel eintragen
 
 1. Als Admin anmelden, **Einstellungen → DNS-Server → Server hinzufügen**.
-2. Name (z. B. `server1`), URL (z. B. `http://pdns-server:8081`) und API-Key eintragen.
+2. Name (z. B. `server1`), URL (z. B. `http://192.0.2.53:8081`, nicht `localhost`) und API-Key eintragen.
 3. **Verbindung testen**, speichern.
 
 Mehrere Server sind möglich. Mit **„Speichern: Ja/Nein“** je Server wird festgelegt, ob das Panel dorthin schreibt.
@@ -512,6 +785,26 @@ networks:
 
 Danach `docker compose up -d`.
 
+### Eigene Datenbank
+
+Das Backend verbindet sich mit der mitgelieferten MariaDB unter dem Namen `dns-manager-db`. Für eine eigene Datenbank
+die vollständige `DATABASE_URL` setzen:
+
+```yaml
+# compose.override.yaml
+services:
+  backend:
+    environment:
+      DATABASE_URL: mysql+aiomysql://dns_admin:<Passwort>@db.example.com:3306/dns_manager
+```
+
+Sonderzeichen im Passwort URL-kodieren (`@` als `%40`, `%` als `%25`). Der mitgelieferte Container `dns-manager-db`
+startet trotzdem mit, die beiden Passwörter in der `.env` bleiben deshalb Pflicht. `./update.sh` sichert nur die
+mitgelieferte Datenbank, die eigene musst du selbst sichern.
+
+Bis 3.0.1 hieß der Datenbank-Host `mariadb`. Wer diesen Namen per Override oder `extra_hosts` auf eine andere Datenbank
+zeigen lässt, braucht ab 3.0.2 die `DATABASE_URL` wie oben.
+
 ---
 
 ## Monitoring
@@ -558,15 +851,21 @@ Ablauf:
 
 1. Warnung bei lokal geänderten versionierten Dateien (z. B. editierte `compose.yaml`), dann `git fetch` mit Tags und
    Wechsel auf das neueste Release-Tag `v*` (bzw. `git pull`, wenn `main` ausgecheckt ist).
-2. Bei einem Major-Sprung (z. B. 2.x → 3.x) eine Warnbox mit den wichtigsten Änderungen und die Frage
-   „Trotzdem fortfahren? (j/y/n)“.
-3. Angebot eines Datenbank-Dumps `backup_<version>_<zeitstempel>.sql` im Projektordner (Rechte 0600).
+2. Bei einem Major-Sprung (z. B. 2.x → 3.x) eine Warnbox mit den wichtigsten Änderungen und die Frage „Trotzdem
+   fortfahren?“ (Standard: Nein). Brichst du hier oder später vor dem Bauen ab, wechselt das Skript zurück auf das
+   bisherige Release (nicht, wenn `main` ausgecheckt ist).
+3. Angebot eines Datenbank-Dumps `backup_<version>_<zeitstempel>.sql` im Projektordner (Rechte 0600, Standard: Ja).
+   Scheitert der Dump, fragt das Skript „Ohne Backup fortfahren?“ (Standard: Nein).
 4. Image bauen (`--no-cache` nur bei Versionswechsel oder `--rebuild`), Rechte von `/app/data` und Uploads für den
    App-Benutzer korrigieren, `docker compose up -d`.
 5. Bis zu 120 Sekunden auf das Backend warten. Startet es nicht, zeigt das Skript die letzten Log-Zeilen und endet
    mit Exit-Code 1.
-6. Hinweise zu nicht aktiver Verschlüsselung, nicht lesbaren Geheimnissen, Migrationsfehlern und nicht geladenen
-   Servern; danach die Schlüsselkopie (siehe [Schlüssel sichern](#schlüssel-sichern)).
+6. Hinweise zu nicht aktiver Verschlüsselung, nicht lesbaren Geheimnissen, Migrationsfehlern, nicht geladenen Servern
+   und einem auf allen Adressen offenen Port; danach die Schlüsselkopie (siehe [Schlüssel sichern](#schlüssel-sichern)).
+
+Die `.env` ändert das Skript nicht. Es läuft aus jedem Ordner (`/pfad/zu/PowerDNS-PDNS-MANAGER/update.sh`) und spricht
+die Sprache aus `DEFAULT_LANGUAGE`, ohne diesen Eintrag Deutsch. Jede Antwort mit Enter bestätigen; Enter allein nimmt
+den Standard.
 
 | Schalter | Wirkung |
 |---|---|
@@ -575,12 +874,16 @@ Ablauf:
 | `--skip-fetch` | kein `git fetch`/Wechsel (nur neu bauen und starten) |
 | `--no-key-backup` | keine Schlüsselkopie anlegen |
 | `--backup-key-only` | nur den Schlüssel des laufenden Backends sichern, kein Update |
+| `--lang de`, `--lang en` | Sprache der Ausgabe |
 | `--help` | Kurzhilfe |
+
+Beim ersten Update auf 3.0.2 läuft noch das bisherige Skript, also auf Deutsch und ohne die neuen Fragen. Dabei wird der
+Datenbank-Container einmal neu angelegt (wenige Sekunden, die Daten bleiben).
 
 ### Manuell
 
 ```bash
-( umask 077; docker exec dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump --single-transaction -u root dns_manager' > backup_$(date +%Y%m%d).sql )   # aeltere Images: mysqldump statt mariadb-dump
+( umask 077; docker exec dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump --single-transaction -u root dns_manager' > backup_$(date +%Y%m%d).sql )   # ältere Images: mysqldump statt mariadb-dump
 git fetch origin --tags --force --prune
 git checkout v3.0.1                 # gewünschtes Release-Tag, oder: git checkout main && git pull
 docker compose build --no-cache backend
@@ -593,13 +896,22 @@ docker compose up -d
 
 3.0 ist ein Major-Release. Die Datenbank wird beim ersten Start automatisch migriert; einige Änderungen betreffen
 Skripte, Reverse-Proxy und Backups. Die vollständige Liste steht im
-[Changelog im README](README.md#v300--major); die API-Änderungen in [docs/PANEL-API.md](docs/PANEL-API.md).
+[Changelog im README](README.md#v300--major), die API-Änderungen in [docs/PANEL-API.md](docs/PANEL-API.md).
 
 ### Vor dem Update
 
-- **Dump anlegen** (`./update.sh` bietet ihn an, Rechte 0600). Dieser Dump enthält die Geheimnisse noch **im
-  Klartext** – sicher verwahren und löschen, sobald 3.0 läuft und ein neuer Dump existiert.
+- **Dump von Hand anlegen, bevor du `./update.sh` startest.** Die `update.sh` aus 2.3.8 bis 2.4.1 kann mit dem Image
+  `mariadb:11` keinen Dump anlegen (sie ruft `mysqldump` auf, das dort fehlt) und macht nach einer kurzen Meldung ohne
+  Backup weiter. Im Projektordner, bei laufender Datenbank:
+  ```bash
+  ( umask 077; docker exec dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump --single-transaction -u root dns_manager' > backup_2.x.sql )
+  tail -n 1 backup_2.x.sql     # muss "-- Dump completed on …" zeigen
+  ```
+  Steht in der `.env` ein anderer `DB_NAME`, diesen statt `dns_manager` einsetzen. Die Frage des alten Skripts nach
+  einem Dump danach mit `n` beantworten. Der Dump enthält die Geheimnisse noch **im Klartext** – sicher verwahren und
+  löschen, sobald 3.0 läuft und ein neuer Dump existiert.
 - **Eigene Datenbank:** MariaDB ab 10.6 oder MySQL ab 8.0; der Datenbank-Benutzer braucht `ALTER TABLE`.
+- **PowerDNS:** 3.0 ist mit PowerDNS 4.9, 5.0 und 5.1 getestet (siehe [Unterstützte Versionen](#unterstützte-versionen)).
 - **Webhook-Empfänger prüfen:** In 2.3.7 bis 2.4.x wurden Webhooks wegen eines Fehlers nie verschickt. Ab 3.0 wird
   wirklich zugestellt – mit Payload Version 2 und den neuen Headern `X-DNS-Manager-Event`, `X-DNS-Manager-Delivery`
   und `X-DNS-Manager-Attempt`.
@@ -665,15 +977,16 @@ Skripte, Reverse-Proxy und Backups. Die vollständige Liste steht im
   UDP/TCP 53 erlauben. Die Resolver sehen die abgefragten Zonennamen.
 - **SSO:** öffentliche Basis-URL, Redirect-URI `https://<host>/api/v1/auth/oidc/callback`, LDAP-CA,
   `AUTH_COOKIE_MAX_AGE` auf 8–24 Stunden (siehe [Single Sign-On](#single-sign-on-oidc)).
-- **LUA-/Geo-Records:** `enable-lua-records` in jeder `pdns.conf` der Zone; die Policy „Alle mit Schreibrecht“ nur
-  bewusst wählen (Health-Checks bauen Verbindungen aus dem DNS-Netz auf).
+- **LUA-/Geo-Records:** `enable-lua-records` in jeder `pdns.conf` der Zone, ab PowerDNS 5.1 zusätzlich
+  `enable-lua-record-updates` (siehe [LUA-Records](#lua-records)); die Einstellung „Alle mit Schreibrecht auf die Zone“
+  nur bewusst wählen (Health-Checks bauen Verbindungen aus dem DNS-Netz auf).
 - **Eigene Resolver** statt Host-DNS: [compose.override.yaml](#eigene-dns-resolver).
 
 ### Downgrade auf 2.4.x
 
 Nach dem ersten 3.0-Start kann 2.4.x die verschlüsselten Geheimnisse nicht lesen. Zwei Wege:
 
-- **Dump von vorher einspielen** (der Dump aus `./update.sh` vor dem Update), dann auf die alte Version wechseln.
+- **Dump von vorher einspielen** (siehe [Vor dem Update](#vor-dem-update)), dann auf die alte Version wechseln.
 - **`prepare-downgrade`:** schreibt die Geheimnisse zurück in Klartext, deaktiviert Panel-Tokens mit Einschränkungen,
   die 2.4.x nicht kennt (Zonen, nur Lesen, Ablaufdatum, Admin-Tokens ohne Freigabe), und löscht die
   Migrations-Marker:
@@ -715,25 +1028,26 @@ Die PowerDNS-Daten selbst sichert das Panel nicht – sie liegen in den Backends
 ### Backup erstellen
 
 ```bash
-# Datenbank (Root-Passwort aus dem Container-Environment ueber MYSQL_PWD, damit es nicht in der
+# Datenbank (Root-Passwort aus dem Container-Environment über MYSQL_PWD, damit es nicht in der
 # Prozessliste steht). Das MariaDB-11-Image hat nur mariadb-dump. ./update.sh bietet den Dump auch an.
-( umask 077; docker exec dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump --single-transaction -u root dns_manager' > backup.sql )   # aeltere Images: mysqldump statt mariadb-dump
+( umask 077; docker exec dns-manager-db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump --single-transaction -u root dns_manager' > backup.sql )   # ältere Images: mysqldump statt mariadb-dump
 
 # Schlüssel (falls er nicht in der .env steht)
 ./update.sh --backup-key-only
 
 # Volumes (Container vorher stoppen, sonst ist die Kopie der Datenbankdateien nicht konsistent).
-# Der echte Volume-Name hat den Projektordner als Präfix, daher erst ermitteln:
+# Der echte Volume-Name beginnt mit dem Compose-Projekt, meist dem Ordnernamen. Daher erst ermitteln:
 docker compose stop
+PROJECT=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' dns-manager-db)
 for v in mariadb_data backend_data backend_uploads; do
-  VOL=$(docker volume ls -q -f name=$v)
-  docker run --rm -v "$VOL":/data -v "$(pwd)":/backup alpine tar czf "/backup/$v.tar.gz" -C /data .
+  VOL=$(docker volume ls -q -f label=com.docker.compose.project=$PROJECT -f label=com.docker.compose.volume=$v)
+  docker run --rm -v "$VOL":/data -v "$(pwd)":/backup alpine sh -c "umask 077; tar czf /backup/$v.tar.gz -C /data ."
 done
 docker compose up -d
 ```
 
 `backend_data.tar.gz` enthält den Schlüssel – nicht im selben Backup wie `backup.sql` bzw. `mariadb_data.tar.gz`
-aufbewahren.
+aufbewahren. Die Archive gehören `root` und sind nur für `root` lesbar.
 
 ### Restore
 
@@ -750,12 +1064,18 @@ aufbewahren.
 4. Einstellungen → Sicherheit prüfen: Fingerprint wie vorher, keine nicht lesbaren Einträge.
 
 Passt der Schlüssel nicht zum Dump, startet das Backend nicht (`KEY_MISMATCH` bzw. `KEY_MISSING`, siehe unten).
-Volumes aus einem `tar`-Backup zurückspielen (Container gestoppt):
+
+Statt des Dumps lassen sich auch die `tar`-Archive der Volumes zurückspielen, aber nur in **leere** Volumes, z. B. auf
+einem neuen Server vor dem ersten Start. In einem benutzten Volume würden sich alte und neue Dateien mischen; dort den
+Dump nehmen.
 
 ```bash
-docker compose stop
-VOL=$(docker volume ls -q -f name=mariadb_data)
-docker run --rm -v "$VOL":/data -v "$(pwd)":/backup alpine sh -c 'cd /data && tar xzf /backup/mariadb_data.tar.gz'
+docker compose create        # legt Container und Volumes an, startet aber nichts
+PROJECT=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' dns-manager-db)
+for v in mariadb_data backend_data backend_uploads; do
+  VOL=$(docker volume ls -q -f label=com.docker.compose.project=$PROJECT -f label=com.docker.compose.volume=$v)
+  docker run --rm -v "$VOL":/data -v "$(pwd)":/backup alpine tar xzf "/backup/$v.tar.gz" -C /data
+done
 docker compose up -d
 ```
 
@@ -770,12 +1090,32 @@ docker compose logs -f
 docker compose ps
 ```
 
-Compose meldet „DB_PASSWORD ist leer …“: `.env` fehlt oder ist unvollständig – `./setup.sh` ausführen oder die
-Passwörter eintragen. MariaDB braucht beim ersten Start einige Sekunden, das Backend wartet darauf.
+- **`DB_PASSWORD fehlt in der .env / is missing in .env – ./setup.sh`** (ebenso `DB_ROOT_PASSWORD`): Die `.env` fehlt
+  oder ist unvollständig. `./setup.sh` ausführen oder die Passwörter eintragen.
+- **`port is already allocated`** oder **`address already in use`**: Der Port ist belegt, in der `.env` einen anderen
+  `HOST_PORT` eintragen.
+- **`cannot assign requested address`**: Die Adresse aus `BIND_ADDR` gibt es auf diesem Server (noch) nicht, z. B. weil
+  das VPN noch nicht läuft. Siehe [LAN- oder VPN-Adresse](#über-eine-lan--oder-vpn-adresse).
+- MariaDB braucht beim ersten Start einige Sekunden, das Backend wartet darauf.
+
+### Panel nicht erreichbar („connection refused“) nach der Installation
+
+Neue Installationen sind nur auf dem Server selbst erreichbar (`BIND_ADDR=127.0.0.1`), `http://<Server-IP>:5380` geht
+dann nicht. So findest du heraus, wie es geht:
+
+```bash
+./setup.sh --print-access
+docker compose ps            # Spalte PORTS: 127.0.0.1:5380->8000/tcp = nur lokal
+curl -sS http://127.0.0.1:5380/health
+```
+
+Antwortet der letzte Befehl auf dem Server, läuft das Panel. Den Zugang von außen beschreibt
+[Panel erreichen](#panel-erreichen).
 
 ### Start abgebrochen
 
-Das Backend-Log beginnt mit `==== PDNS Manager: Start abgebrochen – <Grund> (<CODE>) ====` und nennt die Auswege.
+Das Backend-Log enthält `==== PDNS Manager: Start abgebrochen – <Grund> (<CODE>) ====`, darunter denselben Text auf
+Englisch (`==== PDNS Manager: Start aborted – <reason> (<CODE>) ====`), und nennt die Auswege.
 
 | Code | Ursache | Lösung |
 |---|---|---|
@@ -865,6 +1205,31 @@ services:
 SMTP-, OIDC- und LDAP-Server, 60 s Cache; Captcha- und OIDC-Hosts nicht, wenn `HTTPS_PROXY` für sie greift). Mit
 Prometheus: `pdnsmgr_dns_resolution_ok` je Zweck (`captcha`, `smtp`, `oidc`, `ldap`; 0 = gestört), z. B. Alarm auf
 `min(pdnsmgr_dns_resolution_ok) == 0`.
+
+### Zone lässt sich nicht öffnen: Record nicht lesbar
+
+Das Panel meldet, dass ein Server die Zone nicht ausgeben kann, weil ein Record einen Wert enthält, den PowerDNS nicht
+lesen kann. Das kommt vor allem nach einem Upgrade auf PowerDNS 5.1 vor. Die Meldung nennt den Record, wenn PowerDNS ihn
+nennt. Auf dem PowerDNS-Server prüfen und korrigieren (Schreibweise ab 5.0; in 4.9 heißt der erste Befehl
+`pdnsutil check-zone`, der zweite `pdnsutil delete-rrset`):
+
+```bash
+sudo pdnsutil zone check example.com                               # nennt den Record
+sudo pdnsutil rrset delete example.com sip.example.com. NAPTR      # löscht alle Werte dieses Namens und Typs
+```
+
+Danach lässt sich die Zone im Panel wieder öffnen, und du legst den Record dort richtig neu an.
+
+### LUA-Records lassen sich nicht ändern
+
+Meldet das Panel, dass ein Server keine Änderungen an LUA-Records annimmt, fehlt dort `enable-lua-record-updates=yes`
+(PowerDNS ab 5.1) oder PowerDNS wurde danach nicht neu gestartet. Siehe [LUA-Records](#lua-records).
+
+### PowerDNS auf demselben Server nicht erreichbar
+
+Scheitert **Verbindung testen**, obwohl PowerDNS läuft: Als URL steht `localhost` oder `127.0.0.1` im Panel, oder das
+Docker-Netz fehlt in `webserver-allow-from`. Siehe
+[PowerDNS auf demselben Server](#powerdns-auf-demselben-server).
 
 ### Webhook kommt nicht an
 

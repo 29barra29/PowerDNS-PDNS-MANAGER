@@ -3,9 +3,16 @@
 Danke für dein Interesse am **PDNS Manager**! Kurz und technisch – passend zu einem Self-Hosting-Projekt, das in
 Unternehmen produktiv läuft. Deshalb gibt es ein paar feste Regeln für Rechte, Datenbank und Übersetzungen.
 
+> **English:** Issues and pull requests in English are welcome. Please branch from `main`, keep commits small, describe
+> what you tested, and open an issue first for bigger changes. Code comments and the source texts of server messages are
+> German; if you cannot write German, use English and we will translate it. The commands under
+> [Tests](#tests-und-prüfungen) and the checklist at the end apply to every pull request. How to add a language:
+> [README.en.md](README.en.md#contributing-a-new-language). Report security issues privately, see
+> [SECURITY.md](SECURITY.md).
+
 ## Issues
 
-* **Bug oder Feature?** Nutze die [Issue-Templates](https://github.com/29barra29/PowerDNS-PDNS-MANAGER/issues/new/choose) (Bug, Feature, Installation).
+* **Bug oder Feature?** Nutze die [Issue-Templates](https://github.com/29barra29/PowerDNS-PDNS-MANAGER/issues/new/choose) (Bug, Feature, Installation), auf Deutsch oder Englisch.
 * **Sicherheit:** Keine öffentlichen Issues – siehe [SECURITY.md](SECURITY.md) (GitHub **Security** → *Report a vulnerability*).
 
 ## Pull Requests
@@ -41,16 +48,21 @@ npm run lint
 npm run check:locales -- --strict
 npm test
 npm run build
+
+# Skripte und Anleitungen (im Projektordner, ohne Docker und ohne Datenbank)
+cd ..
+scripts/e2e/static-checks.sh                # Shell-Syntax, Router-Ordnung, Route-Policy, Audit, Sprachdateien, Skripte und Doku zweisprachig …
+scripts/e2e/installer-test.sh               # install.sh, setup.sh und update.sh auf Deutsch und Englisch, mit Attrappen statt Docker
 ```
 
 Ohne Datenbank laufen die Backend-Tests mit `pytest -m ""` ebenfalls; die DB-Tests werden dann übersprungen.
 Zusätzlich (in der CI wöchentlich automatisch und manuell über „Run workflow“, lokal mit Docker):
 
 ```bash
-scripts/e2e/run-e2e.sh                       # Neuinstallation gegen MariaDB, zwei PowerDNS-Server, Webhook-Empfänger
+scripts/e2e/run-e2e.sh                       # Neuinstallation gegen MariaDB, zwei PowerDNS-Server (5.1), Webhook-Empfänger
+E2E_PDNS_VERSION=49 scripts/e2e/run-e2e.sh --no-build   # dasselbe gegen PowerDNS 4.9 (50 = 5.0); beide laufen auch wöchentlich
 scripts/e2e/upgrade-241-to-30.sh --no-build  # Update einer 2.4.1-Datenbank (Seed im 2.4.1-Image; --with-downgrade: inkl. Downgrade-Weg)
 scripts/e2e/run-e2e.sh --no-build --ui       # zusätzlich UI-Smoke-Tests (Playwright/Chromium im Container)
-scripts/e2e/static-checks.sh                 # statische Regeln (Shell-Syntax, Router-Ordnung, Route-Policy, Audit, Rollenprüfung, Sprachdateien …)
 ```
 
 Details: [scripts/e2e/README.md](scripts/e2e/README.md) und [scripts/e2e/ui/README.md](scripts/e2e/ui/README.md).
@@ -82,7 +94,13 @@ Details: [scripts/e2e/README.md](scripts/e2e/README.md) und [scripts/e2e/ui/READ
   Datenmigrationen in `backend/app/core/migrations/<name>.py` (`SCHEMA_STATEMENTS`, `DATA_MIGRATIONS`). Migrationen
   müssen wiederholbar sein und eine 2.4.1-Datenbank ohne Eingriff hochziehen; neue Spalten an Bestandstabellen bitte im
   Issue/PR abstimmen.
-* Fehlertexte für Benutzer und Code-Kommentare auf Deutsch.
+* **PowerDNS 4.9, 5.0 und 5.1** müssen funktionieren. Inhalte nur über `app/services/pdns_client.py` lesen und
+  schreiben (dort stecken die Unterschiede: deaktivierte Werte in 4.9, `\DDD` und die LUA-Sperre in 5.1).
+* **Meldungen für Benutzer** entstehen als `M("deutscher Text", …)` und stehen mit Übersetzungen für die übrigen fünf
+  Sprachen in einem Katalog unter `backend/app/i18n/catalog/` (Anleitung im Docstring von `backend/app/i18n/__init__.py`).
+  Offene Stellen einer Datei zeigt `python tests/i18n_scan.py app/routers/<datei>.py`; `tests/test_i18n_messages.py`
+  prüft alles. Statuscodes, Maschinen-Codes und der deutsche Wortlaut sind Teil der API.
+* Audit-Log, Server-Log und Code-Kommentare auf Deutsch.
 
 ### Frontend
 
@@ -101,16 +119,28 @@ Details: [scripts/e2e/README.md](scripts/e2e/README.md) und [scripts/e2e/ui/READ
   Das Overlay steht in `<ModalPortal>` (`frontend/src/components/common/ModalPortal.jsx`), siehe
   [Frontend-README](frontend/README.md).
 
+### Skripte
+
+* `install.sh`, `setup.sh` und `update.sh` geben Text nur über `say "deutsch" "english"` aus und fragen nur über `ask`
+  bzw. `ask_yn`. Der Sprachblock am Anfang ist in allen drei Dateien gleich. `static-checks.sh` und `installer-test.sh`
+  prüfen das.
+
 ### Dokumentation
 
+* `README.md`/`README.en.md`, `INSTALL.md`/`INSTALL.en.md` und `docs/PANEL-API.md`/`docs/PANEL-API.en.md` gehören
+  zusammen: Änderungen immer in beiden Dateien, mit gleicher Gliederung und gleichen Befehlen. Nur der Changelog steht
+  allein in `README.md`. `scripts/e2e/static-checks.sh` prüft das (Regel `docs-i18n`).
 * Nutzersichtbare Änderungen bekommen ein **Release-Notes-Fragment** `docs/release-notes/<nächste Version>/<name>.md`
   mit den Abschnitten *Neu*, *Geändert / Breaking*, *API*, *Nach dem Update prüfen* und *Website-Seiten (DE/EN)*.
   Daraus entstehen Changelog, PANEL-API und Website.
-* Neue Umgebungsvariablen: `.env.example`, `compose.yaml` (Durchreichen) und [INSTALL.md](INSTALL.md#umgebungsvariablen).
+* Neue Umgebungsvariablen: `.env.example`, `compose.yaml` (Durchreichen), [INSTALL.md](INSTALL.md#umgebungsvariablen)
+  und [INSTALL.en.md](INSTALL.en.md#environment-variables).
 
 ## PR-Checkliste
 
-- [ ] Tests geschrieben bzw. angepasst; Backend-Tests, `npm test`, `npm run lint` und `npm run check:locales -- --strict` grün.
+- [ ] Tests geschrieben bzw. angepasst; Backend-Tests, `npm test`, `npm run lint`, `npm run check:locales -- --strict` und
+      `scripts/e2e/static-checks.sh` grün.
+- [ ] Neue Meldungen des Backends mit `M(…)` und Übersetzungen im Katalog.
 - [ ] Neue Routen in `backend/tests/route_policy/<name>.py` klassifiziert; Rechteprüfung (`assert_zone_access`,
       `get_admin_user`, `get_session_user`) als erste Zeile.
 - [ ] Schreibende Handler nutzen `DbWrite`; Audit über `write_audit`, Webhooks über `enqueue_event`.
@@ -119,7 +149,8 @@ Details: [scripts/e2e/README.md](scripts/e2e/README.md) und [scripts/e2e/ui/READ
 - [ ] Neue Dialoge oder Abläufe: Spec unter `scripts/e2e/ui/tests/`, lokal `scripts/e2e/run-e2e.sh --ui`.
       Bekannte, gemeldete Fehler mit `knownBug('ID', fn)` markieren – der Test schlägt fehl, sobald der Fehler behoben ist.
 - [ ] Neue API: Check unter `scripts/e2e/checks/` (siehe [checks/README.md](scripts/e2e/checks/README.md)).
-- [ ] Release-Notes-Fragment angelegt; neue Umgebungsvariablen in `.env.example`, `compose.yaml` und `INSTALL.md`.
+- [ ] Release-Notes-Fragment angelegt; Änderungen an der Anleitung in beiden Sprachen; neue Umgebungsvariablen in
+      `.env.example`, `compose.yaml`, `INSTALL.md` und `INSTALL.en.md`.
 - [ ] Keine Geheimnisse, internen Hostnamen oder lokalen Pfade im Code, in Tests oder in der Doku.
 
 Fragen? Erst ein Issue – dann können andere mitlesen.
