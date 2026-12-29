@@ -2,6 +2,7 @@
   "set": {
     "audit.detailErrorOriginal": "Fehlermeldung (Originaltext des Servers)",
     "bulk.issue.lua_updates_disabled": "{{server}} nimmt keine Änderungen an LUA-Records an (enable-lua-record-updates=no, ab PowerDNS 5.1).",
+    "bulk.issue.name_escape_unsupported": "{{name}} {{type}}: {{server}} (ab PowerDNS 5.1) entfernt beim Speichern den Backslash in „{{value}}“ und würde den Namen damit verändern.",
     "dnssec.bumpSerialHint": "Master-Zone: Secondaries per AXFR übernehmen die geänderten Schlüssel erst mit einer höheren Serial. Ab PowerDNS 5.0 erhöht der Server die Serial selbst; das Panel zählt sie dann noch einmal hoch und sendet NOTIFY.",
     "dnssec.followSerialError": "Das Panel konnte die Serial nicht erhöhen ({{error}}). Die Schlüsseländerung ist gespeichert; ab PowerDNS 5.0 erhöht der Server die Serial dabei selbst.",
     "history.fanoutStatus.deleted": "gelöscht",
@@ -30,6 +31,7 @@
     "zoneDetail.hintLOC": "RFC 1876: Breite, Länge, Höhe, dann Größe und Genauigkeit (horizontal, vertikal).\nBeispiel: 50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
     "zoneDetail.hintNAPTR": "order · preference · flags · service · regexp · replacement\nBeispiel: 100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
     "zoneDetail.hostNonAscii": "Umlaute und Sonderzeichen sind in Hostnamen nur als Punycode möglich. Trage ein: {{suggestion}}",
+    "zoneDetail.nameEscapeUnsupported": "Nicht gespeichert: Der Wert enthält einen Namen mit \\. oder \\032 (Punkt oder Leerzeichen im Namen). {{server}} (ab PowerDNS 5.1) entfernt den Backslash beim Speichern und würde den Namen damit verändern.",
     "zoneDetail.nameNonAscii": "Umlaute und Sonderzeichen sind im Namen nur als Punycode möglich. Trage ein: {{suggestion}}",
     "zoneDetail.rdataPhLOC": "50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
     "zoneDetail.rdataPhNAPTR": "100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",

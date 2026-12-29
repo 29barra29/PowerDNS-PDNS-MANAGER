@@ -2,6 +2,7 @@
   "set": {
     "audit.detailErrorOriginal": "Hibaüzenet (a szerver eredeti szövege)",
     "bulk.issue.lua_updates_disabled": "A(z) {{server}} szerver nem fogadja el a LUA-rekordok módosítását (enable-lua-record-updates=no, a PowerDNS 5.1-es verziójától).",
+    "bulk.issue.name_escape_unsupported": "{{name}} {{type}}: a(z) {{server}} szerver (PowerDNS 5.1-től) mentéskor eltávolítja a fordított perjelet ebből: „{{value}}”, és ezzel megváltoztatná a nevet.",
     "dnssec.bumpSerialHint": "Master zóna: az AXFR-t használó másodlagos szerverek csak magasabb sorozatszámmal veszik át a módosított kulcsokat. A PowerDNS 5.0-s verziójától a szerver maga növeli a sorozatszámot; a panel ekkor még egyszer növeli, és NOTIFY-t küld.",
     "dnssec.followSerialError": "A panel nem tudta növelni a sorozatszámot ({{error}}). A kulcsmódosítás mentve; a PowerDNS 5.0-s verziójától ilyenkor a szerver maga növeli a sorozatszámot.",
     "history.fanoutStatus.deleted": "törölve",
@@ -30,6 +31,7 @@
     "zoneDetail.hintLOC": "RFC 1876: szélesség, hosszúság, magasság, majd méret és pontosság (vízszintes, függőleges).\nPélda: 50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
     "zoneDetail.hintNAPTR": "order · preference · flags · service · regexp · replacement\nPélda: 100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
     "zoneDetail.hostNonAscii": "A hosztnévben a különleges karakterek csak Punycode alakban szerepelhetnek. Ezt add meg: {{suggestion}}",
+    "zoneDetail.nameEscapeUnsupported": "Nincs mentve: az érték olyan nevet tartalmaz, amelyben \\. vagy \\032 (pont vagy szóköz a névben) szerepel. A(z) {{server}} szerver (PowerDNS 5.1-től) mentéskor eltávolítja a fordított perjelet, és ezzel megváltoztatná a nevet.",
     "zoneDetail.nameNonAscii": "A névben a különleges karakterek csak Punycode alakban szerepelhetnek. Ezt add meg: {{suggestion}}",
     "zoneDetail.rdataPhLOC": "50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
     "zoneDetail.rdataPhNAPTR": "100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",

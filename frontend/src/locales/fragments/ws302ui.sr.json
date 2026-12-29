@@ -2,6 +2,7 @@
   "set": {
     "audit.detailErrorOriginal": "Poruka o grešci (originalni tekst servera)",
     "bulk.issue.lua_updates_disabled": "{{server}} ne prihvata izmene LUA zapisa (enable-lua-record-updates=no, od PowerDNS 5.1).",
+    "bulk.issue.name_escape_unsupported": "{{name}} {{type}}: {{server}} (od PowerDNS 5.1) pri čuvanju uklanja obrnutu kosu crtu u „{{value}}“ i time bi promenio ime.",
     "dnssec.bumpSerialHint": "Master zona: sekundarni serveri putem AXFR-a preuzimaju izmenjene ključeve tek sa većim serijskim brojem. Od PowerDNS 5.0 server sam povećava serijski broj; panel ga tada povećava još jednom i šalje NOTIFY.",
     "dnssec.followSerialError": "Panel nije mogao da poveća serijski broj ({{error}}). Izmena ključa je sačuvana; od PowerDNS 5.0 server pri tome sam povećava serijski broj.",
     "history.fanoutStatus.deleted": "obrisano",
@@ -30,6 +31,7 @@
     "zoneDetail.hintLOC": "RFC 1876: širina, dužina, visina, zatim veličina i preciznost (horizontalna, vertikalna).\nPrimer: 50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
     "zoneDetail.hintNAPTR": "order · preference · flags · service · regexp · replacement\nPrimer: 100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
     "zoneDetail.hostNonAscii": "Posebni znakovi su u nazivu hosta mogući samo kao Punycode. Unesite: {{suggestion}}",
+    "zoneDetail.nameEscapeUnsupported": "Nije sačuvano: vrednost sadrži ime sa \\. ili \\032 (tačka ili razmak u imenu). {{server}} (od PowerDNS 5.1) pri čuvanju uklanja obrnutu kosu crtu i time bi promenio ime.",
     "zoneDetail.nameNonAscii": "Posebni znakovi su u imenu mogući samo kao Punycode. Unesite: {{suggestion}}",
     "zoneDetail.rdataPhLOC": "50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
     "zoneDetail.rdataPhNAPTR": "100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
