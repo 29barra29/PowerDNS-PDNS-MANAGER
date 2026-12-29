@@ -43,7 +43,7 @@
   },
   "Cross-Site-Anfrage abgelehnt (CSRF-Schutz)": {
     "en": "Cross-site request rejected (CSRF protection)",
-    "sr": "Zahtev sa druge stranice je odbijen (CSRF zaštita)",
+    "sr": "Zahtev sa drugog sajta je odbijen (CSRF zaštita)",
     "hr": "Zahtjev s druge stranice je odbijen (CSRF zaštita)",
     "bs": "Zahtjev s druge stranice je odbijen (CSRF zaštita)",
     "hu": "Más webhelyről érkező kérés elutasítva (CSRF-védelem)"
@@ -81,7 +81,7 @@
     "sr": "Token za metrike nedostaje ili nije ispravan",
     "hr": "Token za metrike nedostaje ili nije ispravan",
     "bs": "Token za metrike nedostaje ili nije ispravan",
-    "hu": "A metrikatoken hiányzik vagy érvénytelen"
+    "hu": "A metrika-token hiányzik vagy érvénytelen"
   },
   "Metrik-Konfiguration derzeit nicht lesbar.": {
     "en": "The metrics configuration cannot be read at the moment.",
