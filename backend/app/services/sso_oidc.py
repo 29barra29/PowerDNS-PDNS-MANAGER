@@ -34,6 +34,7 @@ from joserfc.jws import JWSRegistry
 
 from app.core.auth import decode_token, encode_token, password_version
 from app.core.config import settings
+from app.i18n import M, N
 from app.services.sso_provisioning import ExternalProfile
 from app.services.sso_settings import OidcCfg, SsoConfig, insecure_allowed, redirect_uri
 
@@ -82,12 +83,15 @@ class OidcError(Exception):
     """Fehler im OIDC-Ablauf. ``code``: config | discovery | token | id_token | userinfo.
 
     ``log_detail``: kurzer technischer Grund ohne Geheimnisse (fuer Log/Audit ``error_message``, max. 200 Zeichen).
+    Texte aus Discovery und JWKS zeigt auch der Verbindungstest an (``M``), alle anderen stehen nur in Log/Audit und
+    bleiben deutsch. ``reason``: der Grund ohne vorangestelltes ``<Dokument>: `` (``_document_error``).
     """
 
-    def __init__(self, code: str, log_detail: str = ""):
+    def __init__(self, code: str, log_detail: str = "", *, reason: Optional[str] = None):
         super().__init__(code)
         self.code = code
         self.log_detail = (log_detail or "")[:200]
+        self.reason = reason if reason is not None else self.log_detail
 
     def __str__(self) -> str:
         return f"{self.code}: {self.log_detail}" if self.log_detail else self.code
@@ -144,16 +148,21 @@ def _oauth_client(cfg: SsoConfig) -> AsyncOAuth2Client:
 def _check_url(url: Any, what: str) -> None:
     """Absolute http(s)-URL mit Host; HTTPS Pflicht (ausser SSO_ALLOW_INSECURE)."""
     if not isinstance(url, str) or not url:
-        raise OidcError("discovery", f"{what} fehlt")
+        raise OidcError("discovery", M("{what} fehlt", what=what))
     try:
         parts = urlsplit(url)
     except ValueError:
-        raise OidcError("discovery", f"{what} ist keine gültige URL") from None
+        raise OidcError("discovery", M("{what} ist keine gültige URL", what=what)) from None
     scheme = parts.scheme.lower()
     if scheme not in ("http", "https") or not parts.hostname:
-        raise OidcError("discovery", f"{what} ist keine gültige URL")
+        raise OidcError("discovery", M("{what} ist keine gültige URL", what=what))
     if scheme != "https" and not insecure_allowed():
-        raise OidcError("discovery", f"{what} nutzt kein HTTPS")
+        raise OidcError("discovery", M("{what} nutzt kein HTTPS", what=what))
+
+
+def _document_error(what: str, reason: str) -> OidcError:
+    """``<Dokument>: <Grund>``; ``what`` ist ein fester Name (``Discovery``, ``JWKS``, ``UserInfo``)."""
+    return OidcError("discovery", N("{what}: {reason}", what=what, reason=reason), reason=reason)
 
 
 async def _get_json(url: str, what: str, *, headers: Optional[dict] = None) -> tuple[int, Any, str]:
@@ -165,18 +174,18 @@ async def _get_json(url: str, what: str, *, headers: Optional[dict] = None) -> t
                 return resp.status_code, None, ctype
             length = resp.headers.get("content-length")
             if length and length.isdigit() and int(length) > _MAX_DOC_BYTES:
-                raise OidcError("discovery", f"{what}: Antwort größer als 1 MB")
+                raise _document_error(what, M("Antwort größer als 1 MB"))
             body = bytearray()
             async for chunk in resp.aiter_bytes():
                 body.extend(chunk)
                 if len(body) > _MAX_DOC_BYTES:
-                    raise OidcError("discovery", f"{what}: Antwort größer als 1 MB")
+                    raise _document_error(what, M("Antwort größer als 1 MB"))
     if ctype == "application/jwt":
         return 200, None, ctype
     try:
         data = json.loads(bytes(body).decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
-        raise OidcError("discovery", f"{what}: Antwort ist kein JSON") from None
+        raise _document_error(what, M("Antwort ist kein JSON")) from None
     return 200, data, ctype
 
 
@@ -199,9 +208,9 @@ def _metadata_url(issuer: str) -> str:
 async def _load_metadata(issuer: str) -> dict:
     """Discovery-Dokument laden und pruefen (ohne Cache)."""
     if not issuer:
-        raise DiscoveryError("invalid", "Issuer-URL fehlt")
+        raise DiscoveryError("invalid", M("{what} fehlt", what=M("Issuer-URL")))
     try:
-        _check_url(issuer, "Issuer-URL")
+        _check_url(issuer, M("Issuer-URL"))
     except OidcError as exc:
         raise DiscoveryError("https", exc.log_detail) from None
     url = _metadata_url(issuer)
@@ -210,24 +219,21 @@ async def _load_metadata(issuer: str) -> dict:
     except OidcError as exc:
         raise DiscoveryError("fetch", exc.log_detail) from None
     except httpx.HTTPError as exc:
-        raise DiscoveryError("fetch", f"{type(exc).__name__}") from None
+        raise DiscoveryError("fetch", type(exc).__name__) from None
     if status != 200:
-        raise DiscoveryError("fetch", f"HTTP {status}")
+        raise DiscoveryError("fetch", N("HTTP {status}", status=status))
     if not isinstance(doc, dict):
-        raise DiscoveryError("invalid", "Discovery-Dokument ist kein JSON-Objekt")
+        raise DiscoveryError("invalid", M("Discovery-Dokument ist kein JSON-Objekt"))
     found = doc.get("issuer")
     if not isinstance(found, str) or found.rstrip("/") != issuer.rstrip("/"):
         raise DiscoveryError("issuer_mismatch", "Issuer passt nicht zur Konfiguration",
                              found_issuer=str(found)[:200] if found is not None else None)
-    for key, what in (("authorization_endpoint", "Endpunkt authorization_endpoint"),
-                      ("token_endpoint", "Endpunkt token_endpoint"), ("jwks_uri", "Endpunkt jwks_uri")):
-        try:
-            _check_url(doc.get(key), what)
-        except OidcError as exc:
-            raise DiscoveryError("https", exc.log_detail) from None
+    endpoints = ["authorization_endpoint", "token_endpoint", "jwks_uri"]
     if doc.get("userinfo_endpoint") is not None:
+        endpoints.append("userinfo_endpoint")
+    for name in endpoints:
         try:
-            _check_url(doc.get("userinfo_endpoint"), "Endpunkt userinfo_endpoint")
+            _check_url(doc.get(name), M("Endpunkt {name}", name=name))
         except OidcError as exc:
             raise DiscoveryError("https", exc.log_detail) from None
     return doc
@@ -261,15 +267,15 @@ async def _load_jwks(uri: str) -> KeySet:
     try:
         status, doc, _ = await _get_json(uri, "JWKS")
     except httpx.HTTPError as exc:
-        raise OidcError("discovery", f"JWKS: {type(exc).__name__}") from None
+        raise _document_error("JWKS", type(exc).__name__) from None
     if status != 200:
-        raise OidcError("discovery", f"JWKS: HTTP {status}")
+        raise _document_error("JWKS", N("HTTP {status}", status=status))
     if not isinstance(doc, dict) or not isinstance(doc.get("keys"), list):
-        raise OidcError("discovery", "JWKS: kein Schlüsselsatz")
+        raise _document_error("JWKS", M("kein Schlüsselsatz"))
     try:
         return KeySet.import_key_set(doc)
     except (JoseError, ValueError, TypeError, KeyError) as exc:
-        raise OidcError("discovery", f"JWKS: {type(exc).__name__}") from None
+        raise _document_error("JWKS", type(exc).__name__) from None
 
 
 async def get_jwks(metadata: dict, *, force: bool = False) -> KeySet:
@@ -605,14 +611,14 @@ async def test_configuration(oidc: OidcCfg, redirect: Optional[str]) -> dict:
         doc = await _load_metadata(oidc.issuer)
     except DiscoveryError as exc:
         if exc.kind == "issuer_mismatch":
-            err = (f"Issuer im Discovery-Dokument ({exc.found_issuer or '–'}) passt nicht zur konfigurierten "
-                   f"Issuer-URL")
+            err = M("Issuer im Discovery-Dokument ({issuer}) passt nicht zur konfigurierten Issuer-URL",
+                    issuer=exc.found_issuer or "–")
         elif exc.kind == "https" and exc.log_detail == "Issuer-URL nutzt kein HTTPS":
-            err = "Discovery fehlgeschlagen: Die Issuer-URL muss mit https:// beginnen"
+            err = M("Discovery fehlgeschlagen: {reason}", reason=M("Die Issuer-URL muss mit https:// beginnen"))
         elif exc.kind == "https" and exc.log_detail.endswith("nutzt kein HTTPS"):
             err = exc.log_detail   # "Endpunkt <name> nutzt kein HTTPS"
         else:
-            err = f"Discovery fehlgeschlagen: {exc.log_detail}"
+            err = M("Discovery fehlgeschlagen: {reason}", reason=exc.log_detail)
         return {"success": False, "message": None, "error": err, "warnings": warnings_out, "details": details}
     details.update({
         "issuer": doc.get("issuer"),
@@ -632,22 +638,22 @@ async def test_configuration(oidc: OidcCfg, redirect: Optional[str]) -> dict:
         algs = allowed_algs(doc)
     except OidcError:
         return {"success": False, "message": None,
-                "error": "Keine unterstützten Signaturalgorithmen (RS*/PS*/ES*/EdDSA) angeboten",
+                "error": M("Keine unterstützten Signaturalgorithmen (RS*/PS*/ES*/EdDSA) angeboten"),
                 "warnings": warnings_out, "details": details}
     details["signing_algs"] = algs
     try:
         keys = await _load_jwks(doc["jwks_uri"])
     except OidcError as exc:
-        reason = exc.log_detail.removeprefix("JWKS: ")
-        return {"success": False, "message": None, "error": f"JWKS konnte nicht geladen werden: {reason}",
+        return {"success": False, "message": None,
+                "error": M("JWKS konnte nicht geladen werden: {reason}", reason=exc.reason),
                 "warnings": warnings_out, "details": details}
     details["jwks_keys"] = len(keys.keys)
     if details["pkce_s256"] is not True:
-        warnings_out.append("Der Anbieter meldet keine PKCE-Unterstützung (S256)")
+        warnings_out.append(M("Der Anbieter meldet keine PKCE-Unterstützung (S256)"))
     if not redirect:
-        warnings_out.append("Keine Basis-URL – Redirect-URI kann nicht gebildet werden")
+        warnings_out.append(M("Keine Basis-URL – Redirect-URI kann nicht gebildet werden"))
     if not doc.get("userinfo_endpoint"):
-        warnings_out.append("Kein UserInfo-Endpunkt – Gruppen müssen im ID-Token stehen")
-    warnings_out.append("Client-ID und Secret werden erst bei der ersten Anmeldung geprüft")
-    return {"success": True, "message": "Discovery und Schlüssel erfolgreich geladen", "error": None,
+        warnings_out.append(M("Kein UserInfo-Endpunkt – Gruppen müssen im ID-Token stehen"))
+    warnings_out.append(M("Client-ID und Secret werden erst bei der ersten Anmeldung geprüft"))
+    return {"success": True, "message": M("Discovery und Schlüssel erfolgreich geladen"), "error": None,
             "warnings": warnings_out, "details": details}

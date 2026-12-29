@@ -41,6 +41,7 @@ from app.core.secret_mask import (
     secret_input_action,
 )
 from app.core.secrets import is_unreadable
+from app.i18n import M
 from app.models.models import User
 from app.schemas.sso import (
     LDAP_GROUP_MODES,
@@ -246,7 +247,7 @@ class SsoSettingsError(HTTPException):
     """Abgelehnte SSO-Einstellung (400 Konsistenz, 422 Sicherheitsbestaetigung fehlt).
 
     Unterklasse von ``HTTPException``: ein Router muss sie nicht umsetzen, FastAPI antwortet direkt mit
-    ``status_code`` und ``{"detail": <deutscher Text>}``.
+    ``status_code`` und ``{"detail": <Text>}``.
     """
 
     def __init__(self, status_code: int, detail: str):
@@ -523,48 +524,49 @@ def _merge_section(
 
 
 def _check_consistency(cfg: SsoConfig) -> None:
-    """Konsistenzregeln F10 3.3.2 auf dem zusammengefuehrten Stand (400, exakte Texte)."""
+    """Konsistenzregeln F10 3.3.2 auf dem zusammengefuehrten Stand (400)."""
     o, ld = cfg.oidc, cfg.ldap
     if o.enabled and (not o.issuer or not o.client_id):
-        raise SsoSettingsError(400, "Für OIDC müssen Issuer-URL und Client-ID gesetzt sein")
+        raise SsoSettingsError(400, M("Für OIDC müssen Issuer-URL und Client-ID gesetzt sein"))
     if o.enabled and not cfg.base_url:
         raise SsoSettingsError(
-            400, "Für OIDC muss zuerst die öffentliche Basis-URL gesetzt werden (Einstellungen → Profil)")
+            400, M("Für OIDC muss zuerst die öffentliche Basis-URL gesetzt werden (Einstellungen → Profil)"))
     if o.enabled and o.token_auth_method != "none" and not o.client_secret:
-        raise SsoSettingsError(400, "Für die gewählte Client-Authentifizierung fehlt das Client-Secret")
+        raise SsoSettingsError(400, M("Für die gewählte Client-Authentifizierung fehlt das Client-Secret"))
     if ld.enabled and (not ld.server_urls or not ld.user_base_dn):
-        raise SsoSettingsError(400, "Für LDAP müssen Server und Suchbasis gesetzt sein")
+        raise SsoSettingsError(400, M("Für LDAP müssen Server und Suchbasis gesetzt sein"))
     for url in ld.server_urls:
         is_ldaps = url.lower().startswith("ldaps://")
         if (ld.security == "ldaps" and not is_ldaps) or (ld.security in ("starttls", "none") and is_ldaps):
             raise SsoSettingsError(
-                400, "Verschlüsselung und Server-URL passen nicht zusammen (LDAPS braucht ldaps://, StartTLS ldap://)")
+                400, M("Verschlüsselung und Server-URL passen nicht zusammen (LDAPS braucht ldaps://, StartTLS "
+                       "ldap://)"))
     if (ld.security == "none" or ld.tls_verify is False) and not insecure_allowed():
         raise SsoSettingsError(
-            400, "Unverschlüsselte LDAP-Verbindungen bzw. das Abschalten der Zertifikatsprüfung erfordern "
-                 "SSO_ALLOW_INSECURE=true")
+            400, M("Unverschlüsselte LDAP-Verbindungen bzw. das Abschalten der Zertifikatsprüfung erfordern "
+                   "SSO_ALLOW_INSECURE=true"))
     if ld.group_mode == "search" and not ld.group_base_dn:
-        raise SsoSettingsError(400, "Für die Gruppensuche wird eine Suchbasis benötigt")
+        raise SsoSettingsError(400, M("Für die Gruppensuche wird eine Suchbasis benötigt"))
     for src_cfg, no_groups in ((o, not o.groups_claim), (ld, ld.group_mode == "none")):
         if src_cfg.role_mode != "off" and not src_cfg.admin_groups:
             raise SsoSettingsError(
-                400, "Für die Rollen-Zuordnung muss mindestens eine Admin-Gruppe eingetragen sein")
+                400, M("Für die Rollen-Zuordnung muss mindestens eine Admin-Gruppe eingetragen sein"))
         if src_cfg.role_mode != "off" and no_groups:
             raise SsoSettingsError(
-                400, "Für die Rollen-Zuordnung müssen Gruppen ermittelt werden (Gruppen-Claim bzw. Gruppenmodus)")
+                400, M("Für die Rollen-Zuordnung müssen Gruppen ermittelt werden (Gruppen-Claim bzw. Gruppenmodus)"))
         if src_cfg.allowed_groups and no_groups:
             raise SsoSettingsError(
-                400, "Für erlaubte Gruppen müssen Gruppen ermittelt werden (Gruppen-Claim bzw. Gruppenmodus)")
+                400, M("Für erlaubte Gruppen müssen Gruppen ermittelt werden (Gruppen-Claim bzw. Gruppenmodus)"))
     if cfg.general.local_login_enabled is False and not (o.enabled or ld.enabled):
         raise SsoSettingsError(
-            400, "Die lokale Anmeldung kann nur abgeschaltet werden, wenn OIDC oder LDAP aktiv ist")
+            400, M("Die lokale Anmeldung kann nur abgeschaltet werden, wenn OIDC oder LDAP aktiv ist"))
 
 
-JIT_OPEN_OIDC_DETAIL = (
+JIT_OPEN_OIDC_DETAIL = M(
     "Automatische Kontoanlage (JIT) ohne Einschränkung: bitte erlaubte Gruppen oder E-Mail-Domains eintragen "
     "oder ausdrücklich bestätigen, dass sich jedes Konto des Anbieters anmelden darf (jit_allow_any_account)"
 )
-JIT_OPEN_LDAP_DETAIL = (
+JIT_OPEN_LDAP_DETAIL = M(
     "Automatische Kontoanlage (JIT) ohne Einschränkung: bitte erlaubte Gruppen eintragen oder ausdrücklich "
     "bestätigen, dass sich jedes Konto des Verzeichnisses anmelden darf (jit_allow_any_account)"
 )
@@ -573,12 +575,12 @@ JIT_OPEN_LDAP_DETAIL = (
 def _unique_id_detail(attr: str) -> str:
     safe = ", ".join(SAFE_UNIQUE_ID_ATTRS)
     if not attr:
-        return (f"Ohne ID-Attribut wird der DN als Kennung verwendet – Umbenennen oder Verschieben trennt die "
-                f"Verknüpfung, ein neues Konto mit gleichem DN übernimmt sie. Empfohlen: {safe}. Bitte ausdrücklich "
-                f"bestätigen (unique_id_attr_confirmed)")
-    return (f"Das ID-Attribut {attr} ist nicht als unveränderlich bekannt (empfohlen: {safe}). Ein änderbares "
-            f"Attribut kann bei Umbenennung oder Neuvergabe fremde Konten übernehmen – bitte ausdrücklich bestätigen "
-            f"(unique_id_attr_confirmed)")
+        return M("Ohne ID-Attribut wird der DN als Kennung verwendet – Umbenennen oder Verschieben trennt die "
+                 "Verknüpfung, ein neues Konto mit gleichem DN übernimmt sie. Empfohlen: {safe}. Bitte ausdrücklich "
+                 "bestätigen (unique_id_attr_confirmed)", safe=safe)
+    return M("Das ID-Attribut {attr} ist nicht als unveränderlich bekannt (empfohlen: {safe}). Ein änderbares "
+             "Attribut kann bei Umbenennung oder Neuvergabe fremde Konten übernehmen – bitte ausdrücklich bestätigen "
+             "(unique_id_attr_confirmed)", attr=attr, safe=safe)
 
 
 def _check_security_confirmations(cfg: SsoConfig) -> None:
@@ -717,27 +719,28 @@ async def _warnings(db: AsyncSession, before: SsoConfig, after: SsoConfig,
     if "issuer" in ch_oidc and before.oidc.issuer:
         linked = linked or await count_linked_accounts(db)
         if linked["oidc"] > 0:
-            out.append(
-                f"{linked['oidc']} bestehende OIDC-Konten sind an den bisherigen Issuer gebunden und werden nicht "
-                f"übernommen – diese Personen erhalten bei der nächsten Anmeldung neue Konten.")
+            out.append(M(
+                "{n} bestehende OIDC-Konten sind an den bisherigen Issuer gebunden und werden nicht übernommen – "
+                "diese Personen erhalten bei der nächsten Anmeldung neue Konten.", n=linked["oidc"]))
     if "unique_id_attr" in ch_ldap:
         linked = linked or await count_linked_accounts(db)
         if linked["ldap"] > 0:
-            out.append(
-                f"{linked['ldap']} bestehende LDAP-Konten sind über das bisherige ID-Attribut verknüpft und werden "
-                f"nicht übernommen.")
+            out.append(M(
+                "{n} bestehende LDAP-Konten sind über das bisherige ID-Attribut verknüpft und werden nicht "
+                "übernommen.", n=linked["ldap"]))
     o, ld = after.oidc, after.ldap
     if o.jit_enabled and not o.allowed_groups and not o.allowed_email_domains:
-        out.append("OIDC: Ohne erlaubte Gruppen kann sich jedes Konto des Anbieters anmelden (ohne Zonenrechte).")
+        out.append(M("OIDC: Ohne erlaubte Gruppen kann sich jedes Konto des Anbieters anmelden (ohne Zonenrechte)."))
     if ld.jit_enabled and not ld.allowed_groups:
-        out.append("LDAP: Ohne erlaubte Gruppen kann sich jedes Konto des Verzeichnisses anmelden (ohne Zonenrechte).")
+        out.append(M("LDAP: Ohne erlaubte Gruppen kann sich jedes Konto des Verzeichnisses anmelden "
+                     "(ohne Zonenrechte)."))
     if o.allowed_email_domains:
-        out.append("OIDC: Erlaubte E-Mail-Domains greifen nur, wenn der Anbieter die Adresse als bestätigt meldet "
-                   "(email_verified).")
+        out.append(M("OIDC: Erlaubte E-Mail-Domains greifen nur, wenn der Anbieter die Adresse als bestätigt meldet "
+                     "(email_verified)."))
     if not unique_id_attr_is_safe(ld.unique_id_attr):
         attr = ld.unique_id_attr or "DN"
-        out.append(f"LDAP: Das ID-Attribut {attr} ist änderbar – Umbenennungen oder Neuvergaben können Konten falsch "
-                   f"zuordnen.")
+        out.append(M("LDAP: Das ID-Attribut {attr} ist änderbar – Umbenennungen oder Neuvergaben können Konten falsch "
+                     "zuordnen.", attr=attr))
     return out
 
 

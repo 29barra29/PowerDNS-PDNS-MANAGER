@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 from fastapi import Request
 
 from app.core.config import settings
+from app.i18n import M
 
 from webauthn import (
     generate_registration_options,
@@ -170,7 +171,7 @@ def verify_registration(request: Request, credential: dict, challenge_b64: str) 
         )
     except Exception as exc:  # noqa: BLE001 - library wirft diverse Typen
         logger.warning("WebAuthn registration verification failed: %s", exc)
-        raise WebAuthnError("Passkey konnte nicht verifiziert werden") from exc
+        raise WebAuthnError(M("Passkey konnte nicht verifiziert werden")) from exc
 
     transports = None
     try:
@@ -231,7 +232,7 @@ def verify_authentication(request: Request, credential: dict, challenge_b64: str
         )
     except Exception as exc:  # noqa: BLE001
         logger.warning("WebAuthn authentication verification failed: %s", exc)
-        raise WebAuthnError("Passkey konnte nicht verifiziert werden") from exc
+        raise WebAuthnError(M("Passkey konnte nicht verifiziert werden")) from exc
     return int(verification.new_sign_count or 0)
 
 

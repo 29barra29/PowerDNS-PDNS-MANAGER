@@ -1,0 +1,675 @@
+{
+  "Dieses Konto ist bereits mit einem Anmeldedienst verknüpft": {
+    "en": "This account is already linked to a sign-in service",
+    "sr": "Ovaj nalog je već povezan sa servisom za prijavu",
+    "hr": "Ovaj račun je već povezan s uslugom za prijavu",
+    "bs": "Ovaj nalog je već povezan sa servisom za prijavu",
+    "hu": "Ez a fiók már össze van kapcsolva egy bejelentkezési szolgáltatással"
+  },
+  "Die Verknüpfung mit OIDC ist nicht aktiviert": {
+    "en": "Linking with OIDC is not enabled",
+    "sr": "Povezivanje sa OIDC-om nije omogućeno",
+    "hr": "Povezivanje s OIDC-om nije omogućeno",
+    "bs": "Povezivanje s OIDC-om nije omogućeno",
+    "hu": "Az OIDC-összekapcsolás nincs engedélyezve"
+  },
+  "Die Verknüpfung mit LDAP ist nicht aktiviert": {
+    "en": "Linking with LDAP is not enabled",
+    "sr": "Povezivanje sa LDAP-om nije omogućeno",
+    "hr": "Povezivanje s LDAP-om nije omogućeno",
+    "bs": "Povezivanje s LDAP-om nije omogućeno",
+    "hu": "Az LDAP-összekapcsolás nincs engedélyezve"
+  },
+  "2FA-Geheimnis kann nicht entschlüsselt werden – die Verknüpfung ist erst möglich, nachdem ein Admin die 2FA zurückgesetzt hat.": {
+    "en": "The 2FA secret cannot be decrypted – linking is only possible after an administrator has reset your 2FA.",
+    "sr": "2FA tajna ne može da se dešifruje – povezivanje je moguće tek kada administrator resetuje 2FA.",
+    "hr": "2FA tajna ne može se dešifrirati – povezivanje je moguće tek kada administrator poništi 2FA.",
+    "bs": "2FA tajna ne može se dešifrovati – povezivanje je moguće tek kada administrator resetuje 2FA.",
+    "hu": "A 2FA-titok nem fejthető vissza – az összekapcsolás csak azután lehetséges, hogy egy rendszergazda visszaállította a 2FA-t."
+  },
+  "Der Anmeldedienst ist nicht erreichbar – bitte später erneut versuchen": {
+    "en": "The sign-in service cannot be reached – please try again later",
+    "sr": "Servis za prijavu nije dostupan – pokušajte ponovo kasnije",
+    "hr": "Usluga za prijavu nije dostupna – pokušajte ponovno kasnije",
+    "bs": "Servis za prijavu nije dostupan – pokušajte ponovo kasnije",
+    "hu": "A bejelentkezési szolgáltatás nem érhető el – próbáld újra később"
+  },
+  "LDAP-Anmeldung fehlgeschlagen – Benutzername oder Passwort falsch": {
+    "en": "LDAP sign-in failed – incorrect username or password",
+    "sr": "LDAP prijava nije uspela – pogrešno korisničko ime ili lozinka",
+    "hr": "LDAP prijava nije uspjela – pogrešno korisničko ime ili lozinka",
+    "bs": "LDAP prijava nije uspjela – pogrešno korisničko ime ili lozinka",
+    "hu": "Az LDAP-bejelentkezés sikertelen – hibás felhasználónév vagy jelszó"
+  },
+  "Dein Verzeichnis-Konto ist nicht für dieses Panel freigegeben": {
+    "en": "Your directory account is not authorised for this panel",
+    "sr": "Vaš nalog iz direktorijuma nije odobren za ovaj panel",
+    "hr": "Vaš račun iz imenika nije odobren za ovaj panel",
+    "bs": "Vaš nalog iz direktorija nije odobren za ovaj panel",
+    "hu": "A címtárfiókod nincs engedélyezve ehhez a panelhez"
+  },
+  "Dieses Verzeichnis-Konto ist bereits mit einem anderen Panel-Konto verknüpft": {
+    "en": "This directory account is already linked to another panel account",
+    "sr": "Ovaj nalog iz direktorijuma je već povezan sa drugim nalogom u panelu",
+    "hr": "Ovaj račun iz imenika već je povezan s drugim računom u panelu",
+    "bs": "Ovaj nalog iz direktorija je već povezan s drugim nalogom u panelu",
+    "hu": "Ez a címtárfiók már egy másik panelfiókhoz van kapcsolva"
+  },
+  "Konto mit LDAP verknüpft": {
+    "en": "Account linked with LDAP",
+    "sr": "Nalog je povezan sa LDAP-om",
+    "hr": "Račun je povezan s LDAP-om",
+    "bs": "Nalog je povezan s LDAP-om",
+    "hu": "A fiók össze van kapcsolva az LDAP-pal"
+  },
+  "SSO-Einstellungen gespeichert": {
+    "en": "SSO settings saved",
+    "sr": "SSO podešavanja su sačuvana",
+    "hr": "SSO postavke su spremljene",
+    "bs": "SSO postavke su sačuvane",
+    "hu": "SSO-beállítások mentve"
+  },
+  "Unerwarteter Fehler: {error}": {
+    "en": "Unexpected error: {error}",
+    "sr": "Neočekivana greška: {error}",
+    "hr": "Neočekivana pogreška: {error}",
+    "bs": "Neočekivana greška: {error}",
+    "hu": "Váratlan hiba: {error}"
+  },
+  "Ungültige Issuer-URL": {
+    "en": "Invalid issuer URL",
+    "sr": "Neispravan Issuer URL",
+    "hr": "Neispravan Issuer URL",
+    "bs": "Neispravan Issuer URL",
+    "hu": "Érvénytelen Issuer URL"
+  },
+  "Die Issuer-URL muss mit https:// beginnen": {
+    "en": "The issuer URL must start with https://",
+    "sr": "Issuer URL mora da počinje sa https://",
+    "hr": "Issuer URL mora počinjati s https://",
+    "bs": "Issuer URL mora počinjati s https://",
+    "hu": "Az Issuer URL-nek https:// előtaggal kell kezdődnie"
+  },
+  "Ungültiger Scope: {scope}": {
+    "en": "Invalid scope: {scope}",
+    "sr": "Neispravan opseg (scope): {scope}",
+    "hr": "Neispravan opseg (scope): {scope}",
+    "bs": "Neispravan opseg (scope): {scope}",
+    "hu": "Érvénytelen hatókör (scope): {scope}"
+  },
+  "Höchstens {n} Scopes erlaubt": {
+    "en": "Maximum number of scopes: {n}",
+    "sr": "Najveći broj opsega (scopes): {n}",
+    "hr": "Najveći broj opsega (scopes): {n}",
+    "bs": "Najveći broj opsega (scopes): {n}",
+    "hu": "Legfeljebb {n} hatókör (scope) adható meg"
+  },
+  "Ungültiger Claim-Name: (leer)": {
+    "en": "Invalid claim name: (empty)",
+    "sr": "Neispravan naziv claima: (prazno)",
+    "hr": "Neispravan naziv claima: (prazno)",
+    "bs": "Neispravan naziv claima: (prazno)",
+    "hu": "Érvénytelen claimnév: (üres)"
+  },
+  "Ungültiger Claim-Name: {name}": {
+    "en": "Invalid claim name: {name}",
+    "sr": "Neispravan naziv claima: {name}",
+    "hr": "Neispravan naziv claima: {name}",
+    "bs": "Neispravan naziv claima: {name}",
+    "hu": "Érvénytelen claimnév: {name}"
+  },
+  "Gruppenname zu lang (max. {n} Zeichen): {group}": {
+    "en": "Group name too long (maximum length: {n}): {group}",
+    "sr": "Naziv grupe je predugačak (najveća dužina: {n}): {group}",
+    "hr": "Naziv grupe je predug (najveća duljina: {n}): {group}",
+    "bs": "Naziv grupe je predug (najveća dužina: {n}): {group}",
+    "hu": "Túl hosszú csoportnév (legfeljebb {n} karakter): {group}"
+  },
+  "Ungültiger Gruppen-DN: {dn} – bitte den vollständigen DN angeben, z. B. CN=pdns-admins,OU=Groups,DC=example,DC=com": {
+    "en": "Invalid group DN: {dn} – please enter the full DN, e.g. CN=pdns-admins,OU=Groups,DC=example,DC=com",
+    "sr": "Neispravan DN grupe: {dn} – unesite pun DN, npr. CN=pdns-admins,OU=Groups,DC=example,DC=com",
+    "hr": "Neispravan DN grupe: {dn} – unesite puni DN, npr. CN=pdns-admins,OU=Groups,DC=example,DC=com",
+    "bs": "Neispravan DN grupe: {dn} – unesite puni DN, npr. CN=pdns-admins,OU=Groups,DC=example,DC=com",
+    "hu": "Érvénytelen csoport-DN: {dn} – add meg a teljes DN-t, pl. CN=pdns-admins,OU=Groups,DC=example,DC=com"
+  },
+  "Ungültige E-Mail-Domain: {domain}": {
+    "en": "Invalid email domain: {domain}",
+    "sr": "Neispravan e-mail domen: {domain}",
+    "hr": "Neispravna domena e-pošte: {domain}",
+    "bs": "Neispravna e-mail domena: {domain}",
+    "hu": "Érvénytelen e-mail-domain: {domain}"
+  },
+  "Ungültige LDAP-Server-URL: {url}": {
+    "en": "Invalid LDAP server URL: {url}",
+    "sr": "Neispravan URL LDAP servera: {url}",
+    "hr": "Neispravan URL LDAP poslužitelja: {url}",
+    "bs": "Neispravan URL LDAP servera: {url}",
+    "hu": "Érvénytelen LDAP-szerver-URL: {url}"
+  },
+  "Ungültiger Attributname: (leer)": {
+    "en": "Invalid attribute name: (empty)",
+    "sr": "Neispravan naziv atributa: (prazno)",
+    "hr": "Neispravan naziv atributa: (prazno)",
+    "bs": "Neispravan naziv atributa: (prazno)",
+    "hu": "Érvénytelen attribútumnév: (üres)"
+  },
+  "Ungültiger Attributname: {name}": {
+    "en": "Invalid attribute name: {name}",
+    "sr": "Neispravan naziv atributa: {name}",
+    "hr": "Neispravan naziv atributa: {name}",
+    "bs": "Neispravan naziv atributa: {name}",
+    "hu": "Érvénytelen attribútumnév: {name}"
+  },
+  "Der Benutzerfilter muss mit ( beginnen, {username} enthalten und ausgeglichene Klammern haben": {
+    "en": "The user filter must start with (, contain {username} and have balanced parentheses",
+    "sr": "Filter korisnika mora da počinje sa (, da sadrži {username} i da ima uparene zagrade",
+    "hr": "Filtar korisnika mora počinjati s (, sadržavati {username} i imati uparene zagrade",
+    "bs": "Filter korisnika mora počinjati s (, sadržavati {username} i imati uparene zagrade",
+    "hu": "A felhasználószűrőnek ( karakterrel kell kezdődnie, tartalmaznia kell a {username} helyőrzőt, és a zárójeleknek párban kell állniuk"
+  },
+  "Der Gruppenfilter muss mit ( beginnen, {user_dn} (oder {username}) enthalten und ausgeglichene Klammern haben": {
+    "en": "The group filter must start with (, contain {user_dn} (or {username}) and have balanced parentheses",
+    "sr": "Filter grupa mora da počinje sa (, da sadrži {user_dn} (ili {username}) i da ima uparene zagrade",
+    "hr": "Filtar grupa mora počinjati s (, sadržavati {user_dn} (ili {username}) i imati uparene zagrade",
+    "bs": "Filter grupa mora počinjati s (, sadržavati {user_dn} (ili {username}) i imati uparene zagrade",
+    "hu": "A csoportszűrőnek ( karakterrel kell kezdődnie, tartalmaznia kell a {user_dn} (vagy {username}) helyőrzőt, és a zárójeleknek párban kell állniuk"
+  },
+  "Das CA-Zertifikat muss im PEM-Format vorliegen": {
+    "en": "The CA certificate must be in PEM format",
+    "sr": "CA sertifikat mora biti u PEM formatu",
+    "hr": "CA certifikat mora biti u PEM formatu",
+    "bs": "CA certifikat mora biti u PEM formatu",
+    "hu": "A CA-tanúsítványnak PEM formátumúnak kell lennie"
+  },
+  "Das CA-Zertifikat konnte nicht gelesen werden (PEM-Format prüfen)": {
+    "en": "The CA certificate could not be read (check the PEM format)",
+    "sr": "CA sertifikat nije moguće pročitati (proverite PEM format)",
+    "hr": "CA certifikat nije moguće pročitati (provjerite PEM format)",
+    "bs": "CA certifikat nije moguće pročitati (provjerite PEM format)",
+    "hu": "A CA-tanúsítvány nem olvasható (ellenőrizd a PEM formátumot)"
+  },
+  "Die Beschriftung darf nicht leer sein": {
+    "en": "The label must not be empty",
+    "sr": "Natpis ne sme biti prazan",
+    "hr": "Natpis ne smije biti prazan",
+    "bs": "Natpis ne smije biti prazan",
+    "hu": "A felirat nem lehet üres"
+  },
+  "Ungültige Client-ID": {
+    "en": "Invalid client ID",
+    "sr": "Neispravan ID klijenta",
+    "hr": "Neispravan ID klijenta",
+    "bs": "Neispravan ID klijenta",
+    "hu": "Érvénytelen kliensazonosító"
+  },
+  "Ungültiger Bind-Benutzer": {
+    "en": "Invalid bind user",
+    "sr": "Neispravan bind korisnik",
+    "hr": "Neispravan bind korisnik",
+    "bs": "Neispravan bind korisnik",
+    "hu": "Érvénytelen bind-felhasználó"
+  },
+  "Ungültiger DN: {dn}": {
+    "en": "Invalid DN: {dn}",
+    "sr": "Neispravan DN: {dn}",
+    "hr": "Neispravan DN: {dn}",
+    "bs": "Neispravan DN: {dn}",
+    "hu": "Érvénytelen DN: {dn}"
+  },
+  "Für OIDC müssen Issuer-URL und Client-ID gesetzt sein": {
+    "en": "OIDC requires an issuer URL and a client ID",
+    "sr": "Za OIDC morate uneti Issuer URL i ID klijenta",
+    "hr": "Za OIDC morate unijeti Issuer URL i ID klijenta",
+    "bs": "Za OIDC morate unijeti Issuer URL i ID klijenta",
+    "hu": "Az OIDC-hez meg kell adni az Issuer URL-t és a kliensazonosítót"
+  },
+  "Für OIDC muss zuerst die öffentliche Basis-URL gesetzt werden (Einstellungen → Profil)": {
+    "en": "OIDC requires the public base URL to be set first (Settings → Profile)",
+    "sr": "Za OIDC prvo unesite javni osnovni URL (Podešavanja → Profil)",
+    "hr": "Za OIDC prvo unesite javni osnovni URL (Postavke → Profil)",
+    "bs": "Za OIDC prvo unesite javni osnovni URL (Postavke → Profil)",
+    "hu": "Az OIDC-hez előbb meg kell adni a nyilvános alap-URL-t (Beállítások → Profil)"
+  },
+  "Für die gewählte Client-Authentifizierung fehlt das Client-Secret": {
+    "en": "The client secret required for the selected client authentication is missing",
+    "sr": "Nedostaje tajna klijenta za izabranu autentifikaciju klijenta",
+    "hr": "Nedostaje tajna klijenta za odabranu autentifikaciju klijenta",
+    "bs": "Nedostaje tajna klijenta za odabranu autentifikaciju klijenta",
+    "hu": "A kiválasztott klienshitelesítéshez hiányzik a klienstitok"
+  },
+  "Für LDAP müssen Server und Suchbasis gesetzt sein": {
+    "en": "LDAP requires a server and a search base",
+    "sr": "Za LDAP morate uneti server i bazu pretrage",
+    "hr": "Za LDAP morate unijeti poslužitelj i bazu pretraživanja",
+    "bs": "Za LDAP morate unijeti server i bazu pretrage",
+    "hu": "Az LDAP-hoz meg kell adni a szervert és a keresési alapot"
+  },
+  "Verschlüsselung und Server-URL passen nicht zusammen (LDAPS braucht ldaps://, StartTLS ldap://)": {
+    "en": "Encryption and server URL do not match (LDAPS needs ldaps://, StartTLS needs ldap://)",
+    "sr": "Šifrovanje i URL servera se ne slažu (za LDAPS je potreban ldaps://, za StartTLS ldap://)",
+    "hr": "Šifriranje i URL poslužitelja ne podudaraju se (za LDAPS je potreban ldaps://, za StartTLS ldap://)",
+    "bs": "Šifrovanje i URL servera se ne podudaraju (za LDAPS je potreban ldaps://, za StartTLS ldap://)",
+    "hu": "A titkosítás és a szerver URL-je nem illik össze (LDAPS-hez ldaps://, StartTLS-hez ldap:// kell)"
+  },
+  "Unverschlüsselte LDAP-Verbindungen bzw. das Abschalten der Zertifikatsprüfung erfordern SSO_ALLOW_INSECURE=true": {
+    "en": "Unencrypted LDAP connections or disabling certificate verification require SSO_ALLOW_INSECURE=true",
+    "sr": "Nešifrovane LDAP veze ili isključena provera sertifikata zahtevaju SSO_ALLOW_INSECURE=true",
+    "hr": "Nešifrirane LDAP veze ili isključena provjera certifikata zahtijevaju SSO_ALLOW_INSECURE=true",
+    "bs": "Nešifrovane LDAP veze ili isključena provjera certifikata zahtijevaju SSO_ALLOW_INSECURE=true",
+    "hu": "Titkosítatlan LDAP-kapcsolathoz vagy a tanúsítvány-ellenőrzés kikapcsolásához SSO_ALLOW_INSECURE=true szükséges"
+  },
+  "Für die Gruppensuche wird eine Suchbasis benötigt": {
+    "en": "The group search requires a search base",
+    "sr": "Za pretragu grupa je potrebna baza pretrage",
+    "hr": "Za pretraživanje grupa potrebna je baza pretraživanja",
+    "bs": "Za pretragu grupa je potrebna baza pretrage",
+    "hu": "A csoportkereséshez keresési alap szükséges"
+  },
+  "Für die Rollen-Zuordnung muss mindestens eine Admin-Gruppe eingetragen sein": {
+    "en": "Taking the role from groups requires at least one admin group",
+    "sr": "Za preuzimanje uloge iz grupa morate uneti bar jednu admin grupu",
+    "hr": "Za preuzimanje uloge iz grupa morate unijeti barem jednu admin grupu",
+    "bs": "Za preuzimanje uloge iz grupa morate unijeti bar jednu admin grupu",
+    "hu": "A szerepkör csoportokból való átvételéhez legalább egy admin-csoportot meg kell adni"
+  },
+  "Für die Rollen-Zuordnung müssen Gruppen ermittelt werden (Gruppen-Claim bzw. Gruppenmodus)": {
+    "de": "Für die Rollen-Zuordnung müssen Gruppen ermittelt werden („Claim für Gruppen“ bzw. „Gruppen ermitteln“)",
+    "en": "Taking the role from groups requires groups to be determined (“Claim for groups” or “Determine groups”)",
+    "sr": "Za preuzimanje uloge iz grupa morate podesiti određivanje grupa („Claim za grupe“ odnosno „Određivanje grupa“)",
+    "hr": "Za preuzimanje uloge iz grupa morate postaviti određivanje grupa („Claim za grupe” odnosno „Određivanje grupa”)",
+    "bs": "Za preuzimanje uloge iz grupa morate podesiti određivanje grupa („Claim za grupe“ odnosno „Određivanje grupa“)",
+    "hu": "A szerepkör csoportokból való átvételéhez be kell állítani a csoportok meghatározását („Claim a csoportokhoz”, illetve „Csoportok meghatározása”)"
+  },
+  "Für erlaubte Gruppen müssen Gruppen ermittelt werden (Gruppen-Claim bzw. Gruppenmodus)": {
+    "de": "Für erlaubte Gruppen müssen Gruppen ermittelt werden („Claim für Gruppen“ bzw. „Gruppen ermitteln“)",
+    "en": "Allowed groups require groups to be determined (“Claim for groups” or “Determine groups”)",
+    "sr": "Za dozvoljene grupe morate podesiti određivanje grupa („Claim za grupe“ odnosno „Određivanje grupa“)",
+    "hr": "Za dopuštene grupe morate postaviti određivanje grupa („Claim za grupe” odnosno „Određivanje grupa”)",
+    "bs": "Za dozvoljene grupe morate podesiti određivanje grupa („Claim za grupe“ odnosno „Određivanje grupa“)",
+    "hu": "Az engedélyezett csoportokhoz be kell állítani a csoportok meghatározását („Claim a csoportokhoz”, illetve „Csoportok meghatározása”)"
+  },
+  "Die lokale Anmeldung kann nur abgeschaltet werden, wenn OIDC oder LDAP aktiv ist": {
+    "en": "Local sign-in can only be disabled when OIDC or LDAP is enabled",
+    "sr": "Lokalna prijava može da se isključi samo kada je uključen OIDC ili LDAP",
+    "hr": "Lokalna prijava može se isključiti samo kada je uključen OIDC ili LDAP",
+    "bs": "Lokalna prijava se može isključiti samo kada je uključen OIDC ili LDAP",
+    "hu": "A helyi bejelentkezés csak akkor kapcsolható ki, ha az OIDC vagy az LDAP be van kapcsolva"
+  },
+  "Automatische Kontoanlage (JIT) ohne Einschränkung: bitte erlaubte Gruppen oder E-Mail-Domains eintragen oder ausdrücklich bestätigen, dass sich jedes Konto des Anbieters anmelden darf (jit_allow_any_account)": {
+    "en": "Automatic account creation (JIT) without restriction: please enter allowed groups or email domains, or explicitly confirm that every account of the provider may sign in (jit_allow_any_account)",
+    "sr": "Automatsko kreiranje naloga (JIT) bez ograničenja: unesite dozvoljene grupe ili e-mail domene ili izričito potvrdite da svaki nalog pružaoca sme da se prijavi (jit_allow_any_account)",
+    "hr": "Automatsko stvaranje računa (JIT) bez ograničenja: unesite dopuštene grupe ili domene e-pošte ili izričito potvrdite da se svaki račun pružatelja smije prijaviti (jit_allow_any_account)",
+    "bs": "Automatsko kreiranje naloga (JIT) bez ograničenja: unesite dozvoljene grupe ili e-mail domene ili izričito potvrdite da se svaki nalog pružaoca smije prijaviti (jit_allow_any_account)",
+    "hu": "Automatikus fióklétrehozás (JIT) korlátozás nélkül: adj meg engedélyezett csoportokat vagy e-mail-domaineket, vagy erősítsd meg kifejezetten, hogy a szolgáltató bármely fiókja bejelentkezhet (jit_allow_any_account)"
+  },
+  "Automatische Kontoanlage (JIT) ohne Einschränkung: bitte erlaubte Gruppen eintragen oder ausdrücklich bestätigen, dass sich jedes Konto des Verzeichnisses anmelden darf (jit_allow_any_account)": {
+    "en": "Automatic account creation (JIT) without restriction: please enter allowed groups or explicitly confirm that every account of the directory may sign in (jit_allow_any_account)",
+    "sr": "Automatsko kreiranje naloga (JIT) bez ograničenja: unesite dozvoljene grupe ili izričito potvrdite da svaki nalog iz direktorijuma sme da se prijavi (jit_allow_any_account)",
+    "hr": "Automatsko stvaranje računa (JIT) bez ograničenja: unesite dopuštene grupe ili izričito potvrdite da se svaki račun iz imenika smije prijaviti (jit_allow_any_account)",
+    "bs": "Automatsko kreiranje naloga (JIT) bez ograničenja: unesite dozvoljene grupe ili izričito potvrdite da se svaki nalog iz direktorija smije prijaviti (jit_allow_any_account)",
+    "hu": "Automatikus fióklétrehozás (JIT) korlátozás nélkül: adj meg engedélyezett csoportokat, vagy erősítsd meg kifejezetten, hogy a címtár bármely fiókja bejelentkezhet (jit_allow_any_account)"
+  },
+  "Ohne ID-Attribut wird der DN als Kennung verwendet – Umbenennen oder Verschieben trennt die Verknüpfung, ein neues Konto mit gleichem DN übernimmt sie. Empfohlen: {safe}. Bitte ausdrücklich bestätigen (unique_id_attr_confirmed)": {
+    "en": "Without an ID attribute, the DN is used as the identifier – renaming or moving breaks the link, and a new account with the same DN takes it over. Recommended: {safe}. Please confirm explicitly (unique_id_attr_confirmed)",
+    "sr": "Bez ID atributa kao identifikator se koristi DN – preimenovanje ili premeštanje prekida vezu, a novi nalog sa istim DN-om je preuzima. Preporučeno: {safe}. Potvrdite to izričito (unique_id_attr_confirmed)",
+    "hr": "Bez ID atributa kao identifikator koristi se DN – preimenovanje ili premještanje prekida vezu, a novi račun s istim DN-om je preuzima. Preporučeno: {safe}. Potvrdite to izričito (unique_id_attr_confirmed)",
+    "bs": "Bez ID atributa kao identifikator se koristi DN – preimenovanje ili premještanje prekida vezu, a novi nalog s istim DN-om je preuzima. Preporučeno: {safe}. Potvrdite to izričito (unique_id_attr_confirmed)",
+    "hu": "ID-attribútum nélkül a DN szolgál azonosítóként – átnevezéskor vagy áthelyezéskor a kapcsolat megszakad, és egy azonos DN-ű új fiók veszi át. Javasolt: {safe}. Erősítsd meg kifejezetten (unique_id_attr_confirmed)"
+  },
+  "Das ID-Attribut {attr} ist nicht als unveränderlich bekannt (empfohlen: {safe}). Ein änderbares Attribut kann bei Umbenennung oder Neuvergabe fremde Konten übernehmen – bitte ausdrücklich bestätigen (unique_id_attr_confirmed)": {
+    "en": "The ID attribute {attr} is not known to be immutable (recommended: {safe}). If a changeable attribute is renamed or reassigned, someone else's account can be taken over – please confirm explicitly (unique_id_attr_confirmed)",
+    "sr": "ID atribut {attr} nije poznat kao nepromenljiv (preporučeno: {safe}). Ako se promenljiv atribut izmeni ili ponovo dodeli, može doći do preuzimanja tuđeg naloga – potvrdite to izričito (unique_id_attr_confirmed)",
+    "hr": "ID atribut {attr} nije poznat kao nepromjenjiv (preporučeno: {safe}). Ako se promjenjiv atribut izmijeni ili ponovno dodijeli, može doći do preuzimanja tuđeg računa – potvrdite to izričito (unique_id_attr_confirmed)",
+    "bs": "ID atribut {attr} nije poznat kao nepromjenjiv (preporučeno: {safe}). Ako se promjenjiv atribut izmijeni ili ponovo dodijeli, može doći do preuzimanja tuđeg naloga – potvrdite to izričito (unique_id_attr_confirmed)",
+    "hu": "A(z) {attr} ID-attribútumról nem ismert, hogy megváltoztathatatlan (javasolt: {safe}). Ha egy módosítható attribútum megváltozik vagy újra kiosztják, idegen fiók átvételéhez vezethet – erősítsd meg kifejezetten (unique_id_attr_confirmed)"
+  },
+  "{n} bestehende OIDC-Konten sind an den bisherigen Issuer gebunden und werden nicht übernommen – diese Personen erhalten bei der nächsten Anmeldung neue Konten.": {
+    "de": "Bestehende OIDC-Konten, die an den bisherigen Issuer gebunden sind: {n}. Sie werden nicht übernommen – diese Personen erhalten bei der nächsten Anmeldung neue Konten.",
+    "en": "Existing OIDC accounts bound to the previous issuer: {n}. They are not carried over – these people get new accounts on their next sign-in.",
+    "sr": "Postojeći OIDC nalozi vezani za dosadašnji issuer: {n}. Oni se ne preuzimaju – te osobe pri sledećoj prijavi dobijaju nove naloge.",
+    "hr": "Postojeći OIDC računi vezani uz dosadašnji issuer: {n}. Oni se ne preuzimaju – te osobe pri sljedećoj prijavi dobivaju nove račune.",
+    "bs": "Postojeći OIDC nalozi vezani za dosadašnji issuer: {n}. Oni se ne preuzimaju – te osobe pri sljedećoj prijavi dobijaju nove naloge.",
+    "hu": "A korábbi issuerhez kötött meglévő OIDC-fiókok: {n}. Ezeket nem vesszük át – az érintettek a következő bejelentkezéskor új fiókot kapnak."
+  },
+  "{n} bestehende LDAP-Konten sind über das bisherige ID-Attribut verknüpft und werden nicht übernommen.": {
+    "de": "Bestehende LDAP-Konten, die über das bisherige ID-Attribut verknüpft sind: {n}. Sie werden nicht übernommen.",
+    "en": "Existing LDAP accounts linked via the previous ID attribute: {n}. They are not carried over.",
+    "sr": "Postojeći LDAP nalozi povezani preko dosadašnjeg ID atributa: {n}. Oni se ne preuzimaju.",
+    "hr": "Postojeći LDAP računi povezani putem dosadašnjeg ID atributa: {n}. Oni se ne preuzimaju.",
+    "bs": "Postojeći LDAP nalozi povezani preko dosadašnjeg ID atributa: {n}. Oni se ne preuzimaju.",
+    "hu": "A korábbi ID-attribútummal összekapcsolt meglévő LDAP-fiókok: {n}. Ezeket nem vesszük át."
+  },
+  "OIDC: Ohne erlaubte Gruppen kann sich jedes Konto des Anbieters anmelden (ohne Zonenrechte).": {
+    "en": "OIDC: without allowed groups, every account of the provider can sign in (without zone permissions).",
+    "sr": "OIDC: bez dozvoljenih grupa može da se prijavi svaki nalog pružaoca (bez prava na zone).",
+    "hr": "OIDC: bez dopuštenih grupa može se prijaviti svaki račun pružatelja (bez prava na zone).",
+    "bs": "OIDC: bez dozvoljenih grupa može se prijaviti svaki nalog pružaoca (bez prava na zone).",
+    "hu": "OIDC: engedélyezett csoportok nélkül a szolgáltató bármely fiókja bejelentkezhet (zónajogosultság nélkül)."
+  },
+  "LDAP: Ohne erlaubte Gruppen kann sich jedes Konto des Verzeichnisses anmelden (ohne Zonenrechte).": {
+    "en": "LDAP: without allowed groups, every account of the directory can sign in (without zone permissions).",
+    "sr": "LDAP: bez dozvoljenih grupa može da se prijavi svaki nalog iz direktorijuma (bez prava na zone).",
+    "hr": "LDAP: bez dopuštenih grupa može se prijaviti svaki račun iz imenika (bez prava na zone).",
+    "bs": "LDAP: bez dozvoljenih grupa može se prijaviti svaki nalog iz direktorija (bez prava na zone).",
+    "hu": "LDAP: engedélyezett csoportok nélkül a címtár bármely fiókja bejelentkezhet (zónajogosultság nélkül)."
+  },
+  "OIDC: Erlaubte E-Mail-Domains greifen nur, wenn der Anbieter die Adresse als bestätigt meldet (email_verified).": {
+    "en": "OIDC: allowed email domains only take effect if the provider reports the address as confirmed (email_verified).",
+    "sr": "OIDC: dozvoljeni e-mail domeni važe samo ako pružalac prijavi adresu kao potvrđenu (email_verified).",
+    "hr": "OIDC: dopuštene domene e-pošte vrijede samo ako pružatelj prijavi adresu kao potvrđenu (email_verified).",
+    "bs": "OIDC: dozvoljene e-mail domene važe samo ako pružalac prijavi adresu kao potvrđenu (email_verified).",
+    "hu": "OIDC: az engedélyezett e-mail-domainek csak akkor érvényesülnek, ha a szolgáltató megerősítettként jelzi a címet (email_verified)."
+  },
+  "LDAP: Das ID-Attribut {attr} ist änderbar – Umbenennungen oder Neuvergaben können Konten falsch zuordnen.": {
+    "en": "LDAP: the ID attribute {attr} can change – renaming or reassigning it can link the wrong accounts.",
+    "sr": "LDAP: ID atribut {attr} je promenljiv – izmene ili ponovna dodela mogu da dovedu do pogrešnog povezivanja naloga.",
+    "hr": "LDAP: ID atribut {attr} je promjenjiv – izmjene ili ponovna dodjela mogu dovesti do pogrešnog povezivanja računa.",
+    "bs": "LDAP: ID atribut {attr} je promjenjiv – izmjene ili ponovna dodjela mogu dovesti do pogrešnog povezivanja naloga.",
+    "hu": "LDAP: a(z) {attr} ID-attribútum módosítható – átnevezés vagy újrakiosztás esetén téves fiókok kapcsolódhatnak össze."
+  },
+  "LDAP nicht erreichbar: {reason}": {
+    "en": "LDAP cannot be reached: {reason}",
+    "sr": "LDAP nije dostupan: {reason}",
+    "hr": "LDAP nije dostupan: {reason}",
+    "bs": "LDAP nije dostupan: {reason}",
+    "hu": "Az LDAP nem érhető el: {reason}"
+  },
+  "Warteschlange voll": {
+    "en": "the queue is full",
+    "sr": "red čekanja je pun",
+    "hr": "red čekanja je pun",
+    "bs": "red čekanja je pun",
+    "hu": "a várakozási sor megtelt"
+  },
+  "Zeitueberschreitung": {
+    "de": "Zeitüberschreitung",
+    "en": "timeout exceeded",
+    "sr": "vreme čekanja je isteklo",
+    "hr": "vrijeme čekanja je isteklo",
+    "bs": "vrijeme čekanja je isteklo",
+    "hu": "időtúllépés történt"
+  },
+  "Zeitueberschreitung beim Warten auf einen freien LDAP-Slot": {
+    "de": "Zeitüberschreitung beim Warten auf einen freien LDAP-Platz",
+    "en": "timeout while waiting for a free LDAP slot",
+    "sr": "vreme čekanja na slobodno LDAP mesto je isteklo",
+    "hr": "vrijeme čekanja na slobodno LDAP mjesto je isteklo",
+    "bs": "vrijeme čekanja na slobodno LDAP mjesto je isteklo",
+    "hu": "időtúllépés a szabad LDAP-helyre várva"
+  },
+  "StartTLS abgelehnt": {
+    "en": "StartTLS was refused",
+    "sr": "StartTLS je odbijen",
+    "hr": "StartTLS je odbijen",
+    "bs": "StartTLS je odbijen",
+    "hu": "a szerver elutasította a StartTLS-t"
+  },
+  "Kein LDAP-Server konfiguriert": {
+    "en": "No LDAP server configured",
+    "sr": "Nije podešen nijedan LDAP server",
+    "hr": "Nije postavljen nijedan LDAP poslužitelj",
+    "bs": "Nije podešen nijedan LDAP server",
+    "hu": "Nincs beállítva LDAP-szerver"
+  },
+  "Benutzersuche": {
+    "en": "User search",
+    "sr": "Pretraga korisnika",
+    "hr": "Pretraživanje korisnika",
+    "bs": "Pretraga korisnika",
+    "hu": "Felhasználókeresés"
+  },
+  "Gruppensuche": {
+    "en": "Group search",
+    "sr": "Pretraga grupa",
+    "hr": "Pretraživanje grupa",
+    "bs": "Pretraga grupa",
+    "hu": "Csoportkeresés"
+  },
+  "{what}: Suchbasis nicht gefunden": {
+    "en": "{what}: search base not found",
+    "sr": "{what}: baza pretrage nije pronađena",
+    "hr": "{what}: baza pretraživanja nije pronađena",
+    "bs": "{what}: baza pretrage nije pronađena",
+    "hu": "{what}: a keresési alap nem található"
+  },
+  "Attribut {attr} fehlt beim Benutzer": {
+    "en": "The user has no attribute {attr}",
+    "sr": "Korisnik nema atribut {attr}",
+    "hr": "Korisnik nema atribut {attr}",
+    "bs": "Korisnik nema atribut {attr}",
+    "hu": "A felhasználónak nincs {attr} attribútuma"
+  },
+  "Attribut {attr} hat kein GUID-Format": {
+    "en": "The attribute {attr} is not in GUID format",
+    "sr": "Atribut {attr} nije u GUID formatu",
+    "hr": "Atribut {attr} nije u GUID formatu",
+    "bs": "Atribut {attr} nije u GUID formatu",
+    "hu": "A(z) {attr} attribútum nem GUID formátumú"
+  },
+  "Unverschlüsselte Verbindung bzw. ohne Zertifikatsprüfung – nur für Tests geeignet": {
+    "en": "Unencrypted connection or no certificate verification – suitable for testing only",
+    "sr": "Nešifrovana veza ili veza bez provere sertifikata – pogodno samo za testiranje",
+    "hr": "Nešifrirana veza ili veza bez provjere certifikata – prikladno samo za testiranje",
+    "bs": "Nešifrovana veza ili veza bez provjere certifikata – pogodno samo za testiranje",
+    "hu": "Titkosítatlan vagy tanúsítvány-ellenőrzés nélküli kapcsolat – csak tesztelésre alkalmas"
+  },
+  "Das ID-Attribut {attr} ist änderbar – empfohlen: objectGUID, entryUUID, nsUniqueId oder ipaUniqueID": {
+    "en": "The ID attribute {attr} can change – recommended: objectGUID, entryUUID, nsUniqueId or ipaUniqueID",
+    "sr": "ID atribut {attr} je promenljiv – preporučeno: objectGUID, entryUUID, nsUniqueId ili ipaUniqueID",
+    "hr": "ID atribut {attr} je promjenjiv – preporučeno: objectGUID, entryUUID, nsUniqueId ili ipaUniqueID",
+    "bs": "ID atribut {attr} je promjenjiv – preporučeno: objectGUID, entryUUID, nsUniqueId ili ipaUniqueID",
+    "hu": "A(z) {attr} ID-attribútum módosítható – javasolt: objectGUID, entryUUID, nsUniqueId vagy ipaUniqueID"
+  },
+  "Keine Suchbasis für Benutzer konfiguriert": {
+    "en": "No search base for users configured",
+    "sr": "Nije podešena baza pretrage za korisnike",
+    "hr": "Nije postavljena baza pretraživanja za korisnike",
+    "bs": "Nije podešena baza pretrage za korisnike",
+    "hu": "Nincs beállítva keresési alap a felhasználókhoz"
+  },
+  "Server {url} nicht erreichbar ({error})": {
+    "en": "Server {url} cannot be reached ({error})",
+    "sr": "Server {url} nije dostupan ({error})",
+    "hr": "Poslužitelj {url} nije dostupan ({error})",
+    "bs": "Server {url} nije dostupan ({error})",
+    "hu": "A szerver nem érhető el: {url} ({error})"
+  },
+  "unbekannt": {
+    "de": "Grund unbekannt",
+    "en": "reason unknown",
+    "sr": "nepoznat razlog",
+    "hr": "nepoznat razlog",
+    "bs": "nepoznat razlog",
+    "hu": "ismeretlen ok"
+  },
+  "TLS-Fehler: {reason}": {
+    "en": "TLS error: {reason}",
+    "sr": "TLS greška: {reason}",
+    "hr": "TLS pogreška: {reason}",
+    "bs": "TLS greška: {reason}",
+    "hu": "TLS-hiba: {reason}"
+  },
+  "Verbindung zu {url} fehlgeschlagen: {reason}": {
+    "en": "Connection to {url} failed: {reason}",
+    "sr": "Povezivanje sa {url} nije uspelo: {reason}",
+    "hr": "Povezivanje s {url} nije uspjelo: {reason}",
+    "bs": "Povezivanje s {url} nije uspjelo: {reason}",
+    "hu": "Nem sikerült kapcsolódni ehhez: {url} – {reason}"
+  },
+  "Bind des Dienstkontos fehlgeschlagen ({desc})": {
+    "en": "Bind of the service account failed ({desc})",
+    "sr": "Bind servisnog naloga nije uspeo ({desc})",
+    "hr": "Bind servisnog računa nije uspio ({desc})",
+    "bs": "Bind servisnog naloga nije uspio ({desc})",
+    "hu": "A szolgáltatásfiók bindja sikertelen ({desc})"
+  },
+  "Verbindung und Bind des Dienstkontos erfolgreich": {
+    "en": "Connection and bind of the service account succeeded",
+    "sr": "Povezivanje i bind servisnog naloga su uspeli",
+    "hr": "Povezivanje i bind servisnog računa su uspjeli",
+    "bs": "Povezivanje i bind servisnog naloga su uspjeli",
+    "hu": "A kapcsolódás és a szolgáltatásfiók bindja sikeres"
+  },
+  "Mehrere Benutzer passen auf den Filter – bitte Filter präzisieren": {
+    "en": "Several users match the filter – please make the filter more specific",
+    "sr": "Filteru odgovara više korisnika – precizirajte filter",
+    "hr": "Filtru odgovara više korisnika – precizirajte filtar",
+    "bs": "Filteru odgovara više korisnika – precizirajte filter",
+    "hu": "A szűrőnek több felhasználó is megfelel – pontosítsd a szűrőt"
+  },
+  "Gruppenmodus „keine Gruppen“ – erlaubte Gruppen und Rollen-Zuordnung greifen nicht": {
+    "de": "„Gruppen ermitteln“ steht auf „Keine Gruppen“ – erlaubte Gruppen und Rollen-Zuordnung greifen nicht",
+    "en": "“Determine groups” is set to “No groups” – allowed groups and taking the role from groups have no effect",
+    "sr": "„Određivanje grupa“ je podešeno na „Bez grupa“ – dozvoljene grupe i preuzimanje uloge iz grupa nemaju efekta",
+    "hr": "„Određivanje grupa” postavljeno je na „Bez grupa” – dopuštene grupe i preuzimanje uloge iz grupa nemaju učinka",
+    "bs": "„Određivanje grupa“ je podešeno na „Bez grupa“ – dozvoljene grupe i preuzimanje uloge iz grupa nemaju efekta",
+    "hu": "A „Csoportok meghatározása” értéke „Nincsenek csoportok” – az engedélyezett csoportok és a szerepkör átvétele nem érvényesül"
+  },
+  "Passwort des Testbenutzers falsch": {
+    "en": "The test user's password is incorrect",
+    "sr": "Lozinka test korisnika nije ispravna",
+    "hr": "Lozinka testnog korisnika nije ispravna",
+    "bs": "Lozinka testnog korisnika nije ispravna",
+    "hu": "A tesztfelhasználó jelszava helytelen"
+  },
+  "Benutzer gefunden": {
+    "en": "User found",
+    "sr": "Korisnik je pronađen",
+    "hr": "Korisnik je pronađen",
+    "bs": "Korisnik je pronađen",
+    "hu": "A felhasználó megtalálva"
+  },
+  "Konfigurationsfehler (Filter/Attribute/DN): {error}": {
+    "en": "Configuration error (filter/attributes/DN): {error}",
+    "sr": "Greška u podešavanjima (filter/atributi/DN): {error}",
+    "hr": "Pogreška u postavkama (filtar/atributi/DN): {error}",
+    "bs": "Greška u postavkama (filter/atributi/DN): {error}",
+    "hu": "Beállítási hiba (szűrő/attribútumok/DN): {error}"
+  },
+  "Issuer-URL": {
+    "en": "Issuer URL",
+    "sr": "Issuer URL",
+    "hr": "Issuer URL",
+    "bs": "Issuer URL",
+    "hu": "Issuer URL"
+  },
+  "Endpunkt {name}": {
+    "en": "Endpoint {name}",
+    "sr": "Endpoint {name}",
+    "hr": "Endpoint {name}",
+    "bs": "Endpoint {name}",
+    "hu": "{name} végpont"
+  },
+  "{what} fehlt": {
+    "en": "{what} is missing",
+    "sr": "{what} nedostaje",
+    "hr": "{what} nedostaje",
+    "bs": "{what} nedostaje",
+    "hu": "{what} hiányzik"
+  },
+  "{what} ist keine gültige URL": {
+    "en": "{what} is not a valid URL",
+    "sr": "{what} nije ispravan URL",
+    "hr": "{what} nije ispravan URL",
+    "bs": "{what} nije ispravan URL",
+    "hu": "{what}: érvénytelen URL"
+  },
+  "{what} nutzt kein HTTPS": {
+    "en": "{what} does not use HTTPS",
+    "sr": "{what} ne koristi HTTPS",
+    "hr": "{what} ne koristi HTTPS",
+    "bs": "{what} ne koristi HTTPS",
+    "hu": "{what} nem használ HTTPS-t"
+  },
+  "Antwort größer als 1 MB": {
+    "en": "the response is larger than 1 MB",
+    "sr": "odgovor je veći od 1 MB",
+    "hr": "odgovor je veći od 1 MB",
+    "bs": "odgovor je veći od 1 MB",
+    "hu": "a válasz nagyobb 1 MB-nál"
+  },
+  "Antwort ist kein JSON": {
+    "en": "the response is not JSON",
+    "sr": "odgovor nije JSON",
+    "hr": "odgovor nije JSON",
+    "bs": "odgovor nije JSON",
+    "hu": "a válasz nem JSON"
+  },
+  "Discovery-Dokument ist kein JSON-Objekt": {
+    "en": "the discovery document is not a JSON object",
+    "sr": "discovery dokument nije JSON objekat",
+    "hr": "discovery dokument nije JSON objekt",
+    "bs": "discovery dokument nije JSON objekat",
+    "hu": "a discovery-dokumentum nem JSON-objektum"
+  },
+  "kein Schlüsselsatz": {
+    "en": "no key set found",
+    "sr": "nema skupa ključeva",
+    "hr": "nema skupa ključeva",
+    "bs": "nema skupa ključeva",
+    "hu": "nem kulcskészlet"
+  },
+  "Issuer im Discovery-Dokument ({issuer}) passt nicht zur konfigurierten Issuer-URL": {
+    "en": "The issuer in the discovery document ({issuer}) does not match the configured issuer URL",
+    "sr": "Issuer u discovery dokumentu ({issuer}) ne odgovara podešenom Issuer URL-u",
+    "hr": "Issuer u discovery dokumentu ({issuer}) ne odgovara postavljenom Issuer URL-u",
+    "bs": "Issuer u discovery dokumentu ({issuer}) ne odgovara podešenom Issuer URL-u",
+    "hu": "A discovery-dokumentumban szereplő issuer ({issuer}) nem egyezik a beállított Issuer URL-lel"
+  },
+  "Discovery fehlgeschlagen: {reason}": {
+    "en": "Discovery failed: {reason}",
+    "sr": "Discovery nije uspeo: {reason}",
+    "hr": "Discovery nije uspio: {reason}",
+    "bs": "Discovery nije uspio: {reason}",
+    "hu": "A discovery sikertelen: {reason}"
+  },
+  "Keine unterstützten Signaturalgorithmen (RS*/PS*/ES*/EdDSA) angeboten": {
+    "en": "No supported signing algorithms (RS*/PS*/ES*/EdDSA) offered",
+    "sr": "Nije ponuđen nijedan podržani algoritam potpisa (RS*/PS*/ES*/EdDSA)",
+    "hr": "Nije ponuđen nijedan podržani algoritam potpisa (RS*/PS*/ES*/EdDSA)",
+    "bs": "Nije ponuđen nijedan podržani algoritam potpisa (RS*/PS*/ES*/EdDSA)",
+    "hu": "A szolgáltató nem kínál támogatott aláírási algoritmust (RS*/PS*/ES*/EdDSA)"
+  },
+  "JWKS konnte nicht geladen werden: {reason}": {
+    "en": "The JWKS could not be loaded: {reason}",
+    "sr": "JWKS nije moguće učitati: {reason}",
+    "hr": "JWKS nije moguće učitati: {reason}",
+    "bs": "JWKS nije moguće učitati: {reason}",
+    "hu": "A JWKS nem tölthető be: {reason}"
+  },
+  "Der Anbieter meldet keine PKCE-Unterstützung (S256)": {
+    "en": "The provider does not report PKCE support (S256)",
+    "sr": "Pružalac ne prijavljuje podršku za PKCE (S256)",
+    "hr": "Pružatelj ne prijavljuje podršku za PKCE (S256)",
+    "bs": "Pružalac ne prijavljuje podršku za PKCE (S256)",
+    "hu": "A szolgáltató nem jelez PKCE-támogatást (S256)"
+  },
+  "Keine Basis-URL – Redirect-URI kann nicht gebildet werden": {
+    "en": "No base URL – the redirect URI cannot be built",
+    "sr": "Nema osnovnog URL-a – redirect URI nije moguće formirati",
+    "hr": "Nema osnovnog URL-a – redirect URI nije moguće oblikovati",
+    "bs": "Nema osnovnog URL-a – redirect URI nije moguće formirati",
+    "hu": "Nincs alap-URL – az átirányítási URI nem állítható össze"
+  },
+  "Kein UserInfo-Endpunkt – Gruppen müssen im ID-Token stehen": {
+    "en": "No UserInfo endpoint – groups must be contained in the ID token",
+    "sr": "Nema UserInfo endpointa – grupe moraju da budu u ID tokenu",
+    "hr": "Nema UserInfo endpointa – grupe moraju biti u ID tokenu",
+    "bs": "Nema UserInfo endpointa – grupe moraju biti u ID tokenu",
+    "hu": "Nincs UserInfo végpont – a csoportoknak az ID-tokenben kell szerepelniük"
+  },
+  "Client-ID und Secret werden erst bei der ersten Anmeldung geprüft": {
+    "en": "The client ID and secret are only checked on the first sign-in",
+    "sr": "ID klijenta i tajna klijenta proveravaju se tek pri prvoj prijavi",
+    "hr": "ID klijenta i tajna klijenta provjeravaju se tek pri prvoj prijavi",
+    "bs": "ID klijenta i tajna klijenta provjeravaju se tek pri prvoj prijavi",
+    "hu": "A kliensazonosítót és a klienstitkot csak az első bejelentkezéskor ellenőrizzük"
+  },
+  "Discovery und Schlüssel erfolgreich geladen": {
+    "en": "Discovery and keys loaded successfully",
+    "sr": "Discovery i ključevi su uspešno učitani",
+    "hr": "Discovery i ključevi su uspješno učitani",
+    "bs": "Discovery i ključevi su uspješno učitani",
+    "hu": "A discovery és a kulcsok betöltése sikeres"
+  }
+}

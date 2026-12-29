@@ -1,55 +1,61 @@
 {
   "app/core/auth.py": {
-    "JWT_ALGORITHM {alg!r} wird nicht unterstuetzt (erlaubt: {', '.join(JWT_HMAC_ALGORITHMS)})": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "Key size should be": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "Key size should be": "Suchmuster fuer eine Warnung der Bibliothek joserfc",
     "# Initial admin credentials – delete this file after first login!\nusername: admin\npassword: {password}\n": "Inhalt einer Datei fuer den Betreiber"
   },
   "app/routers/auth.py": {
     "PDNS Manager": "Produktname"
   },
   "app/routers/settings_sso.py": {
-    "SSO-Test fehlgeschlagen": "steht nur im Audit-Eintrag, bleibt deutsch",
+    "SSO-Test fehlgeschlagen": "steht nur im Audit-Eintrag, bleibt deutsch (die Antwort nennt den Grund selbst)",
     "PDNS Manager": "Produktname"
   },
   "app/routers/sso.py": {
-    "OIDC ist deaktiviert": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "IdP-Fehler {_clean_detail(error) or '(unbekannt)'}": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "State fehlt, passt nicht oder wurde schon verwendet": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "iss-Parameter passt nicht": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "OIDC-Konfiguration unvollstaendig": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Issuer seit dem Start geaendert": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "code fehlt": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Anmeldung abgelehnt ({pe.code})": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "2FA-Geheimnis nicht lesbar": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Konto fehlt, ist nicht mehr lokal oder das Passwort wurde geaendert": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Verknuepfung vor einem Widerruf der Zugaenge gestartet": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Verknuepfung mit OIDC ist nicht aktiviert": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Verknuepfung abgelehnt ({pe.code})": "steht nur im Audit-Eintrag, bleibt deutsch"
+    "OIDC ist deaktiviert": "Abbruch ohne Audit und Log, der Browser bekommt nur den Code",
+    "IdP-Fehler {_clean_detail(error) or '(unbekannt)'}": "Abbruch ohne Audit und Log, der Browser bekommt nur den Code",
+    "State fehlt, passt nicht oder wurde schon verwendet": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "iss-Parameter passt nicht": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "OIDC-Konfiguration unvollstaendig": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "Issuer seit dem Start geaendert": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "code fehlt": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "Anmeldung abgelehnt ({pe.code})": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "2FA-Geheimnis nicht lesbar": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "Konto fehlt, ist nicht mehr lokal oder das Passwort wurde geaendert": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "Verknuepfung vor einem Widerruf der Zugaenge gestartet": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "Verknuepfung mit OIDC ist nicht aktiviert": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)",
+    "Verknuepfung abgelehnt ({pe.code})": "steht nur im Audit-Eintrag, bleibt deutsch (der Browser bekommt nur den Code)"
   },
   "app/services/sso_ldap.py": {
-    "StartTLS abgelehnt": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "Unverschluesselte LDAP-Verbindung bzw. ohne Zertifikatspruefung erfordert SSO_ALLOW_INSECURE=true": "steht nur im Log: Anmeldung und Verknuepfung antworten mit festem Text, der Verbindungstest prueft das selbst",
+    "Dienstkonto-Bind: {desc}": "steht nur im Log: Anmeldung und Verknuepfung antworten mit festem Text, der Verbindungstest prueft das selbst",
+    "kein Server erreichbar": "steht nur im Log: Anmeldung und Verknuepfung antworten mit festem Text, der Verbindungstest prueft das selbst"
   },
   "app/services/sso_oidc.py": {
     "PDNS-Manager/{getattr(settings, 'APP_VERSION', '') or 'dev'}": "User-Agent",
-    "unbekannter OIDC-Intent": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Verknuepfung ohne Benutzer": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Redirect-URI oder Client-ID fehlt": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Antwort ist kein Objekt": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "id_token fehlt": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "token_type ist nicht Bearer": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "kid unbekannt": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "Claims sind kein Objekt": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "iat zu alt": "steht nur im Audit-Eintrag, bleibt deutsch",
+    "Issuer passt nicht zur Konfiguration": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch (der Verbindungstest nennt den gefundenen Issuer)",
+    "id_token_signing_alg_values_supported ist keine Liste": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch (der Verbindungstest hat einen eigenen Text)",
+    "keine unterstuetzten Signaturalgorithmen": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch (der Verbindungstest hat einen eigenen Text)",
+    "unbekannter OIDC-Intent": "Programmierfehler, erreicht keinen Benutzer",
+    "Verknuepfung ohne Benutzer": "Programmierfehler, erreicht keinen Benutzer",
+    "Redirect-URI oder Client-ID fehlt": "steht nur im Log, der Browser bekommt den Code config bzw. einen festen Text",
+    "OAuthError: {str(getattr(exc, 'error', '') or 'unbekannt')[:40]}": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch",
+    "Antwort ist kein Objekt": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch",
+    "id_token fehlt": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch",
+    "token_type ist nicht Bearer": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch",
+    "kid unbekannt": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch",
+    "Claims sind kein Objekt": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch",
+    "Claim {getattr(exc, 'claim', '') or type(exc).__name__}": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch",
+    "iat zu alt": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch",
     "Bearer {access_token}": "HTTP-Header",
-    "userinfo sub": "steht nur im Audit-Eintrag, bleibt deutsch"
+    "userinfo sub": "steht nur in Log bzw. Audit-Eintrag, bleibt deutsch"
   },
   "app/services/sso_provisioning.py": {
-    "user-{hashlib.sha256(str(seed or '').encode('utf-8')).hexdigest()[:8]}": "technischer Wert (Dateiname, Kennung, Signatur)"
+    "user-{hashlib.sha256(str(seed or '').encode('utf-8')).hexdigest()[:8]}": "Ersatz-Benutzername"
   },
   "app/services/sso_settings.py": {
-    "openid profile email": "Protokollwert, wird ausgewertet (Praefix)"
+    "openid profile email": "Vorgabewert der OIDC-Scopes"
   },
   "app/services/webauthn_service.py": {
-    "PDNS Manager": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "PDNS Manager": "Produktname"
   }
 }

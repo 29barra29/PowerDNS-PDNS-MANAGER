@@ -38,6 +38,7 @@ from ldap3 import ANONYMOUS, AUTO_BIND_NONE, NONE, SIMPLE, SUBTREE, Connection, 
 from ldap3.core import exceptions as lexc
 from ldap3.utils.conv import escape_filter_chars
 
+from app.i18n import M, N
 from app.services.sso_provisioning import ExternalProfile, group_matches
 from app.services.sso_settings import LdapCfg, insecure_allowed, policy_from, unique_id_attr_is_safe
 
@@ -137,13 +138,13 @@ async def run_limited(fn: Callable[..., Any], *args: Any, timeout: float) -> Any
     loop = asyncio.get_running_loop()
     gate = _gate()
     if gate.sem.locked() and gate.waiting >= LDAP_MAX_QUEUE:
-        raise LdapUnavailable("Warteschlange voll")
+        raise LdapUnavailable(M("Warteschlange voll"))
     deadline = loop.time() + timeout
     gate.waiting += 1
     try:
         await asyncio.wait_for(gate.sem.acquire(), timeout=timeout)
     except asyncio.TimeoutError:
-        raise LdapUnavailable("Zeitueberschreitung beim Warten auf einen freien LDAP-Slot") from None
+        raise LdapUnavailable(M("Zeitueberschreitung beim Warten auf einen freien LDAP-Slot")) from None
     finally:
         gate.waiting -= 1
     try:
@@ -162,7 +163,7 @@ async def run_limited(fn: Callable[..., Any], *args: Any, timeout: float) -> Any
     try:
         return await asyncio.wait_for(asyncio.shield(fut), timeout=remaining)
     except asyncio.TimeoutError:
-        raise LdapUnavailable("Zeitueberschreitung") from None
+        raise LdapUnavailable(M("Zeitueberschreitung")) from None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -237,7 +238,7 @@ def _open(cfg: LdapCfg, url: str, user: Optional[str], password: Optional[str], 
         conn.open()
         if cfg.security == "starttls":
             if not conn.start_tls():
-                raise lexc.LDAPStartTLSError("StartTLS abgelehnt")
+                raise lexc.LDAPStartTLSError(M("StartTLS abgelehnt"))
     except BaseException:
         _unbind(conn)
         raise
@@ -256,7 +257,7 @@ def _unbind(conn: Optional[Connection]) -> None:
 def _connect_service(cfg: LdapCfg, factory: ConnFactory) -> tuple[Connection, str]:
     """Erster erreichbarer Server + Bind des Dienstkontos. Rueckgabe (Verbindung, URL)."""
     if not cfg.server_urls:
-        raise LdapConfigError("Kein LDAP-Server konfiguriert")
+        raise LdapConfigError(M("Kein LDAP-Server konfiguriert"))
     last: Optional[BaseException] = None
     for url in cfg.server_urls:
         try:
@@ -283,8 +284,8 @@ def _check_search_result(conn: Connection, what: str) -> None:
         return
     desc = str((conn.result or {}).get("description") or code)
     if code == _RESULT_NO_SUCH_OBJECT:
-        raise LdapConfigError(f"{what}: Suchbasis nicht gefunden")
-    raise LdapConfigError(f"{what}: {desc}")
+        raise LdapConfigError(M("{what}: Suchbasis nicht gefunden", what=what))
+    raise LdapConfigError(N("{what}: {desc}", what=what, desc=desc))
 
 
 def _decode(raw: Any) -> Optional[str]:
@@ -322,20 +323,20 @@ def _unique_id(raw_attrs: dict, dn: str, cfg: LdapCfg) -> str:
         return low if len(low) <= 255 else "dn-sha256:" + hashlib.sha256(low.encode("utf-8")).hexdigest()
     raw = _first(raw_attrs, attr)
     if raw is None or raw == b"":
-        raise LdapConfigError(f"Attribut {attr} fehlt beim Benutzer")
+        raise LdapConfigError(M("Attribut {attr} fehlt beim Benutzer", attr=attr))
     if attr.lower() == "objectguid":
         if len(raw) == 16:
             return str(uuid.UUID(bytes_le=raw))
         try:  # manche Proxys liefern die GUID als Text
             return str(uuid.UUID(raw.decode("ascii").strip("{}")))
         except (ValueError, UnicodeDecodeError):
-            raise LdapConfigError(f"Attribut {attr} hat kein GUID-Format") from None
+            raise LdapConfigError(M("Attribut {attr} hat kein GUID-Format", attr=attr)) from None
     try:
         val = raw.decode("utf-8").strip().lower()
     except UnicodeDecodeError:
         val = raw.hex()
     if not val:
-        raise LdapConfigError(f"Attribut {attr} fehlt beim Benutzer")
+        raise LdapConfigError(M("Attribut {attr} fehlt beim Benutzer", attr=attr))
     return val[:255] if len(val) <= 255 else "sha256:" + hashlib.sha256(val.encode("utf-8")).hexdigest()
 
 
@@ -345,7 +346,7 @@ def _search_user(conn: Connection, cfg: LdapCfg, username: str) -> tuple[list[di
     if cfg.group_mode == "memberof":
         attrs.append("memberOf")
     conn.search(cfg.user_base_dn, flt, SUBTREE, attributes=list(dict.fromkeys(attrs)), size_limit=2)
-    _check_search_result(conn, "Benutzersuche")
+    _check_search_result(conn, M("Benutzersuche"))
     entries = _entries(conn)
     return entries, len(entries)
 
@@ -360,7 +361,7 @@ def _groups(conn: Connection, cfg: LdapCfg, entry: dict, username: str) -> Optio
     flt = (cfg.group_filter.replace("{user_dn}", escape_filter_chars(dn))
            .replace("{username}", escape_filter_chars(username)))
     conn.search(cfg.group_base_dn, flt, SUBTREE, attributes=["cn"], size_limit=MAX_GROUPS)
-    _check_search_result(conn, "Gruppensuche")
+    _check_search_result(conn, M("Gruppensuche"))
     if (conn.result or {}).get("result") == _RESULT_SIZE_LIMIT:
         logger.warning("LDAP-Gruppensuche: mehr als %d Gruppen – Liste gekuerzt", MAX_GROUPS)
     return [str(e.get("dn")) for e in _entries(conn) if e.get("dn")][:MAX_GROUPS]
@@ -446,6 +447,11 @@ async def authenticate(cfg: LdapCfg, username: str, password: str, *,
 # ---------------------------------------------------------------------------------------------
 # Test der Konfiguration (POST /settings/sso/test)
 # ---------------------------------------------------------------------------------------------
+def _exc_reason(exc: BaseException) -> str:
+    """``<Klasse>: <Text>`` – der Text stammt aus ldap3/OpenSSL, nur ein eigener (``M``) wird uebersetzt."""
+    return N("{kind}: {text}", kind=type(exc).__name__, text=str(exc)[:160])
+
+
 def _fail(error: str, details: dict, warnings: list[str]) -> dict:
     return {"success": False, "message": None, "error": error, "warnings": warnings, "details": details}
 
@@ -457,16 +463,16 @@ def _test_sync(cfg: LdapCfg, test_username: Optional[str], test_password: Option
     details: dict[str, Any] = {"server": None, "security": cfg.security, "service_bind": None, "user": None}
     if cfg.security == "none" or not cfg.tls_verify:
         if not insecure_allowed():
-            return _fail("Unverschlüsselte LDAP-Verbindungen bzw. das Abschalten der Zertifikatsprüfung erfordern "
-                         "SSO_ALLOW_INSECURE=true", details, warnings)
-        warnings.append("Unverschlüsselte Verbindung bzw. ohne Zertifikatsprüfung – nur für Tests geeignet")
+            return _fail(M("Unverschlüsselte LDAP-Verbindungen bzw. das Abschalten der Zertifikatsprüfung erfordern "
+                           "SSO_ALLOW_INSECURE=true"), details, warnings)
+        warnings.append(M("Unverschlüsselte Verbindung bzw. ohne Zertifikatsprüfung – nur für Tests geeignet"))
     if not unique_id_attr_is_safe(cfg.unique_id_attr):
-        warnings.append(f"Das ID-Attribut {cfg.unique_id_attr or 'DN'} ist änderbar – empfohlen: objectGUID, "
-                        f"entryUUID, nsUniqueId oder ipaUniqueID")
+        warnings.append(M("Das ID-Attribut {attr} ist änderbar – empfohlen: objectGUID, entryUUID, nsUniqueId oder "
+                          "ipaUniqueID", attr=cfg.unique_id_attr or "DN"))
     if not cfg.server_urls:
-        return _fail("Kein LDAP-Server konfiguriert", details, warnings)
+        return _fail(M("Kein LDAP-Server konfiguriert"), details, warnings)
     if not cfg.user_base_dn and test_username:
-        return _fail("Keine Suchbasis für Benutzer konfiguriert", details, warnings)
+        return _fail(M("Keine Suchbasis für Benutzer konfiguriert"), details, warnings)
 
     service: Optional[Connection] = None
     url_used: Optional[str] = None
@@ -480,26 +486,27 @@ def _test_sync(cfg: LdapCfg, test_username: Optional[str], test_password: Option
             except _UNAVAILABLE + (lexc.LDAPException,) as exc:
                 last_url, last_exc = url, exc
                 if len(cfg.server_urls) > 1:
-                    warnings.append(f"Server {url} nicht erreichbar ({type(exc).__name__})")
+                    warnings.append(M("Server {url} nicht erreichbar ({error})", url=url, error=type(exc).__name__))
         if service is None:
-            reason = f"{type(last_exc).__name__}: {str(last_exc)[:160]}" if last_exc else "unbekannt"
+            reason = _exc_reason(last_exc) if last_exc else M("unbekannt")
             if last_exc is not None and _is_tls_problem(last_exc):
-                return _fail(f"TLS-Fehler: {reason}", details, warnings)
-            return _fail(f"Verbindung zu {last_url} fehlgeschlagen: {reason}", details, warnings)
+                return _fail(M("TLS-Fehler: {reason}", reason=reason), details, warnings)
+            return _fail(M("Verbindung zu {url} fehlgeschlagen: {reason}", url=last_url, reason=reason), details,
+                         warnings)
         details["server"] = url_used
         if not service.bind():
-            desc = str((service.result or {}).get("description") or "unbekannt")
-            return _fail(f"Bind des Dienstkontos fehlgeschlagen ({desc})", details, warnings)
+            desc = str((service.result or {}).get("description") or M("unbekannt"))
+            return _fail(M("Bind des Dienstkontos fehlgeschlagen ({desc})", desc=desc), details, warnings)
         details["service_bind"] = "ok" if cfg.bind_dn else "anonymous"
         username = (test_username or "").strip()
         if not username:
-            return {"success": True, "message": "Verbindung und Bind des Dienstkontos erfolgreich", "error": None,
+            return {"success": True, "message": M("Verbindung und Bind des Dienstkontos erfolgreich"), "error": None,
                     "warnings": warnings, "details": details}
         entries, count = _search_user(service, cfg, username)
         if count == 0:
-            return _fail("Benutzer nicht gefunden", details, warnings)
+            return _fail(M("Benutzer nicht gefunden"), details, warnings)
         if count > 1:
-            return _fail("Mehrere Benutzer passen auf den Filter – bitte Filter präzisieren", details, warnings)
+            return _fail(M("Mehrere Benutzer passen auf den Filter – bitte Filter präzisieren"), details, warnings)
         entry = entries[0]
         dn = str(entry.get("dn") or "")
         try:
@@ -520,24 +527,26 @@ def _test_sync(cfg: LdapCfg, test_username: Optional[str], test_password: Option
         }
         details["user"] = user
         if groups is None and (policy.allowed_groups or policy.role_mode != "off"):
-            warnings.append("Gruppenmodus „keine Gruppen“ – erlaubte Gruppen und Rollen-Zuordnung greifen nicht")
+            warnings.append(M("Gruppenmodus „keine Gruppen“ – erlaubte Gruppen und Rollen-Zuordnung greifen nicht"))
         if test_password:
             ok = _user_bind(cfg, url_used, dn, test_password, factory)
             user["password_checked"] = True
             user["password_ok"] = ok
             if not ok:
-                return _fail("Passwort des Testbenutzers falsch", details, warnings)
-        return {"success": True, "message": "Benutzer gefunden", "error": None, "warnings": warnings,
+                return _fail(M("Passwort des Testbenutzers falsch"), details, warnings)
+        return {"success": True, "message": M("Benutzer gefunden"), "error": None, "warnings": warnings,
                 "details": details}
     except LdapConfigError as exc:
         return _fail(str(exc), details, warnings)
     except _CONFIG as exc:
-        return _fail(f"Konfigurationsfehler (Filter/Attribute/DN): {type(exc).__name__}", details, warnings)
+        return _fail(M("Konfigurationsfehler (Filter/Attribute/DN): {error}", error=type(exc).__name__), details,
+                     warnings)
     except _UNAVAILABLE + (lexc.LDAPException,) as exc:
-        reason = f"{type(exc).__name__}: {str(exc)[:160]}"
+        reason = _exc_reason(exc)
         if _is_tls_problem(exc):
-            return _fail(f"TLS-Fehler: {reason}", details, warnings)
-        return _fail(f"Verbindung zu {url_used or last_url} fehlgeschlagen: {reason}", details, warnings)
+            return _fail(M("TLS-Fehler: {reason}", reason=reason), details, warnings)
+        return _fail(M("Verbindung zu {url} fehlgeschlagen: {reason}", url=url_used or last_url, reason=reason),
+                     details, warnings)
     finally:
         _unbind(service)
 
@@ -549,5 +558,6 @@ async def test_connection(cfg: LdapCfg, test_username: Optional[str] = None, tes
         return await run_limited(_test_sync, cfg, test_username, test_password, _conn_factory,
                                  timeout=_overall_timeout(cfg) + 2)
     except LdapUnavailable as exc:
-        return {"success": False, "message": None, "error": f"LDAP nicht erreichbar: {exc}", "warnings": [],
+        return {"success": False, "message": None, "error": M("LDAP nicht erreichbar: {reason}", reason=exc),
+                "warnings": [],
                 "details": {"server": None, "security": cfg.security, "service_bind": None, "user": None}}

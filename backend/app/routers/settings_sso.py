@@ -36,6 +36,7 @@ from app.core.config import settings as app_settings
 from app.core.database import DbRead, DbWrite
 from app.core.login_rate_limit import is_login_rate_limited, record_failed_login
 from app.core.timeutil import utcnow
+from app.i18n import M
 from app.models.models import User
 from app.schemas.sso import SsoSettingsUpdate, SsoTestRequest
 from app.services import sso_ldap, sso_oidc, sso_settings
@@ -47,9 +48,9 @@ ROUTER_ORDER = 102
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
 
-SAVED_MESSAGE = "SSO-Einstellungen gespeichert"
-TEST_FAILED_MESSAGE = "SSO-Test fehlgeschlagen"
-TEST_RATE_LIMIT_DETAIL = "Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen."
+SAVED_MESSAGE = M("SSO-Einstellungen gespeichert")
+TEST_FAILED_MESSAGE = "SSO-Test fehlgeschlagen"   # nur Audit (error_message), bleibt deutsch
+TEST_RATE_LIMIT_DETAIL = M("Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen.")
 
 
 def _settings_out(cfg: sso_settings.SsoConfig, *, linked: dict[str, int]) -> dict:
@@ -143,8 +144,8 @@ async def test_sso_settings(
             result = await sso_ldap.test_connection(cfg.ldap, req.test_username, req.test_password)
     except Exception as exc:  # noqa: BLE001 - kein Stacktrace an den Client
         logger.warning("SSO-Test (%s) fehlgeschlagen: %s", req.target, type(exc).__name__)
-        result = {"success": False, "message": None, "error": f"Unerwarteter Fehler: {type(exc).__name__}",
-                  "warnings": [], "details": {}}
+        result = {"success": False, "message": None,
+                  "error": M("Unerwarteter Fehler: {error}", error=type(exc).__name__), "warnings": [], "details": {}}
     ok = bool(result.get("success"))
     if password_test and not _password_confirmed(result):
         # falsches Passwort, unbekannter Benutzer, Verzeichnis gestoert: zaehlt wie ein Fehlversuch [S2]

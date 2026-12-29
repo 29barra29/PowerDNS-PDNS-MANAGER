@@ -26,7 +26,6 @@ import time
 from datetime import date, datetime, timezone
 from typing import Literal
 from fastapi import APIRouter, Body, HTTPException, Depends, Request, status, Form, BackgroundTasks
-from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator, EmailStr, BeforeValidator, AfterValidator
 from typing import Optional, Annotated
@@ -43,6 +42,7 @@ from app.core.login_rate_limit import clear_login_fails, is_login_rate_limited, 
 import pyotp
 from starlette.concurrency import run_in_threadpool
 from app.core.secrets import is_unreadable
+from app.i18n import LocalizedJSONResponse, M
 from app.services import access_revocation, login_session, user_guard
 from app.services import panel_token as ptk
 from app.services.audit import write_audit
@@ -68,7 +68,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 # Gleicher Text fuer IP- und Benutzer-Sperre (keine Aussage, welche greift)
-RATE_LIMIT_DETAIL = "Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen."
+RATE_LIMIT_DETAIL = M("Zu viele fehlgeschlagene Anmeldeversuche. Bitte später erneut versuchen.")
 
 # Aliase (Bauplan B.4): Implementierung in services/login_session.py
 _user_to_dict = login_session.user_to_dict
@@ -79,11 +79,11 @@ _complete_login = login_session.complete_login
 _ensure_local_account = user_guard.ensure_local_account
 
 # --- F5 5.13: 2FA-Geheimnis nicht entschluesselbar -------------------------------------------------------
-TOTP_UNREADABLE_LOGIN = (
+TOTP_UNREADABLE_LOGIN = M(
     "2FA-Geheimnis kann nicht entschlüsselt werden – bitte mit Passkey anmelden oder einen Admin bitten, "
     "2FA zurückzusetzen."
 )
-TOTP_UNREADABLE_DISABLE = (
+TOTP_UNREADABLE_DISABLE = M(
     "2FA-Geheimnis kann nicht entschlüsselt werden – Deaktivierung nur über einen Admin (2FA zurücksetzen)."
 )
 
@@ -97,22 +97,24 @@ def _totp_secret_state(user) -> Literal["ok", "missing", "unreadable"]:
 
 
 # --- Texte der Benutzerverwaltung (F3) ------------------------------------------------------------------
-USER_NOT_FOUND = "Benutzer nicht gefunden"
-OWN_PASSWORD_DETAIL = "Das eigene Passwort bitte unter Einstellungen ändern"
-OWN_FORCE_CHANGE_DETAIL = "Für das eigene Konto kann kein Passwortwechsel erzwungen werden"
-OWN_DEACTIVATE_DETAIL = "Du kannst dich nicht selbst deaktivieren"
-OWN_DEMOTE_DETAIL = "Du kannst dir die Admin-Rolle nicht selbst entziehen"
-OWN_2FA_DETAIL = "Die eigene 2FA bitte unter Einstellungen → API & Sicherheit verwalten"
-OWN_PASSKEYS_DETAIL = "Die eigenen Passkeys bitte unter Einstellungen → API & Sicherheit verwalten"
-OWN_ACCESS_DETAIL = "Die eigenen Zugänge bitte unter Einstellungen → API & Sicherheit verwalten"
-CURRENT_PASSWORD_WRONG = "Aktuelles Passwort ist falsch"
-NEW_PASSWORD_SAME = "Das neue Passwort muss sich vom aktuellen unterscheiden"
-FORGOT_PASSWORD_REPLY = {"message": "Falls ein Konto mit dieser Angabe existiert, wurde eine E-Mail versendet."}
+USER_NOT_FOUND = M("Benutzer nicht gefunden")
+OWN_PASSWORD_DETAIL = M("Das eigene Passwort bitte unter Einstellungen ändern")
+OWN_FORCE_CHANGE_DETAIL = M("Für das eigene Konto kann kein Passwortwechsel erzwungen werden")
+OWN_DEACTIVATE_DETAIL = M("Du kannst dich nicht selbst deaktivieren")
+OWN_DEMOTE_DETAIL = M("Du kannst dir die Admin-Rolle nicht selbst entziehen")
+OWN_2FA_DETAIL = M("Die eigene 2FA bitte unter Einstellungen → API & Sicherheit verwalten")
+OWN_PASSKEYS_DETAIL = M("Die eigenen Passkeys bitte unter Einstellungen → API & Sicherheit verwalten")
+OWN_ACCESS_DETAIL = M("Die eigenen Zugänge bitte unter Einstellungen → API & Sicherheit verwalten")
+CURRENT_PASSWORD_WRONG = M("Aktuelles Passwort ist falsch")
+NEW_PASSWORD_SAME = M("Das neue Passwort muss sich vom aktuellen unterscheiden")
+FORGOT_PASSWORD_REPLY = {"message": M("Falls ein Konto mit dieser Angabe existiert, wurde eine E-Mail versendet.")}
 RESET_LINK_ERRORS = {
-    "smtp_disabled": (400, "E-Mail-Versand ist nicht eingerichtet (Einstellungen → SMTP)"),
-    "no_base_url": (400, "Keine öffentliche Basis-URL konfiguriert (Einstellungen → Profil → Öffentliche Basis-URL)"),
-    "no_email": (400, "Für diesen Benutzer ist keine E-Mail-Adresse hinterlegt"),
-    "send_failed": (502, "E-Mail konnte nicht gesendet werden – Details im Server-Log"),
+    "smtp_disabled": (400, M("E-Mail-Versand ist nicht eingerichtet (Einstellungen → SMTP)")),
+    "no_base_url": (
+        400, M("Keine öffentliche Basis-URL konfiguriert (Einstellungen → Profil → Öffentliche Basis-URL)"),
+    ),
+    "no_email": (400, M("Für diesen Benutzer ist keine E-Mail-Adresse hinterlegt")),
+    "send_failed": (502, M("E-Mail konnte nicht gesendet werden – Details im Server-Log")),
 }
 
 # Reset-Link-Sperre je Ziel-Benutzer (In-Memory, Single-Worker – Rahmenentscheidung; F3 5.3)
@@ -131,9 +133,9 @@ def _reset_link_rate_limited(user_id: int) -> bool:
     return False
 
 
-def _coded_error(status_code: int, detail: str, code: str) -> JSONResponse:
+def _coded_error(status_code: int, detail: str, code: str) -> LocalizedJSONResponse:
     """Fehlerantwort ``{"detail": <Text>, "code": <Maschinencode>}`` (``detail`` bleibt ein String)."""
-    return JSONResponse(status_code=status_code, content={"detail": detail, "code": code})
+    return LocalizedJSONResponse(status_code=status_code, content={"detail": detail, "code": code})
 
 
 def _blank_to_none(v):
@@ -160,7 +162,7 @@ def _validate_single_email(v):
         if "special-use" in str(exc) and _re.fullmatch(r"[^\s@,;<>\"'()\[\]]+@[^\s@,;<>\"'()\[\]]+\.[A-Za-z0-9-]+", v.strip()):
             local, _, domain = v.strip().rpartition("@")
             return f"{local}@{domain.lower()}"
-        raise ValueError(f"Ungueltige E-Mail-Adresse: {exc}") from exc
+        raise ValueError(M("Ungueltige E-Mail-Adresse: {exc}", exc=exc)) from exc
 
 
 # E-Mail-Adressen werden validiert (genau eine Adresse). Vorher waren die Felder freie
@@ -247,7 +249,7 @@ class ProfileUpdate(BaseModel):
         if not s:
             return ""
         if not any(c.isdigit() for c in s):
-            raise ValueError("Telefon muss mindestens eine Ziffer enthalten")
+            raise ValueError(M("Telefon muss mindestens eine Ziffer enthalten"))
         return s
 
     @field_validator("postal_code", "city", "country")
@@ -264,7 +266,7 @@ class ProfileUpdate(BaseModel):
             return None
         s = v.strip().lower()
         if s and s not in PROFILE_LANGUAGES:
-            raise ValueError("Nicht unterstützte Sprache")
+            raise ValueError(M("Nicht unterstützte Sprache"))
         return s
 
 
@@ -289,7 +291,7 @@ class ZoneAccessUpdate(BaseModel):
         for k, val in v.items():
             p = (val or "manage").strip().lower()
             if p not in ("read", "manage"):
-                raise ValueError("permission muss read oder manage sein")
+                raise ValueError(M("permission muss read oder manage sein"))
             out[k.strip()] = p
         return out
 
@@ -344,21 +346,21 @@ def _rate_limited(method: str) -> HTTPException:
 
 
 # --- F10: Anmeldung mit LDAP und externen Konten (5.8) --------------------------------------------------------
-BAD_CREDENTIALS_DETAIL = "Falscher Benutzername oder Passwort"
-ACCOUNT_DISABLED_DETAIL = "Konto ist deaktiviert"
-LOCAL_LOGIN_DISABLED_DETAIL = "Die Anmeldung mit lokalem Konto ist deaktiviert – bitte über SSO anmelden."
-LDAP_UNAVAILABLE_DETAIL = "Der Anmeldedienst (LDAP) ist nicht erreichbar. Bitte später erneut versuchen."
-LDAP_CONFIG_DETAIL = "Die LDAP-Anmeldung ist fehlerhaft konfiguriert – bitte den Administrator informieren."
+BAD_CREDENTIALS_DETAIL = M("Falscher Benutzername oder Passwort")
+ACCOUNT_DISABLED_DETAIL = M("Konto ist deaktiviert")
+LOCAL_LOGIN_DISABLED_DETAIL = M("Die Anmeldung mit lokalem Konto ist deaktiviert – bitte über SSO anmelden.")
+LDAP_UNAVAILABLE_DETAIL = M("Der Anmeldedienst (LDAP) ist nicht erreichbar. Bitte später erneut versuchen.")
+LDAP_CONFIG_DETAIL = M("Die LDAP-Anmeldung ist fehlerhaft konfiguriert – bitte den Administrator informieren.")
 _PROVISIONING_LOGIN_TEXT = {
-    "not_allowed": "Dein Konto ist nicht für dieses Panel freigegeben.",
-    "no_account": "Für dieses Konto ist im Panel kein Zugang eingerichtet. Bitte wende dich an den Administrator.",
+    "not_allowed": M("Dein Konto ist nicht für dieses Panel freigegeben."),
+    "no_account": M("Für dieses Konto ist im Panel kein Zugang eingerichtet. Bitte wende dich an den Administrator."),
     "account_disabled": ACCOUNT_DISABLED_DETAIL,
 }
-EXTERNAL_PASSKEY_LOGIN_DETAIL = "Die Passkey-Anmeldung ist für Konten mit SSO- oder LDAP-Anmeldung nicht möglich"
-EXTERNAL_PASSKEY_REGISTER_DETAIL = "Passkeys sind für Konten mit SSO- oder LDAP-Anmeldung nicht verfügbar"
-EXTERNAL_USERNAME_DETAIL = "Der Benutzername wird beim Anmeldedienst verwaltet und kann nicht geändert werden"
-EXTERNAL_EMAIL_SELF_DETAIL = "Die E-Mail-Adresse wird beim Anmeldedienst verwaltet und kann nicht geändert werden"
-EXTERNAL_EMAIL_ADMIN_DETAIL = "Die E-Mail-Adresse externer Konten wird beim Anmeldedienst verwaltet"
+EXTERNAL_PASSKEY_LOGIN_DETAIL = M("Die Passkey-Anmeldung ist für Konten mit SSO- oder LDAP-Anmeldung nicht möglich")
+EXTERNAL_PASSKEY_REGISTER_DETAIL = M("Passkeys sind für Konten mit SSO- oder LDAP-Anmeldung nicht verfügbar")
+EXTERNAL_USERNAME_DETAIL = M("Der Benutzername wird beim Anmeldedienst verwaltet und kann nicht geändert werden")
+EXTERNAL_EMAIL_SELF_DETAIL = M("Die E-Mail-Adresse wird beim Anmeldedienst verwaltet und kann nicht geändert werden")
+EXTERNAL_EMAIL_ADMIN_DETAIL = M("Die E-Mail-Adresse externer Konten wird beim Anmeldedienst verwaltet")
 MAX_LOGIN_USERNAME = 100
 
 _DUMMY_HASH: Optional[str] = None
@@ -520,13 +522,13 @@ async def login(
         if not sec:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="2FA fehlerhaft konfiguriert (kein Geheimnis) – bitte Admin kontaktieren",
+                detail=M("2FA fehlerhaft konfiguriert (kein Geheimnis) – bitte Admin kontaktieren"),
             )
         code = (totp_code or "").strip().replace(" ", "")
         if not code:
             prom.record_login(method, "2fa_required")
             pending = create_two_factor_pending_token(user.id, method=method)
-            return JSONResponse(
+            return LocalizedJSONResponse(
                 status_code=200,
                 content={
                     "need_two_factor": True,
@@ -538,7 +540,7 @@ async def login(
             prom.record_login("totp", "failure")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Falscher TOTP-Code",
+                detail=M("Falscher TOTP-Code"),
             )
         method = f"{method}+totp"
 
@@ -571,7 +573,7 @@ async def login_two_factor(
         prom.record_login("totp", "failure")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Ungültiger oder abgelaufener Zweitschritt-Token",
+            detail=M("Ungültiger oder abgelaufener Zweitschritt-Token"),
         )
     first = payload["m"]
     result = await db.execute(select(User).where(User.id == payload["sub"]))
@@ -579,7 +581,7 @@ async def login_two_factor(
     if not user or not user.is_active or not getattr(user, "totp_enabled", False):
         record_failed_login(client_ip)
         prom.record_login("totp", "failure")
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Nicht anmeldbar")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=M("Nicht anmeldbar"))
     # Benutzer-Zaehler: dieselbe Sperre wie beim Passwort-Login (kein TOTP-Raten ueber /login/2fa)
     if is_login_rate_limited(client_ip, user.username):
         raise _rate_limited("totp")
@@ -587,7 +589,7 @@ async def login_two_factor(
         # Token einer lokalen Anmeldung, Konto inzwischen extern verknuepft
         record_failed_login(client_ip)
         prom.record_login("totp", "failure")
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Nicht anmeldbar")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=M("Nicht anmeldbar"))
     if first == "password" and user.role != "admin" and not await _local_login_enabled(db):  # static-ok: role-admin
         prom.record_login("totp", "denied")
         await write_audit(db, "LOGIN_FAILED", "user", user.username, user_id=user.id, status="error",
@@ -606,7 +608,7 @@ async def login_two_factor(
         prom.record_login("totp", "failure")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Falscher TOTP-Code",
+            detail=M("Falscher TOTP-Code"),
         )
     resp = await _complete_login(db, user, request, method=f"{first}+totp", clear_fails=(first != "oidc"))
     if from_cookie:
@@ -617,7 +619,7 @@ async def login_two_factor(
 @router.post("/logout")
 async def logout():
     """Abmelden: Auth-Cookie löschen (Frontend speichert keinen Token mehr)."""
-    response = JSONResponse(content={"message": "Abgemeldet"})
+    response = LocalizedJSONResponse(content={"message": M("Abgemeldet")})
     response.delete_cookie(key=app_settings.AUTH_COOKIE_NAME, path="/")
     return response
 
@@ -637,7 +639,7 @@ async def register_public(
     if not await _get_auth_setting(db, "registration_enabled") or not await _local_login_enabled(db):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Registrierung ist deaktiviert",
+            detail=M("Registrierung ist deaktiviert"),
         )
 
     # Captcha gegen Spam-/Bot-Registrierungen.
@@ -646,12 +648,12 @@ async def register_public(
 
     result = await db.execute(select(User).where(User.username == data.username))
     if result.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail="Benutzername existiert bereits")
+        raise HTTPException(status_code=400, detail=M("Benutzername existiert bereits"))
 
     if data.email:
         result = await db.execute(select(User).where(User.email == data.email))
         if result.scalar_one_or_none():
-            raise HTTPException(status_code=400, detail="E-Mail wird bereits verwendet")
+            raise HTTPException(status_code=400, detail=M("E-Mail wird bereits verwendet"))
 
     user = User(
         username=data.username,
@@ -674,7 +676,7 @@ async def register_public(
             base_url=str(request.base_url).rstrip("/"),
         )
 
-    return {"message": "Registrierung erfolgreich. Du kannst dich jetzt anmelden."}
+    return {"message": M("Registrierung erfolgreich. Du kannst dich jetzt anmelden.")}
 
 
 async def _send_welcome_email_safe(user_id: int, base_url: str) -> None:
@@ -743,7 +745,7 @@ async def forgot_password(
     if not await _get_auth_setting(db, "forgot_password_enabled"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Passwort vergessen ist deaktiviert",
+            detail=M("Passwort vergessen ist deaktiviert"),
         )
 
     # Captcha schuetzt davor, dass jemand massenhaft Reset-Mails an fremde Adressen triggert.
@@ -751,7 +753,7 @@ async def forgot_password(
     await _verify_captcha(db, data.captcha_token, get_client_ip(request))
 
     if not data.email and not data.username:
-        raise HTTPException(status_code=400, detail="E-Mail oder Benutzername angeben")
+        raise HTTPException(status_code=400, detail=M("E-Mail oder Benutzername angeben"))
 
     user = None
     if data.email:
@@ -785,19 +787,23 @@ async def reset_password(
     """Set new password using the token from the email (Self-Service- und Admin-Reset-Link)."""
     payload = decode_password_reset_payload(data.token)
     if not payload:
-        raise HTTPException(status_code=400, detail="Ungültiger oder abgelaufener Link. Bitte fordere einen neuen an.")
+        raise HTTPException(
+            status_code=400, detail=M("Ungültiger oder abgelaufener Link. Bitte fordere einen neuen an."),
+        )
     try:
         user_id = int(payload["sub"])
     except (TypeError, ValueError):
-        raise HTTPException(status_code=400, detail="Ungültiger oder abgelaufener Link.")
+        raise HTTPException(status_code=400, detail=M("Ungültiger oder abgelaufener Link."))
 
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if not user or not user.is_active or not user_guard.is_local_account(user):
-        raise HTTPException(status_code=400, detail="Ungültiger oder abgelaufener Link.")
+        raise HTTPException(status_code=400, detail=M("Ungültiger oder abgelaufener Link."))
     # Einmal-Nutzung: Link passt nur zum Passwort-Hash, der beim Anfordern galt.
     if payload.get("pwv") != password_version(user.hashed_password):
-        raise HTTPException(status_code=400, detail="Dieser Link wurde bereits verwendet. Bitte fordere einen neuen an.")
+        raise HTTPException(
+            status_code=400, detail=M("Dieser Link wurde bereits verwendet. Bitte fordere einen neuen an."),
+        )
 
     user.hashed_password = hash_password(data.new_password)
     user.must_change_password = False  # F3 3.2.9: der Nutzer hat selbst ein neues Passwort gesetzt
@@ -805,7 +811,7 @@ async def reset_password(
     logger.info(f"Password reset for user id={user_id}")
     await write_audit(db, "PASSWORD_RESET", "user", user.username, user_id=user.id,
                       details={"ip": get_client_ip(request) or "unknown", "via": "link"})
-    return {"message": "Passwort wurde geändert. Du kannst dich jetzt anmelden."}
+    return {"message": M("Passwort wurde geändert. Du kannst dich jetzt anmelden.")}
 
 
 def _auth_block(request: Request) -> dict:
@@ -862,7 +868,7 @@ async def update_profile(
         # Check if new username is already taken
         result = await db.execute(select(User).where(User.username == data.username))
         if result.scalar_one_or_none():
-            raise HTTPException(status_code=400, detail="Benutzername ist bereits vergeben")
+            raise HTTPException(status_code=400, detail=M("Benutzername ist bereits vergeben"))
         current_user.username = data.username
     
     if "email" in data.model_fields_set:  # mitgeschickt: None/"" = Adresse entfernen
@@ -871,7 +877,7 @@ async def update_profile(
             result = await db.execute(select(User).where(User.email == data.email))
             existing = result.scalar_one_or_none()
             if existing and existing.id != current_user.id:
-                raise HTTPException(status_code=400, detail="E-Mail ist bereits vergeben")
+                raise HTTPException(status_code=400, detail=M("E-Mail ist bereits vergeben"))
         current_user.email = data.email or None
     
     # F8 5.2: mitgeschickt (model_fields_set) -> setzen, leer/Whitespace -> NULL; nicht mitgeschickt -> unveraendert
@@ -896,7 +902,7 @@ async def update_profile(
     await db.flush()
     logger.info(f"User '{current_user.username}' updated their profile")
     return {
-        "message": "Profil aktualisiert",
+        "message": M("Profil aktualisiert"),
         "user": await _user_to_dict(current_user, db),
     }
 
@@ -928,7 +934,7 @@ async def change_password(
     # Alle anderen Sessions sind durch die pwv-Bindung jetzt ungueltig; die eigene bekommt
     # ein frisches Cookie, damit der Nutzer nicht mitten im Panel ausgeloggt wird.
     token = create_access_token(data={"sub": str(current_user.id), "role": current_user.role}, user=current_user)
-    return _set_session_cookie(JSONResponse(content={"message": "Passwort geaendert"}), token)
+    return _set_session_cookie(LocalizedJSONResponse(content={"message": M("Passwort geaendert")}), token)
 
 
 # ========================
@@ -991,7 +997,7 @@ async def create_user(
     """Create a new user. Admin only. E-Mail-Duplikat -> 409, Benutzername-Duplikat -> 400 (F3 3.2.2)."""
     result = await db.execute(select(User).where(User.username == data.username))
     if result.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail="Benutzername existiert bereits")
+        raise HTTPException(status_code=400, detail=M("Benutzername existiert bereits"))
     if await user_guard.email_taken(db, data.email):
         raise HTTPException(status_code=409, detail=user_guard.EMAIL_TAKEN_DETAIL)
 
@@ -1101,7 +1107,7 @@ async def delete_user(
     ``services/dyndns.delete_tokens_of_user`` (WS-F9F11-BE).
     """
     if admin.id == user_id:
-        raise HTTPException(status_code=400, detail="Du kannst dich nicht selbst loeschen")
+        raise HTTPException(status_code=400, detail=M("Du kannst dich nicht selbst loeschen"))
 
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
@@ -1128,7 +1134,7 @@ async def delete_user(
                                "deleted_dyndns_tokens": int(deleted_dyndns or 0)})
     await db.delete(user)
     await db.flush()
-    return {"message": f"Benutzer '{user.username}' geloescht"}
+    return {"message": M("Benutzer '{user}' geloescht", user=user.username)}
 
 
 @router.put("/users/{user_id}/reset-password")
@@ -1164,10 +1170,10 @@ async def reset_user_password(
         details["revoked"] = revoked
     await write_audit(db, "USER_PASSWORD_RESET", "user", user.username, user_id=admin.id, details=details)
     return {
-        "message": f"Passwort für '{user.username}' wurde zurückgesetzt.",
+        "message": M("Passwort für '{user}' wurde zurückgesetzt.", user=user.username),
         "username": user.username,
         "new_password": new_password,  # nur dieses eine Mal
-        "hint": "Bitte unverzüglich an den Nutzer weitergeben – das Passwort wird nicht erneut angezeigt.",
+        "hint": M("Bitte unverzüglich an den Nutzer weitergeben – das Passwort wird nicht erneut angezeigt."),
         "must_change_password": bool(user.must_change_password),
         "revoked": revoked,
     }
@@ -1188,14 +1194,14 @@ async def send_user_reset_link(
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail=OWN_PASSWORD_DETAIL)
     if not user.is_active:
-        raise HTTPException(status_code=400, detail="Benutzer ist deaktiviert")
+        raise HTTPException(status_code=400, detail=M("Benutzer ist deaktiviert"))
     _ensure_local_account(user)
     if not user.email:
         raise HTTPException(status_code=400, detail=RESET_LINK_ERRORS["no_email"][1])
     if _reset_link_rate_limited(user.id):
         raise HTTPException(
             status_code=429,
-            detail="Für diesen Benutzer wurde gerade erst ein Link gesendet – bitte eine Minute warten",
+            detail=M("Für diesen Benutzer wurde gerade erst ein Link gesendet – bitte eine Minute warten"),
         )
     valid_hours = ADMIN_VALID_MINUTES // 60
     try:
@@ -1212,7 +1218,8 @@ async def send_user_reset_link(
         raise HTTPException(status_code=status_code, detail=detail)
     await write_audit(db, "USER_PASSWORD_RESET_LINK", "user", user.username, user_id=admin.id,
                       details={"target_user_id": user.id, "email": user.email, "valid_hours": valid_hours})
-    return {"message": f"Reset-Link an {user.email} gesendet", "email": user.email, "valid_hours": valid_hours}
+    return {"message": M("Reset-Link an {email} gesendet", email=user.email), "email": user.email,
+            "valid_hours": valid_hours}
 
 
 async def _reset_totp(db: AsyncSession, admin: User, user: User) -> bool:
@@ -1254,8 +1261,8 @@ async def reset_user_2fa(
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail=OWN_2FA_DETAIL)
     if not await _reset_totp(db, admin, user):
-        return {"message": "2FA war nicht aktiv", "changed": False, "user": await _user_to_dict(user, db)}
-    return {"message": f"2FA für '{user.username}' zurückgesetzt", "changed": True,
+        return {"message": M("2FA war nicht aktiv"), "changed": False, "user": await _user_to_dict(user, db)}
+    return {"message": M("2FA für '{user}' zurückgesetzt", user=user.username), "changed": True,
             "user": await _user_to_dict(user, db)}
 
 
@@ -1270,7 +1277,7 @@ async def delete_user_passkeys(
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail=OWN_PASSKEYS_DETAIL)
     n = await _remove_passkeys(db, admin, user)
-    return {"message": f"{n} Passkey(s) von '{user.username}' entfernt", "deleted": n}
+    return {"message": M("{n} Passkey(s) von '{user}' entfernt", n=n, user=user.username), "deleted": n}
 
 
 @router.get("/users/{user_id}/access-summary")
@@ -1303,7 +1310,7 @@ async def revoke_user_access(
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail=OWN_ACCESS_DETAIL)
     if not any((opts.panel_tokens, opts.dyndns_tokens, opts.webhooks, opts.reset_2fa, opts.remove_passkeys)):
-        raise HTTPException(status_code=400, detail="Nichts zum Widerrufen ausgewählt")
+        raise HTTPException(status_code=400, detail=M("Nichts zum Widerrufen ausgewählt"))
     revoked = await access_revocation.revoke_all(
         db, user.id, reason="admin_revoke_access",
         panel_tokens=opts.panel_tokens, dyndns_tokens=opts.dyndns_tokens, webhooks=opts.webhooks,
@@ -1315,7 +1322,7 @@ async def revoke_user_access(
                                "totp_reset": totp_reset, "passkeys_removed": passkeys_removed})
     summary = await access_revocation.access_summary(db, user.id)
     return {
-        "message": f"Zugänge von '{user.username}' widerrufen",
+        "message": M("Zugänge von '{user}' widerrufen", user=user.username),
         "revoked": revoked,
         "totp_reset": totp_reset,
         "passkeys_removed": passkeys_removed,
@@ -1340,9 +1347,9 @@ async def convert_user_to_local(
     opts = data or ConvertToLocalBody()
     user = await _get_user_or_404(db, user_id)
     if user.id == admin.id:
-        raise HTTPException(status_code=400, detail="Das eigene Konto kann nicht umgewandelt werden")
+        raise HTTPException(status_code=400, detail=M("Das eigene Konto kann nicht umgewandelt werden"))
     if user_guard.is_local_account(user):
-        raise HTTPException(status_code=400, detail="Das Konto ist bereits ein lokales Konto")
+        raise HTTPException(status_code=400, detail=M("Das Konto ist bereits ein lokales Konto"))
     step_up = await verify_step_up(db, admin, request, opts.step_up)
 
     previous_source, previous_issuer = user.auth_source, user.external_issuer
@@ -1360,10 +1367,10 @@ async def convert_user_to_local(
                                "previous_issuer": previous_issuer,
                                "must_change_password": bool(user.must_change_password), "step_up": step_up})
     return {
-        "message": f"Konto '{user.username}' ist jetzt ein lokales Konto",
+        "message": M("Konto '{user}' ist jetzt ein lokales Konto", user=user.username),
         "username": user.username,
         "new_password": new_password,  # nur dieses eine Mal
-        "hint": "Bitte unverzüglich an den Nutzer weitergeben – das Passwort wird nicht erneut angezeigt.",
+        "hint": M("Bitte unverzüglich an den Nutzer weitergeben – das Passwort wird nicht erneut angezeigt."),
         "must_change_password": bool(user.must_change_password),
     }
 
@@ -1382,7 +1389,7 @@ async def update_user_zones(
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if not user:
-        raise HTTPException(status_code=404, detail="Benutzer nicht gefunden")
+        raise HTTPException(status_code=404, detail=M("Benutzer nicht gefunden"))
 
     # Alle bisherigen Zuordnungen loeschen
     await db.execute(sql_delete(UserZoneAccess).where(UserZoneAccess.user_id == user_id))
@@ -1411,7 +1418,7 @@ async def update_user_zones(
     await write_audit(db, "ZONE_ACCESS_UPDATE", "user", user.username, user_id=admin.id,
                       details={"target_user_id": user.id, "zones": data.zones,
                                "zone_permissions": data.zone_permissions or {}})
-    return {"message": f"Zonen fuer '{user.username}' aktualisiert", "zones": data.zones}
+    return {"message": M("Zonen fuer '{user}' aktualisiert", user=user.username), "zones": data.zones}
 
 
 @router.get("/users/{user_id}/zones")
@@ -1467,7 +1474,7 @@ async def totp_begin(
 ):
     """Startet 2FA-Einrichtung: neues Geheimnis, Secret + otpauth-URI für Authenticator-App."""
     if getattr(current_user, "totp_enabled", False):
-        raise HTTPException(status_code=400, detail="2FA ist bereits aktiv – zuerst deaktivieren")
+        raise HTTPException(status_code=400, detail=M("2FA ist bereits aktiv – zuerst deaktivieren"))
     sec = pyotp.random_base32()
     current_user.totp_pending_secret = sec
     await db.flush()
@@ -1493,16 +1500,16 @@ async def totp_enable(
     if not ps:
         raise HTTPException(
             status_code=400,
-            detail="Zuerst /me/totp/begin aufrufen",
+            detail=M("Zuerst /me/totp/begin aufrufen"),
         )
     if not totp_verify_once(current_user.id, ps, data.code):
-        raise HTTPException(status_code=400, detail="Falscher TOTP-Code")
+        raise HTTPException(status_code=400, detail=M("Falscher TOTP-Code"))
     current_user.totp_secret = ps
     current_user.totp_pending_secret = None
     current_user.totp_enabled = True
     await db.flush()
     await write_audit(db, "TOTP_ENABLE", "user", current_user.username, user_id=current_user.id)
-    return {"message": "2FA aktiviert", "user": await _user_to_dict(current_user, db)}
+    return {"message": M("2FA aktiviert"), "user": await _user_to_dict(current_user, db)}
 
 
 @router.post("/me/totp/disable")
@@ -1514,20 +1521,20 @@ async def totp_disable(
     """2FA ausschalten: Passwort (nur lokale Konten) + gueltiger TOTP."""
     if not _is_external(current_user) and (
             not data.password or not verify_password(data.password, current_user.hashed_password)):
-        raise HTTPException(status_code=400, detail="Passwort ist falsch")
+        raise HTTPException(status_code=400, detail=M("Passwort ist falsch"))
     if not getattr(current_user, "totp_enabled", False):
-        return {"message": "2FA war nicht aktiv", "user": await _user_to_dict(current_user, db)}
+        return {"message": M("2FA war nicht aktiv"), "user": await _user_to_dict(current_user, db)}
     if _totp_secret_state(current_user) == "unreadable":
         raise HTTPException(status_code=409, detail=TOTP_UNREADABLE_DISABLE)
     sec = (getattr(current_user, "totp_secret", None) or "").strip()
     if not sec or not totp_verify_once(current_user.id, sec, data.code):
-        raise HTTPException(status_code=400, detail="Falscher TOTP-Code")
+        raise HTTPException(status_code=400, detail=M("Falscher TOTP-Code"))
     current_user.totp_enabled = False
     current_user.totp_secret = None
     current_user.totp_pending_secret = None
     await db.flush()
     await write_audit(db, "TOTP_DISABLE", "user", current_user.username, user_id=current_user.id)
-    return {"message": "2FA deaktiviert", "user": await _user_to_dict(current_user, db)}
+    return {"message": M("2FA deaktiviert"), "user": await _user_to_dict(current_user, db)}
 
 
 # ========================
@@ -1607,7 +1614,7 @@ async def webauthn_register_complete(
 
     payload = decode_webauthn_challenge_token(data.challenge_token, purpose=TOKEN_TYPE_WEBAUTHN_REG)
     if not payload or str(payload.get("sub")) != str(current_user.id):
-        raise HTTPException(status_code=400, detail="Ungültiges oder abgelaufenes Challenge-Token")
+        raise HTTPException(status_code=400, detail=M("Ungültiges oder abgelaufenes Challenge-Token"))
 
     try:
         result = wa.verify_registration(request, data.credential, payload["chal"])
@@ -1619,7 +1626,7 @@ async def webauthn_register_complete(
         select(WebAuthnCredential).where(WebAuthnCredential.credential_id == result["credential_id"])
     )
     if dup.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail="Dieser Passkey ist bereits registriert")
+        raise HTTPException(status_code=400, detail=M("Dieser Passkey ist bereits registriert"))
 
     cred = WebAuthnCredential(
         user_id=current_user.id,
@@ -1635,7 +1642,7 @@ async def webauthn_register_complete(
     logger.info("Passkey '%s' registered for user '%s'", cred.name, current_user.username)
     await write_audit(db, "PASSKEY_ADD", "user", current_user.username, user_id=current_user.id,
                       details={"credential_id": cred.id, "name": cred.name})
-    return {"message": "Passkey hinzugefügt", "credential": _credential_to_dict(cred)}
+    return {"message": M("Passkey hinzugefügt"), "credential": _credential_to_dict(cred)}
 
 
 @router.delete("/me/webauthn/credentials/{cred_id}")
@@ -1653,12 +1660,12 @@ async def delete_passkey(
     )
     cred = result.scalar_one_or_none()
     if not cred:
-        raise HTTPException(status_code=404, detail="Passkey nicht gefunden")
+        raise HTTPException(status_code=404, detail=M("Passkey nicht gefunden"))
     await write_audit(db, "PASSKEY_DELETE", "user", current_user.username, user_id=current_user.id,
                       details={"credential_id": cred.id, "name": cred.name})
     await db.delete(cred)
     await db.flush()
-    return {"message": "Passkey entfernt"}
+    return {"message": M("Passkey entfernt")}
 
 
 @router.post("/webauthn/login/begin")
@@ -1697,12 +1704,12 @@ async def webauthn_login_complete(
     payload = decode_webauthn_challenge_token(data.challenge_token, purpose=TOKEN_TYPE_WEBAUTHN_AUTH)
     if not payload:
         _fail()
-        raise HTTPException(status_code=400, detail="Ungültiges oder abgelaufenes Challenge-Token")
+        raise HTTPException(status_code=400, detail=M("Ungültiges oder abgelaufenes Challenge-Token"))
 
     cred_id = wa.extract_credential_id(data.credential)
     if not cred_id:
         _fail()
-        raise HTTPException(status_code=400, detail="Ungültige Passkey-Antwort")
+        raise HTTPException(status_code=400, detail=M("Ungültige Passkey-Antwort"))
 
     result = await db.execute(
         select(WebAuthnCredential).where(WebAuthnCredential.credential_id == cred_id)
@@ -1710,13 +1717,13 @@ async def webauthn_login_complete(
     cred = result.scalar_one_or_none()
     if not cred:
         _fail()
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Passkey nicht erkannt")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=M("Passkey nicht erkannt"))
 
     result = await db.execute(select(User).where(User.id == cred.user_id))
     user = result.scalar_one_or_none()
     if not user or not user.is_active:
         _fail(user.username if user else None)
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Konto ist deaktiviert")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=M("Konto ist deaktiviert"))
     if is_login_rate_limited(client_ip, user.username):
         raise _rate_limited("passkey")
     # F10 3.2.3: Passkeys nur fuer lokale Konten (sie wuerden eine Sperre beim Anmeldedienst umgehen); bei
