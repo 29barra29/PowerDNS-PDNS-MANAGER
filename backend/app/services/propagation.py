@@ -12,7 +12,7 @@ ist immer verfuegbar.
 
 Getrennte Backends [D9]: Liegt die Zone auf mehr als einem *schreibbaren* Panel-Server, sind abweichende Serials
 normal (eigenes SOA-EDIT-API je Datenbank). Dann entscheidet bei Peers mit abweichender Serial der
-Inhalts-Fingerprint (``rrsets.zone_fingerprint``, ohne SOA/DNSSEC-Typen), die Serial ist nur Info (Notiz
+Inhaltsvergleich (``compare_content``, ohne SOA/DNSSEC-Typen), die Serial ist nur Info (Notiz
 ``separate_backend``). DNS-Zeilen gelten als ``match``, wenn ihr SOA-Serial der Serial (``edited_serial`` oder
 ``serial``) irgendeines Panel-Servers mit der Zone entspricht; bei Record-Checks entscheidet dort ``record_match``.
 Strenger Serial-Vergleich bleibt fuer Peers mit gleicher Serial (gemeinsame DB), fuer Secondaries (``kind`` Slave
@@ -149,7 +149,7 @@ KEY_RESOLVERS = "propagation_resolvers"
 SETTING_KEYS = (KEY_ENABLED, KEY_AUTH, KEY_IPV6, KEY_RESOLVERS)
 
 # Typen, die beim Inhaltsvergleich zwischen Panel-Servern nicht zaehlen (Serial/Signaturen/Schluessel sind je
-# Backend verschieden) – identisch mit rrsets.zone_fingerprint, damit content_match und Fingerprint uebereinstimmen.
+# Backend verschieden).
 CONTENT_EXCLUDE = frozenset(rrsets.ZONE_FINGERPRINT_EXCLUDE) | rrsets.DNSSEC_AUTO_TYPES
 
 _MSG_BAD_RESOLVER = M("Ungültige Resolver-Adresse: {v} (nur IPv4/IPv6-Adressen erlaubt).")
@@ -486,17 +486,26 @@ def expected_record(zone_json: dict, fqdn: str, rtype: str, origin: str) -> tupl
     return values, comparable
 
 
-def zone_content_index(zone_json: Optional[dict], origin: str) -> dict[tuple[str, str], str]:
-    """``{(name, TYPE): fingerprint}`` ohne SOA und DNSSEC-Typen (wie ``rrsets.zone_fingerprint``)."""
-    return {
-        key: rrsets.snapshot_fingerprint(snap, key[1], origin)
-        for key, snap in rrsets.index_rrsets(zone_json).items()
-        if key[1] not in CONTENT_EXCLUDE
-    }
+def zone_content_index(zone_json: Optional[dict]) -> dict[tuple[str, str], dict]:
+    """``{(name, TYPE): Snapshot}`` ohne SOA und DNSSEC-Typen (``CONTENT_EXCLUDE``)."""
+    return {key: snap for key, snap in rrsets.index_rrsets(zone_json).items() if key[1] not in CONTENT_EXCLUDE}
 
 
-def compare_content(ref_idx: dict, peer_idx: dict) -> tuple[bool, int, list[str]]:
-    differing = sorted(k for k in set(ref_idx) | set(peer_idx) if ref_idx.get(k) != peer_idx.get(k))
+def compare_content(ref_idx: dict, peer_idx: dict, origin: str) -> tuple[bool, int, list[str]]:
+    """Inhaltsvergleich zweier Zonen; Kommentare zaehlen nicht.
+
+    Kanonisiert (``snapshot_fingerprint``, teuer) wird nur, was verschieden geschrieben ist: zwei Zonen mit 20.000 RRsets
+    hielten das Panel sonst ueber 4 s an.
+    """
+    def same(k: tuple[str, str]) -> bool:
+        a, b = ref_idx.get(k), peer_idx.get(k)
+        if a is None or b is None:
+            return False
+        if a["ttl"] == b["ttl"] and a["records"] == b["records"]:
+            return True
+        return rrsets.snapshot_fingerprint(a, k[1], origin) == rrsets.snapshot_fingerprint(b, k[1], origin)
+
+    differing = sorted(k for k in set(ref_idx) | set(peer_idx) if not same(k))
     return (not differing, len(differing), [f"{n} {t}" for n, t in differing[:5]])
 
 
@@ -825,7 +834,7 @@ async def _run_check(run: _Run) -> PropagationResponse:
     comparable = True
     if run.record_fqdn and run.rtype:
         expected_vals, comparable = expected_record(ref_json, run.record_fqdn, run.rtype, zone)
-    ref_idx = zone_content_index(ref_json, zone) if run.content_flag else None
+    ref_idx = zone_content_index(ref_json) if run.content_flag else None
 
     # Phase B: Nameserver – Glue sofort fragen, uebrige Namen parallel aufloesen [D14]
     ns_tasks: list[asyncio.Task] = []
@@ -997,8 +1006,8 @@ def _peer_row(run: _Run, p: _Peer, expected: int, expected_vals: Optional[list[s
         row.notes.append("notify_pending")
 
     if run.content_flag:
-        peer_idx = zone_content_index(z, run.zone_norm)
-        row.content_match, row.content_diff_count, row.content_diff_sample = compare_content(ref_idx or {}, peer_idx)
+        row.content_match, row.content_diff_count, row.content_diff_sample = compare_content(
+            ref_idx or {}, zone_content_index(z), run.zone_norm)
         row.status = "ok" if row.content_match and rec_ok else "mismatch"
         if not match and row.content_match:
             row.notes.append("content_same_serial_differs")
@@ -1017,7 +1026,7 @@ def _peer_row(run: _Run, p: _Peer, expected: int, expected_vals: Optional[list[s
     if not separate:
         row.status = "mismatch"
         return row
-    # getrennte Backends: Inhalts-Fingerprint entscheidet, Serial nur Info [D9]
+    # getrennte Backends: Inhaltsvergleich entscheidet, Serial nur Info [D9]
     row.notes.append("separate_backend")
     if p.full is None:
         code = p.full_error or "deadline"
@@ -1025,11 +1034,9 @@ def _peer_row(run: _Run, p: _Peer, expected: int, expected_vals: Optional[list[s
         row.error_code = code
         row.error = _error_text(code, is_admin=run.is_admin, exc=p.full_exc)
         return row
-    same = rrsets.zone_fingerprint(ref_json) == rrsets.zone_fingerprint(p.full)
-    _m, row.content_diff_count, row.content_diff_sample = compare_content(
-        zone_content_index(ref_json, run.zone_norm), zone_content_index(p.full, run.zone_norm))
-    row.content_match = same
-    row.status = "ok" if same and rec_ok else "mismatch"
+    row.content_match, row.content_diff_count, row.content_diff_sample = compare_content(
+        zone_content_index(ref_json), zone_content_index(p.full), run.zone_norm)
+    row.status = "ok" if row.content_match and rec_ok else "mismatch"
     return row
 
 
