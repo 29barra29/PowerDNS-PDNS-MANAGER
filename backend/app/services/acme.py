@@ -262,16 +262,15 @@ async def present_challenge(
     results = []
     for server_name, client in clients:
         try:
-            zone_data = await client.get_zone(zone)
+            # nur das eigene RRset: ein anderer unlesbarer Record (PowerDNS 5.1) darf Zertifikate nicht blockieren
+            rrsets = await client.get_rrsets(zone, record_name, "TXT", timeout=30.0)
         except PowerDNSAPIError as exc:
             results.append({"server": server_name, "ok": False, "error": exc.detail})
             continue
 
         existing_values: list[str] = []
-        for rr in zone_data.get("rrsets", []):
-            if rr.get("name") == record_name and rr.get("type") == "TXT":
-                existing_values = [r.get("content") for r in rr.get("records", []) if r.get("content")]
-                break
+        for rr in rrsets:
+            existing_values += [r.get("content") for r in rr.get("records", []) if r.get("content")]
 
         merged = list(existing_values)
         if new_value not in merged:
@@ -330,16 +329,15 @@ async def cleanup_challenge(
     results = []
     for server_name, client in clients:
         try:
-            zone_data = await client.get_zone(zone)
+            # nur das eigene RRset: ein anderer unlesbarer Record (PowerDNS 5.1) darf Zertifikate nicht blockieren
+            rrsets = await client.get_rrsets(zone, record_name, "TXT", timeout=30.0)
         except PowerDNSAPIError as exc:
             results.append({"server": server_name, "ok": False, "error": exc.detail})
             continue
 
         existing_values: list[str] = []
-        for rr in zone_data.get("rrsets", []):
-            if rr.get("name") == record_name and rr.get("type") == "TXT":
-                existing_values = [r.get("content") for r in rr.get("records", []) if r.get("content")]
-                break
+        for rr in rrsets:
+            existing_values += [r.get("content") for r in rr.get("records", []) if r.get("content")]
 
         if not existing_values:
             results.append({"server": server_name, "ok": True, "noop": True})
