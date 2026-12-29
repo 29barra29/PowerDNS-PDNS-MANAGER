@@ -5,14 +5,16 @@ wo sich PowerDNS unterscheidet, steht das im Schritt.
 
 - Umlaute in TXT: anlegen, aendern, loeschen; gespeichert wird ``\\DDD``, angegeben werden darf beides.
 - RRset mit Rohwert aus der Zeit vor 5.1: Aenderungen am RRset gehen wieder, der Rohwert wird dabei kodiert.
-- Deaktivierte Werte ueberleben Anlegen, Aendern und Loeschen eines anderen Werts (gingen auf 4.9 verloren).
+- Deaktivierte Werte ueberleben Anlegen, Aendern und Loeschen eines anderen Werts (gingen auf 4.9 verloren); aktiv
+  angelegt wird ein deaktivierter Wert eingeschaltet.
+- Suche: Umlaute finden Rohwerte und ``\\DDD``, Begriffe mit Leerzeichen finden etwas.
 - Werte, die PowerDNS umschreibt (``\\;``, lange IPv6-Form), lassen sich mit dem gesendeten Wert wiederfinden – auch
   auf dem zweiten Server.
 - Text-Editor (Bulk): HTTPS, LOC und Umlaute; die zweite Vorschau meldet keine Aenderung.
 - Verlauf: Zuruecksetzen auf einen Rohwert, ein deaktivierter Wert bleibt.
 - Import mit und ohne NS-Records in der Datei, ohne Erfolg -> Fehlerstatus und keine Zone.
 - Ab 5.1: maskierter Punkt in einem Namen wird abgelehnt statt veraendert; ein unlesbarer Record sperrt die Zone,
-  die Meldung nennt ihn und er laesst sich loeschen.
+  die Meldung nennt ihn und er laesst sich loeschen. Ohne den Namen gilt das auch fuer 4.9 und 5.0.
 - E2E_PDNS_LUA_UPDATES=no: 409 ``lua_updates_disabled``, Hinweis in Bulk- und Import-Vorschau, Import scheitert.
 - DNSSEC: Deaktivieren veroeffentlicht einen unveroeffentlichten Schluessel nicht.
 """
@@ -119,9 +121,15 @@ def _check_umlauts(ctx, zone: str) -> None:
 
 def _check_raw_value(ctx) -> None:
     zone = _raw_zone(ctx, "ws302-roh", 't 300 IN TXT "Büro"\nt 300 IN TXT "zwei"\n')
-    with ctx.step("RRset mit Rohwert: neuer Wert, Rohwert wird kodiert, Loeschen in beiden Schreibweisen"):
+    with ctx.step("RRset mit Rohwert: neuer Wert, Rohwert wird kodiert, Suche und Loeschen in beiden Schreibweisen"):
         _done_everywhere(ctx, _add(ctx, zone, "t", "TXT", '"drei"'), "Wert ergaenzen")
         _all_stored(ctx, zone, "t", "TXT", ['"B\\195\\188ro"', '"zwei"', '"drei"'], "Rohwert repariert")
+        zone2 = _raw_zone(ctx, "ws302-roh", f't 300 IN TXT "Büro 7 {zone}"\n')
+        _add(ctx, zone, "s", "TXT", f'"Büro 7 {zone}"')
+        for srv in ctx.pdns.servers:
+            for q in (f"Büro 7 {zone}", f"7 {zone}"):  # roh in zone2, kodiert in zone
+                hits = ctx.api("GET", f"search/{srv}?q={quote(q)}", expect=200).json()["results"]
+                ctx.eq(sorted(h["name"] for h in hits), sorted([f"s.{zone}", f"t.{zone2}"]), f"Suche {q!r} ({srv})")
         _done_everywhere(ctx, _del(ctx, zone, "t", "TXT", '"Büro"'), "Rohwert loeschen")
         _all_stored(ctx, zone, "t", "TXT", ['"zwei"', '"drei"'], "nur der Wert ist weg")
 
@@ -152,6 +160,10 @@ def _check_disabled(ctx, zone: str) -> None:
         _all_stored(ctx, zone, "aus", "A", ["192.0.2.2", off], "nach dem Aendern")
         _del(ctx, zone, "aus", "A", "192.0.2.2")
         _all_stored(ctx, zone, "aus", "A", [off], "nach dem Loeschen")
+        _done_everywhere(ctx, _add(ctx, zone, "aus", "A", "192.0.2.66"), "aktiv anlegen")
+        _all_stored(ctx, zone, "aus", "A", ["192.0.2.66"], "eingeschaltet statt nur gespeichert gemeldet")
+        _add(ctx, zone, "aus", "A", "192.0.2.67", disabled=True)
+        _del(ctx, zone, "aus", "A", "192.0.2.67")
         _del(ctx, zone, "aus", "A", "192.0.2.66")
         _all_stored(ctx, zone, "aus", "A", [], "auch der deaktivierte Wert laesst sich loeschen")
 
@@ -209,6 +221,21 @@ def _check_escaped_dot(ctx, zone: str) -> None:
             "name": f"punkt2.{zone}", "type": "CNAME", "ttl": 300, "records": [{"content": value}]}]}}).json()
         ctx.eq([i["params"]["server"] for i in p["issues"] if i["code"] == "name_escape_unsupported"], strict,
                "Bulk-Vorschau")
+
+
+def _check_unreadable_any(ctx) -> None:
+    zone = _track(ctx, "ws302-kaputt")
+    ctx.pdns.request("ns1", "POST", "/zones", {"name": zone, "kind": "Native", "nameservers": [NS],
+                                               "zone": "x 300 IN A kein-ip\nwww 300 IN A 192.0.2.1\n"})
+    with ctx.step("Unlesbarer A-Record: gleicher Fehler in jeder Version, auch beim Export; Loeschen behebt es"):
+        named = _at_least(ctx, "ns1", 5, 1)  # erst 5.1 nennt den Record
+        for path in (f"records/ns1/{_z(zone)}", f"zones/ns1/{_z(zone)}/export"):
+            d = ctx.api("GET", path, expect=422).json()["detail"]
+            ctx.eq((d["code"], d.get("record"), d.get("type"), d["server"]),
+                   ("zone_record_unreadable", *((f"x.{zone}", "A") if named else (None, None)), "ns1"), path)
+            _no_json(ctx, d["message"])
+        _del(ctx, zone, "x", "A")
+        ctx.check(f"www.{zone}" in ctx.api("GET", f"zones/ns1/{_z(zone)}/export", expect=200).text, "Export")
 
 
 def _check_unreadable(ctx) -> None:
@@ -337,6 +364,7 @@ def check_fresh(ctx) -> None:
     _check_text_editor(ctx, zone)
     _check_rollback(ctx)
     _check_escaped_dot(ctx, zone)
+    _check_unreadable_any(ctx)
     _check_unreadable(ctx)
     _check_import(ctx)
     locked = [s for s in ctx.pdns.servers if not ctx.pdns.lua_updates(s)]
