@@ -104,7 +104,7 @@ function LocalPasskeysCard() {
                 <p className="text-sm text-amber-300">{t('settings.integrations.passkeyUnsupported')}</p>
             ) : (
                 <div className="flex flex-wrap gap-2 items-end max-w-lg">
-                    <div className="flex-1 min-w-[10rem]">
+                    <div className="flex-1 basis-72">
                         <label className="block text-xs text-text-muted mb-0.5">{t('settings.integrations.passkeyNameLabel')}</label>
                         <input
                             value={pkName}

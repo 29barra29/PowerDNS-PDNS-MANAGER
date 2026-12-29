@@ -1,6 +1,6 @@
 // Produktbilder aufnehmen (nach seed.js, Start ueber run.sh). Jedes Bild ist ein Eintrag in SHOTS: Seite oeffnen, warten
 // bis alles geladen ist, Zustand herstellen. Texte fuer Selektoren kommen aus den Sprachdateien des Frontends.
-// Aufnahme: Fenster 1440x900 mit Faktor 1,5, WebP. Vor jedem Bild wird geprueft: nichts laedt mehr, keine Fehlermeldung.
+// Aufnahme: immer Fenster 1440x900 mit Faktor 1,5, WebP. Vor jedem Bild wird geprueft: nichts laedt mehr, keine Fehlermeldung.
 const fs = require('node:fs')
 const path = require('node:path')
 const { chromium, expect } = require('@playwright/test')
@@ -16,11 +16,8 @@ const ONLY = (process.env.SHOTS_ONLY || '').split(',').map((s) => s.trim()).filt
 const LOCALE = LANG === 'de' ? 'de-DE' : 'en-US' // wie das Panel Datum und Uhrzeit schreibt
 const L = TEXT[LANG]
 const MAIN = 'example.com.'
-// Alle Bilder haben 2160x1350 Pixel. Abweichende Fensterbreite, wo 1440x900 Inhalte knapp anschneidet
-// (servers: die Tab-Leiste ist breiter als das Fenster und soll zwischen zwei Tabs enden). Immer ein Vielfaches von 8.
-const WIDTH = { propagation: 1536, history: 1536, servers: { de: 1464, en: 1408 } }
-const widthOf = (name) => WIDTH[name]?.[LANG] || Number(WIDTH[name]) || 1440
-const PIXELS = { width: 2160, height: 1350 }
+const VIEWPORT = { width: 1440, height: 900 }
+const SCALE = 1.5 // alle Bilder haben 2160x1350 Pixel
 const MAX_BYTES = 250 * 1024
 
 const t = (key, vars) => tl(LANG, key, vars)
@@ -148,10 +145,9 @@ async function main() {
   const encoder = await (await browser.newContext()).newPage()
   try {
     for (const name of names) {
-      const scale = PIXELS.width / widthOf(name)
       const context = await browser.newContext({
-        baseURL: BASE_URL, storageState, deviceScaleFactor: scale, colorScheme: 'dark', reducedMotion: 'reduce',
-        viewport: { width: PIXELS.width / scale, height: PIXELS.height / scale }, locale: LOCALE, timezoneId: 'Europe/Berlin',
+        baseURL: BASE_URL, storageState, deviceScaleFactor: SCALE, colorScheme: 'dark', reducedMotion: 'reduce',
+        viewport: VIEWPORT, locale: LOCALE, timezoneId: 'Europe/Berlin',
       })
       await routeExternal(context)
       const page = await context.newPage()

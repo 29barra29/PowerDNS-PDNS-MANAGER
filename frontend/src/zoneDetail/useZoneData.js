@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api'
 import { normalizeRecordName } from '../lib/dnsName.js'
-import { apiErrorText, fanoutErrorText } from '../lib/apiErrorText.js'
+import { apiErrorText, fanoutErrorText, unreadableRecordOf } from '../lib/apiErrorText.js'
 import { decodeRecordContent } from '../lib/dnsText.js'
 import { fanoutNoMatch, fanoutSummary, formatFanoutWarnings, sameRrset } from '../lib/fanout.js'
 import {
@@ -45,6 +45,8 @@ export default function useZoneData(server, zoneId) {
     const [error, setError] = useState('')
     const [success, setSuccess] = useState('')
     const [warning, setWarning] = useState('')
+    /** Record, wegen dem PowerDNS die Zone nicht ausgibt: { server, record, type } oder null (UnreadableRecordBanner) */
+    const [unreadable, setUnreadable] = useState(null)
     /** Offener Record-Dialog: { seq, mode: 'add'|'edit'|'clone', record } oder null */
     const [recordForm, setRecordForm] = useState(null)
     const [slotState, setSlotStateMap] = useState({})
@@ -158,11 +160,14 @@ export default function useZoneData(server, zoneId) {
             setRecords(list)
             setZoneMeta(meta)
             setZoneLoadSeq(seq)
+            setUnreadable(null)
             if (list.some((r) => r?.type === 'LUA')) ensureLuaStatus()
             event = { seq, ok: true, silent, records: list, zoneMeta: meta, error: null }
         } else {
             const err = recRes.reason
-            setError(apiErrorText(err, tRef.current))
+            const target = unreadableRecordOf(err)
+            setUnreadable(target)
+            if (!target) setError(apiErrorText(err, tRef.current))
             event = { seq, ok: false, silent, records: null, zoneMeta: null, error: err }
         }
         setLoading(false)
@@ -297,6 +302,30 @@ export default function useZoneData(server, zoneId) {
         }
     }, [t, server, zoneId, zoneKey, records, reportFanout, loadZone, luaUpdatesBlockedServers])
 
+    /**
+     * Record loeschen, den PowerDNS nicht lesen kann: ohne content, also den ganzen Eintrag mit allen Werten. manage_ptr
+     * ist aus: Ohne den Wert ist die Adresse unbekannt. true = geloescht und Zone neu geladen.
+     */
+    const deleteUnreadable = useCallback(async () => {
+        if (!unreadable) return false
+        const { record: name, type } = unreadable
+        const label = name.replace(/\.$/, '')
+        const servers = [server, ...otherWritableServers.map((s) => s.name)].join(', ')
+        if (!window.confirm(t('zoneDetail.unreadableDeleteConfirm', { name: label, type, servers }))) return false
+        try {
+            const body = isPtrType(type) ? { name, type, manage_ptr: false } : { name, type }
+            const res = await api.deleteRecord(server, zoneId, body)
+            setError('')
+            reportFanout(res?.details, { name, type })
+            setSuccess(t('zoneDetail.recordDeleted', { type, name: label }))
+            await loadZone({ silent: true })
+            return true
+        } catch (err) {
+            setError(apiErrorText(err, t))
+            return false
+        }
+    }, [t, unreadable, server, zoneId, otherWritableServers, reportFanout, loadZone])
+
     return {
         server, zoneId, zoneName, zoneKey,
         records, zoneMeta, loading, zoneLoadSeq,
@@ -306,6 +335,7 @@ export default function useZoneData(server, zoneId) {
         loadZone, subscribeZoneLoaded,
         recordForm, openAdd, openEdit, openClone, closeRecordForm,
         handleDelete, reportFanout, resolveName, relativeName,
+        unreadable, deleteUnreadable,
         slotState, setSlotState,
         luaPolicy, luaStatus, luaStatusLoading, luaStatusError, ensureLuaStatus, luaRelevantServers, luaInactiveServers,
         luaUpdatesBlockedServers,

@@ -203,10 +203,10 @@
       "apiInfoTitle": "Mi az API és hol található a dokumentációja?",
       "apiInfoP1": "A webes felület egy REST API-val kommunikál, amely az alkalmazással azonos hoszton a {{prefix}} útvonalon érhető el (pl. https://a-szervered:5380).",
       "apiInfoP2": "A panel-token csak egy másik bejelentkezési mód ugyanahhoz az API-hoz: munkamenet-süti helyett az „Authorization: Bearer <teljes token>” fejlécet küldöd. A beállítások, a felhasználókezelés és a hozzáférési adatok (jelszó, 2FA, passkeyek, tokenek, webhookok) mindig böngészős bejelentkezést igényelnek.",
-      "apiInfoP3": "Írásos áttekintés (curl-példa, tokentípusok) a repository docs/PANEL-API.md fájljában. Ha a rendszergazda engedélyezi, interaktív OpenAPI is elérhető a /docs címen (DOCS_ENABLED környezeti változó a szerveren).",
+      "apiInfoP3": "Írásos áttekintés (curl-példa, tokentípusok) a repository docs/PANEL-API.en.md fájljában. Ha a rendszergazda engedélyezi, interaktív OpenAPI is elérhető a /docs címen (DOCS_ENABLED környezeti változó a szerveren).",
       "apiInfoCodeLabel": "Példa (a helyőrzőket cseréld ki):",
       "curlExample": "curl -sS -H \"Authorization: Bearer <A_TELJES_TOKENED>\" \"{{origin}}/api/v1/auth/me\"",
-      "apiDocHint": "Részletes leírás: a projekt repository-jában, docs/PANEL-API.md fájl",
+      "apiDocHint": "Részletes leírás: a projekt repository-jában, docs/PANEL-API.en.md fájl",
       "webhooks": "Webhookok",
       "webhookFieldName": "Név",
       "passkeys": "Passkeyek (bejelentkezés egy kattintással)",
@@ -276,7 +276,7 @@
     "smtpFromEmailPlaceholder": "noreply@a-te-domainod.com",
     "smtpFromNamePlaceholder": "PDNS Manager",
     "pdnsApiUrlPlaceholder": "http://192.168.1.10:8081",
-    "apiKeyKeepPlaceholder": "••••••••  (hagyd üresen a meglévő kulcs megtartásához)",
+    "apiKeyKeepPlaceholder": "•••••••• (üres = változatlan)",
     "apiKeyPlaceholder": "az-api-kulcsod",
     "revealExistingApiKey": "Meglévő API-kulcs megjelenítése (naplózva lesz)",
     "myZones": "Saját zónáim",
@@ -540,7 +540,7 @@
       "requireTotpHint": "Kapcsold ki, ha az identitásszolgáltató már megköveteli a többfaktoros bejelentkezést. LDAP-bejelentkezésnél a 2FA mindig érvényes.",
       "roleMode": "Szerepkör átvétele a csoportokból",
       "roleModeHint": "Minden bejelentkezéskor érvényesül. Az utolsó aktív admint soha nem fokozzuk le automatikusan.",
-      "roleModeOff": "Nem – a szerepköröket csak a panelen osztjuk ki",
+      "roleModeOff": "Nem – szerepkör csak a panelen",
       "roleModePromote": "Csak előléptetés – az admin-csoportok tagjai adminná válnak",
       "roleModeSync": "Szinkronizálás – csak addig admin, amíg admin-csoport tagja",
       "saveFailed": "Az SSO-beállításokat nem sikerült menteni.",
@@ -554,7 +554,7 @@
       "secretShow": "Titok megjelenítése",
       "secretUnreadable": "A mentett titok nem olvasható (megváltozott a kulcs?) – kérlek, add meg újra.",
       "security": "Titkosítás",
-      "securityLdaps": "LDAPS (TLS a kapcsolat kezdetétől, ldaps://)",
+      "securityLdaps": "LDAPS (TLS a kapcsolat kezdetétől)",
       "securityNone": "Nincs – titkosítatlan jelszavak (csak SSO_ALLOW_INSECURE mellett)",
       "securityStarttls": "StartTLS (ldap://, majd TLS)",
       "serverUrls": "Szerverek (soronként egy)",
@@ -786,7 +786,8 @@
     "url": "URL",
     "noServersTitle": "Nincs beállított DNS-szerver",
     "noServersBody": "Egy rendszergazdának legalább egy PowerDNS-szervert fel kell vennie a Beállítások → DNS-szerverek alatt.",
-    "statusUnknown": "Állapot ismeretlen"
+    "statusUnknown": "Állapot ismeretlen",
+    "daemonAuthoritative": "Autoritatív"
   },
   "audit": {
     "title": "Eseménynapló",
@@ -1177,7 +1178,11 @@
     "importNsHint": "Üresen maradhat, ha a zónafájl tartalmaz NS-rekordokat.",
     "importPartial": "Az importálás csak részben sikerült. A zóna ezeken a szervereken létezik: {{servers}}. Hibák a többi szerveren:",
     "importedSuccess": "A(z) {{zone}} zóna importálva.",
-    "templateRecordsFailed": "A(z) {{zone}} zóna létrejött, de a sablon alábbi rekordjai hiányoznak:"
+    "templateRecordsFailed": "A(z) {{zone}} zóna létrejött, de a sablon alábbi rekordjai hiányoznak:",
+    "createFailed": "A zónát egyetlen szerveren sem sikerült létrehozni.",
+    "createPartial": "A zóna csak részben jött létre. Ezeken a szervereken létezik: {{servers}}. Hibák a többi szerveren:",
+    "createNothing": "A(z) {{zone}} zóna ezeken a szervereken már létezik: {{servers}}. Semmi sem jött létre, és semmi sem változott.",
+    "createPartialDnssec": "A DNSSEC a következő próbálkozáshoz ki van kapcsolva: a(z) {{server}} szerverhez tartozik, egy második szerver saját kulcsokat hozna létre."
   },
   "zoneDetail": {
     "back": "Vissza",
@@ -1285,7 +1290,7 @@
     "recordDNAME": "DNAME – részfa delegálása",
     "recordLOC": "LOC – földrajzi hely",
     "recordNAPTR": "NAPTR – feloldás (pl. SIP)",
-    "recordDS": "DS – DNSSEC-delegálás (Delegation Signer)",
+    "recordDS": "DS – DNSSEC-delegálás",
     "recordDNSKEY": "DNSKEY – nyilvános DNSSEC-kulcs",
     "recordNSEC": "NSEC – nemlétezés igazolása (DNSSEC)",
     "recordNSEC3": "NSEC3 – nemlétezés igazolása (hashelt)",
@@ -1293,12 +1298,12 @@
     "recordRRSIG": "RRSIG – DNSSEC-aláírás",
     "recordSPF": "SPF – (mint a TXT, régi elnevezés)",
     "recordHTTPS": "HTTPS – HTTPS-erőforrásrekord",
-    "recordSVCB": "SVCB – szolgáltatáskötés (Service Binding)",
+    "recordSVCB": "SVCB – szolgáltatáskötés",
     "recordOPENPGPKEY": "OPENPGPKEY – OpenPGP-kulcs",
     "hintTitle": "Formátum és példák",
     "hintSOA": "Sorrend (szóközzel elválasztva): elsődleges NS · RNAME (SOA e-mail-cím a @ helyett ponttal, pl. hostmaster.example.com.) · Serial · Refresh · Retry · Expire · Minimum.\nPélda: ns1.example.com. hostmaster.example.com. 2025010101 3600 900 1209600 3600",
     "hintNS": "A névszerver hosztneve FQDN-ként (a végén ajánlott a pont).\nPélda: ns1.provider.net.",
-    "hintA": "Csak az IPv4-cím, port nélkül.\nPélda: 93.184.216.34",
+    "hintA": "Csak az IPv4-cím, port nélkül.\nPélda: 192.0.2.10",
     "hintAAAA": "IPv6-cím a szokásos írásmóddal.\nPélda: 2001:db8:85a3::8a2e:370:7334",
     "hintCNAME": "Célhoszt (FQDN).\nPélda: lb.example.com.",
     "hintALIAS": "Egyetlen célhosztnév (CNAME-hez hasonló, szolgáltatófüggő).\nPélda: target.example.com.",
@@ -1337,7 +1342,7 @@
     "rdataPhSVCB": "1 pool.example.net. port=443",
     "rdataPhOPENPGPKEY": "mQCNAz… (Base64)",
     "enterIpv4": "Kérjük, adj meg egy IPv4-címet.",
-    "invalidIpv4": "Nem érvényes IPv4-cím (pl. 93.184.216.34).",
+    "invalidIpv4": "Nem érvényes IPv4-cím (pl. 192.0.2.10).",
     "enterIpv6": "Kérjük, adj meg egy IPv6-címet.",
     "invalidIpv6": "Nem érvényes IPv6-cím (pl. 2001:db8::1).",
     "enterHostname": "Kérjük, adj meg egy hosztnevet.",
@@ -1424,7 +1429,12 @@
     "recordUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: a(z) {{record}} rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. A panelben nem szerkeszthető. Töröld az összes értékével együtt a panel API-ján keresztül, vagy javítsd ki közvetlenül a szerveren.",
     "txtLineBreak": "A TXT-rekord nem tartalmazhat sortörést. Írj mindent egy sorba.",
     "txtQuotesUnbalanced": "A nyitó idézőjelnek nincs megfelelő párja. Hagyd el a külső idézőjeleket, a panel hozzáadja őket.",
-    "zoneUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: az egyik rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. A panelben nem szerkeszthető. Töröld az összes értékével együtt a panel API-ján keresztül, vagy javítsd ki közvetlenül a szerveren."
+    "zoneUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: az egyik rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. A panelben nem szerkeszthető. Töröld az összes értékével együtt a panel API-ján keresztül, vagy javítsd ki közvetlenül a szerveren.",
+    "unreadableIntro": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: a(z) {{record}} rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni.",
+    "recordUnreadableOpenZone": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: a(z) {{record}} rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. A zóna nézetében törölheted, vagy javítsd ki az értéket közvetlenül a szerveren.",
+    "unreadableDeleteHint": "Itt nem szerkesztheted, de törölheted. Utána a zóna újra olvasható, hacsak nincs benne még egy ilyen rekord. Vagy javítsd ki az értéket közvetlenül a szerveren.",
+    "unreadableDeleteButton": "Rekord törlése",
+    "unreadableDeleteConfirm": "Törlöd a(z) {{name}} ({{type}}) rekordot az összes értékével együtt? Érintett szerverek: {{servers}}\n\nA panel nem ismeri az értékeket, és nem tudja visszaállítani őket."
   },
   "settingsMore": {
     "updatesScriptHint": "Gitet használ (fetch + a legújabb v* kiadási címke, illetve pull a main ágon), újraépíti a backend-lemezképet, és újraindítja a konténereket. Feltétel: .git mappa (install.sh vagy git clone). Címkéről végzett telepítés után a sima git pull gyakran nem csinál semmit – erre való az update.sh.",
@@ -1533,7 +1543,7 @@
     "secretLabel": "Titkos érték"
   },
   "ttlInput": {
-    "presetPlaceholder": "Előbeállítás …",
+    "presetPlaceholder": "Javaslat …",
     "outOfRange": "A TTL értékének {{min}} és {{max}} másodperc közötti egész számnak kell lennie."
   },
   "pageSpinner": {
@@ -1560,7 +1570,9 @@
     "registrationFailed": "A regisztráció sikertelen",
     "requestFailed": "A kérés sikertelen",
     "resetFailed": "A jelszó visszaállítása sikertelen",
-    "logoUploadFailed": "A logó feltöltése sikertelen"
+    "logoUploadFailed": "A logó feltöltése sikertelen",
+    "pdnsUnreachable": "A(z) {{server}} szerver nem válaszol. Ellenőrizd, hogy fut-e rajta a PowerDNS, és elérhető-e a panelről.",
+    "pdnsUnreachableAt": "A(z) {{server}} szerver ({{url}}) nem válaszol. Ellenőrizd, hogy fut-e rajta a PowerDNS, és elérhető-e a panelről."
   },
   "errorBoundary": {
     "title": "A felület nem tölthető be",
@@ -1767,7 +1779,7 @@
     "filterInvalidRange": "Az „Ettől” értéknek az „Eddig” előtt kell lennie.",
     "filterReset": "Szűrők visszaállítása",
     "filterSearch": "Keresés",
-    "filterSearchPlaceholder": "Név vagy tartalom, pl. www vagy 192.0.2.1",
+    "filterSearchPlaceholder": "Név vagy tartalom",
     "filterStatus": "Állapot",
     "filterTo": "Eddig",
     "filterType": "Rekordtípus",

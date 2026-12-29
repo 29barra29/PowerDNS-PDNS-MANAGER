@@ -372,7 +372,7 @@ export default function AuditLogPage() {
                                         tabIndex={0}
                                         onClick={() => openDrawer(log)}
                                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDrawer(log) } }}
-                                        className="border-b border-border/30 hover:bg-bg-hover/30 cursor-pointer focus:outline-none focus-visible:bg-bg-hover/40"
+                                        className="border-b border-border/30 hover:bg-bg-hover/30 cursor-pointer focus-visible:bg-bg-hover/40 focus-visible:-outline-offset-2"
                                     >
                                         <td className="p-3 text-xs text-text-secondary whitespace-nowrap">{fmtDateTime(log.timestamp)}</td>
                                         <td className="p-3 text-xs text-text-primary"><ActorLabel entry={log} t={t} /></td>

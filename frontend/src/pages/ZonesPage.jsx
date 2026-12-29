@@ -8,11 +8,12 @@ import api from '../api'
 import ModalErrorBanner from '../components/ModalErrorBanner'
 import DnssecOptionsFields from '../components/dnssec/DnssecOptionsFields'
 import ModalPortal from '../components/common/ModalPortal'
-import { apiErrorText, resultErrors, serverErrorLine, serverErrorText } from '../lib/apiErrorText.js'
+import { apiErrorText, errorCode, serverErrorText } from '../lib/apiErrorText.js'
 import { toPunycode } from '../lib/dnsName.js'
 import { useDialogFocus } from '../lib/useDialogFocus'
 import {
-    asciiZoneName, createTemplateRecords, importOutcome, importProblemText, normalizeNameservers, splitNameservers,
+    asciiZoneName, createOutcome, createProblemText, createTemplateRecords, importOutcome, importProblemText,
+    normalizeNameservers, splitNameservers,
 } from '../lib/zoneForms.js'
 import {
     DEFAULT_DNSSEC_OPTIONS, NSEC3_MAX_ITERATIONS, buildDnssecPayload, dnssecServerOf, hasDnssecWarning,
@@ -123,7 +124,9 @@ export default function ZonesPage() {
     const [imBusy, setImBusy] = useState(false)
     // Fehler der Dialoge erscheinen im Dialog, nicht hinter dem Overlay (F8-C03/C05, N1)
     const [imError, setImError] = useState('')
-    const [createError, setCreateError] = useState('')
+    // { title, message } oder null; ohne title steht die Zusammenfassung schon in der ersten Zeile der Meldung
+    const [createError, setCreateErrorState] = useState(null)
+    const setCreateError = (message, { title = t('zones.createError') } = {}) => setCreateErrorState(message ? { title, message } : null)
     // zaehlen die Versuche: Das Fehlerbanner rollt bei jedem Versuch ins Bild (ModalErrorBanner reveal)
     const [imSeq, setImSeq] = useState(1)
     const [createSeq, setCreateSeq] = useState(1)
@@ -311,22 +314,22 @@ export default function ZonesPage() {
             }
             if (createForm.enable_dnssec) payload.dnssec_options = buildDnssecPayload(dnssecOpts)
             const res = await api.createZone(payload)
-            setCreateResult(res || {})
-
             const details = (res && res.details) ? res.details : {}
-            const hasError = Object.values(details).some(v => String(v).startsWith('error:'))
+            const outcome = createOutcome(details)
             // DNSSEC-Warnung (created; dnssec-error|dnssec-skipped): Dialog bleibt offen, damit sie sichtbar ist
             const dnssecWarning = hasDnssecWarning(details)
-            if (hasError) {
-                setCreateError(resultErrors(details).map((e) => serverErrorLine(e, t)).join('\n'))
-            }
+            // Liste je Server nur mit DNSSEC-Hinweisen: Alles andere steht in der Erfolgs- bzw. Fehlermeldung
+            setCreateResult(dnssecWarning ? res : null)
 
-            // Template-Records (nur ohne Server-Fehler)
+            // Template-Records, sobald die Zone auf mindestens einem Server neu ist. Kommt sie bei einem spaeteren Versuch
+            // auf weiteren Servern dazu, verteilt derselbe Aufruf sie auch dorthin (vorhandene Werte bleiben einfach).
             const selectedTemplate = templates.find(tpl => String(tpl.id) === selectedTemplateId)
-            if (selectedTemplate && (selectedTemplate.records || []).length > 0 && !hasError) {
+            let templateProblem = ''
+            if (selectedTemplate && (selectedTemplate.records || []).length > 0 && outcome.created.length > 0) {
                 const sData = await api.getServers()
-                // Nur ein Server mit Schreibrecht kommt in Frage (sonst 403 und stille Fehler).
-                const srv = (sData.servers || []).find(s => s.is_reachable && s.allow_writes !== false)
+                // Nur ein Server mit Schreibrecht, der die Zone hat, kommt in Frage (sonst 403 und stille Fehler).
+                const present = [...outcome.created, ...outcome.existing]
+                const srv = (sData.servers || []).find(s => s.is_reachable && s.allow_writes !== false && present.includes(s.name))
                 const failedRecords = srv
                     ? await createTemplateRecords({
                         template: selectedTemplate, zone: cleaned, t,
@@ -334,12 +337,22 @@ export default function ZonesPage() {
                     })
                     : [t('zones.serverReportedError')]
                 if (failedRecords.length) {
-                    // Der Dialog schliesst gleich (Zone ist angelegt) - deshalb Seiten-Banner
-                    setError([t('zones.templateRecordsFailed', { zone: cleaned }), ...failedRecords].join('\n'))
+                    templateProblem = [t('zones.templateRecordsFailed', { zone: cleaned }), ...failedRecords].join('\n')
                 }
             }
 
-            if (!hasError) {
+            // Nur ein vollstaendiger Erfolg schliesst den Dialog. Hat ein Server abgelehnt oder gab es die Zone schon, bleiben
+            // Dialog und Eingaben stehen (3.0.2, wie beim Import).
+            if (!outcome.ok) {
+                const problem = createProblemText(outcome, cleaned, t, { dnssec: createForm.enable_dnssec })
+                setCreateError([problem, templateProblem].filter(Boolean).join('\n'), { title: '' })
+                // DNSSEC richtet das Backend auf dem ersten Server ein, der die Zone neu anlegt. Beim naechsten Versuch waere
+                // das ein anderer – mit anderen Schluesseln fuer dieselbe Zone. Deshalb hier abwaehlen.
+                if (createForm.enable_dnssec && outcome.created.length > 0) setCreateForm(prev => ({ ...prev, enable_dnssec: false }))
+                if (outcome.created.length > 0) loadZones()
+            } else {
+                // Der Dialog schliesst gleich (Zone ist angelegt) - deshalb Seiten-Banner
+                if (templateProblem) setError(templateProblem)
                 if (!dnssecWarning) setShowCreate(false)
                 const defTemplate = templates.find(tpl => tpl.is_default)
                 setCreateForm({
@@ -351,12 +364,11 @@ export default function ZonesPage() {
                 setNameservers(defTemplate?.nameservers?.length ? defTemplate.nameservers.slice() : defaultNS.slice())
                 setDnssecOpts({ ...DEFAULT_DNSSEC_OPTIONS })
                 setShowDnssecOpts(false)
-                if (!dnssecWarning) setCreateResult(null)
                 setSuccess(t('zones.createdSuccess', { zone: cleaned }))
                 loadZones()
             }
         } catch (err) {
-            setCreateError(apiErrorText(err, t))
+            setCreateError(apiErrorText(err, t), errorCode(err) === 'zone_create_failed' ? { title: '' } : undefined)
         } finally {
             setCreating(false)
         }
@@ -629,7 +641,7 @@ export default function ZonesPage() {
                                 </button>
                             </div>
 
-                            <ModalErrorBanner message={createError} title={t('zones.createError')} onClose={() => setCreateError('')} reveal={createSeq} />
+                            <ModalErrorBanner message={createError?.message} title={createError?.title} onClose={() => setCreateError('')} reveal={createSeq} />
 
                             {createResult?.details && Object.keys(createResult.details).length > 0 && (
                                 <div className="mb-4 p-4 rounded-xl bg-bg-hover/50 border border-border">
@@ -664,7 +676,7 @@ export default function ZonesPage() {
                                             )
                                         })}
                                     </ul>
-                                    <button type="button" onClick={closeCreateModal} className="mt-3 text-xs text-accent hover:underline">{t('zones.doneClose')}</button>
+                                    <button type="button" onClick={closeCreateModal} className="mt-3 text-xs text-accent-light hover:underline">{t('zones.doneClose')}</button>
                                 </div>
                             )}
 
@@ -705,7 +717,7 @@ export default function ZonesPage() {
                                         )}
                                         <p className="text-xs text-text-muted mt-1">
                                             {t('zones.templateHint')}{' '}
-                                            <Link to="/settings" className="text-accent hover:underline">{t('zones.manageTemplates')}</Link>
+                                            <Link to="/settings" className="text-accent-light hover:underline">{t('zones.manageTemplates')}</Link>
                                         </p>
                                     </div>
                                 )}
@@ -782,7 +794,7 @@ export default function ZonesPage() {
                                         <button
                                             type="button"
                                             onClick={() => setNameservers(list => [...list, ''])}
-                                            className="text-xs flex items-center gap-1 text-accent hover:underline"
+                                            className="text-xs flex items-center gap-1 text-accent-light hover:underline"
                                         >
                                             <Plus className="w-3 h-3" /> {t('zones.addNameserver')}
                                         </button>
@@ -822,7 +834,7 @@ export default function ZonesPage() {
                                     </div>
                                     <p className="text-xs text-text-muted mt-1">
                                         {t('zones.nameserverListHint')}{' '}
-                                        <Link to="/settings" className="text-accent hover:underline">{t('zones.defaultInSettings')}</Link>.
+                                        <Link to="/settings" className="text-accent-light hover:underline">{t('zones.defaultInSettings')}</Link>.
                                     </p>
                                 </div>
 

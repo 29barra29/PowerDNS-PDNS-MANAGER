@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import api from '../api'
 import PageSpinner from '../components/PageSpinner'
+import TabList from '../components/common/TabList'
 import { useUpdateAvailability } from '../hooks/useUpdateAvailability'
 import { SettingsContext } from '../components/settings/settingsContext'
 import { getVisibleTabs, resolveTabId } from '../components/settings/SettingsTabRegistry'
@@ -106,38 +107,28 @@ export default function SettingsPage() {
                     </div>
                 )}
 
-                {/* Tabs */}
-                {/* overflow-x-auto + shrink-0/whitespace-nowrap auf den Buttons:
-                    auf Mobile scrollt die Tab-Leiste selbst, nicht die ganze Seite. */}
-                <div className="flex gap-1 p-1 bg-bg-secondary rounded-xl border border-border overflow-x-auto">
-                    {tabs.map((tab) => (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap shrink-0 ${activeTab === tab.id
-                                ? 'bg-accent/20 text-accent-light'
-                                : 'text-text-muted hover:text-text-primary hover:bg-bg-hover'
-                                }`}
-                        >
-                            <tab.icon className="w-4 h-4 shrink-0" />
-                            <span className="text-left">{t(tab.labelKey)}</span>
-                            {tab.id === 'updates' && updateAvailable ? (
-                                <span
-                                    className="w-2 h-2 rounded-full bg-red-500 shrink-0"
-                                    title={t('layout.newVersionDot')}
-                                    aria-hidden
-                                />
-                            ) : null}
-                        </button>
-                    ))}
-                </div>
+                <TabList
+                    tabs={tabs.map((tab) => ({
+                        id: tab.id,
+                        label: t(tab.labelKey),
+                        icon: tab.icon,
+                        badge: tab.id === 'updates' && updateAvailable ? (
+                            <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" title={t('layout.newVersionDot')} aria-hidden />
+                        ) : null,
+                    }))}
+                    active={activeTab}
+                    onChange={setActiveTab}
+                    label={t('settings.title')}
+                    tabId={(id) => `settings-tab-${id}`}
+                    panelId={(id) => `settings-panel-${id}`}
+                    wrap
+                />
 
                 {tabs.map(({ id, Component }) => {
                     const active = id === activeTab
                     if (!active && !mountedTabs.has(id)) return null
                     return (
-                        <div key={id} hidden={!active}>
+                        <div key={id} id={`settings-panel-${id}`} role="tabpanel" aria-labelledby={`settings-tab-${id}`} hidden={!active}>
                             <Component active={active} />
                         </div>
                     )

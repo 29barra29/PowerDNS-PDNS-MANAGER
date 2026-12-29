@@ -59,6 +59,8 @@ export default function DnssecOptionsFields({ value, onChange, algorithms = DNSS
                     <div className={rsa ? 'sm:col-span-2' : 'sm:col-span-3'}>
                         <label htmlFor={`${id}-algo`} className="block text-sm font-medium text-text-secondary mb-1">
                             {t('dnssec.fieldAlgorithm')}
+                            {/* steht hier statt am gewaehlten Eintrag: Dort waere es auf dem Handy abgeschnitten */}
+                            {algo?.recommended && <>{' '}<span className="text-xs px-1.5 py-0.5 rounded bg-success/15 text-success">{t('dnssec.recommended')}</span></>}
                         </label>
                         <select
                             id={`${id}-algo`}
@@ -69,7 +71,7 @@ export default function DnssecOptionsFields({ value, onChange, algorithms = DNSS
                         >
                             {algorithms.map((a) => (
                                 <option key={a.name} value={a.name}>
-                                    {`${a.label} (${a.number})${a.recommended ? ` – ${t('dnssec.recommended')}` : ''}`}
+                                    {`${a.label} (${a.number})${a.recommended && a !== algo ? ` – ${t('dnssec.recommended')}` : ''}`}
                                 </option>
                             ))}
                         </select>

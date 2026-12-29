@@ -17,6 +17,8 @@ import { createContext, useCallback, useContext } from 'react'
 //   Records      openAdd(), openEdit(record), openClone(record), closeRecordForm(), recordForm
 //                handleDelete(record, extra?) -> Promise<res|null>  (extra = zusaetzliche Body-Felder)
 //                reportFanout(details, rrset?) -> { errors, warnings, hasErrors, hasWarnings } (setzt Fehler/Warnung)
+//                unreadable -> { server, record, type } | null: Record, wegen dem PowerDNS die Zone nicht ausgibt;
+//                deleteUnreadable() -> Promise<boolean> loescht ihn mit Rueckfrage (UnreadableRecordBanner)
 //                resolveName(name) -> FQDN mit Punkt (klein, normalisiert wie der Record-Dialog); '' bei ungueltigem
 //                Namen (Fehlertext zeigt der Dialog), relativeName(fqdn) -> '@' bzw. relativer Name
 //   Tabs         tabs, activeTab, setTab(id, params?, { replace }?), searchParams, setSearchParams

@@ -41,10 +41,31 @@ export function resultErrors(results) {
 }
 
 /** "www.example.org (LOC)"; den Typ nennt das Backend nur, wenn es ihn ermitteln konnte */
-function unreadableRecord({ record, type }) {
+export function unreadableRecordLabel({ record, type }) {
     const name = String(record).replace(/\.$/, '')
     return type ? `${name} (${type})` : name
 }
+
+/**
+ * Record, wegen dem PowerDNS die Zone nicht ausgibt (Code zone_record_unreadable): { server, record, type }, sonst null.
+ * Nur wenn Name und Typ bekannt sind: Beides braucht der Loeschaufruf.
+ */
+export function unreadableRecordOf(err) {
+    if (errorCode(err) !== 'zone_record_unreadable') return null
+    const { server = '', record, type } = errorDetail(err)
+    return record && type ? { server, record, type } : null
+}
+
+/** Gruende je Server aus `results` eines Fehlers, eine Zeile je Server; uebersprungene nur, wenn sonst nichts da ist */
+function resultLines(results, t) {
+    const all = Object.entries(isObj(results) ? results : {})
+        .map(([server, v]) => ({ server, message: String(v ?? '').replace(/^error:\s*/, '') }))
+    const failed = all.filter((e) => !e.message.startsWith('skipped ('))
+    return (failed.length ? failed : all).map((e) => serverErrorLine(e, t))
+}
+
+// Die Adresse des Servers nennt das Backend nur Admins
+const URL_RE = /https?:\/\/[^\s'"„“”»«]+/
 
 /** Anzeige einer Fehlermeldung (Error aus api.js oder Text). */
 export function apiErrorText(err, t) {
@@ -58,20 +79,21 @@ export function apiErrorText(err, t) {
             return server ? t('lua.updatesDisabledError', { server }) : fallback
         case 'zone_record_unreadable':
             if (!server) return fallback
-            return detail.record
-                ? t('zoneDetail.recordUnreadable', { server, record: unreadableRecord(detail) })
-                : t('zoneDetail.zoneUnreadable', { server })
+            if (!detail.record) return t('zoneDetail.zoneUnreadable', { server })
+            // Mit dem Typ laesst sich der Record in der Zonenansicht loeschen (Banner dort), ohne ihn nur ueber die API
+            return t(detail.type ? 'zoneDetail.recordUnreadableOpenZone' : 'zoneDetail.recordUnreadable',
+                { server, record: unreadableRecordLabel(detail) })
         case 'name_escape_unsupported':
             return server ? t('zoneDetail.nameEscapeUnsupported', { server }) : fallback
-        case 'zone_import_failed': {
-            // je Server der Grund; der Text kommt ohne "error:" oder mit
-            const results = isObj(detail.results) ? detail.results : {}
-            const list = Object.entries(results).map(([name, v]) => ({
-                server: name, message: String(v ?? '').replace(/^error:\s*/, ''),
-            }))
-            const title = t('zones.importFailed')
-            return [title, ...list.map((e) => serverErrorLine(e, t))].join('\n')
+        case 'pdns_unreachable': {
+            if (!server) return fallback
+            const url = URL_RE.exec(fallback)?.[0].replace(/[.,;:)]+$/, '')
+            return url ? t('apiErrors.pdnsUnreachableAt', { server, url }) : t('apiErrors.pdnsUnreachable', { server })
         }
+        case 'zone_import_failed':
+            return [t('zones.importFailed'), ...resultLines(detail.results, t)].join('\n')
+        case 'zone_create_failed':
+            return [t('zones.createFailed'), ...resultLines(detail.results, t)].join('\n')
         default:
             return translateLuaDenied(fallback, t)
     }

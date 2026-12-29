@@ -6,6 +6,7 @@ import PageSpinner from '../components/PageSpinner'
 import { slotApplies } from '../lib/slots.js'
 import ZoneDetailTabs from '../zoneDetail/ZoneDetailTabs'
 import RecordFormModal from '../zoneDetail/RecordFormModal'
+import UnreadableRecordBanner from '../zoneDetail/UnreadableRecordBanner'
 import { ZoneDnssecHost } from '../zoneDetail/ZoneDnssecSection'
 import useZoneData from '../zoneDetail/useZoneData'
 import { ZoneDetailContext } from '../zoneDetail/zoneDetailContext'
@@ -62,6 +63,7 @@ function ZoneDetailBody({ ctx, t, navigate }) {
     const {
         server, zoneId, zoneName, records, error, setError, success, setSuccess, warning, setWarning,
         userCanEdit, serverCanWrite, otherWritableServers, tabs, activeTab, setTab, recordForm, slots, statusFocusSeq,
+        zoneLoadSeq,
     } = ctx
     const headingRef = useRef(null)
     const successRef = useRef(null)
@@ -98,15 +100,18 @@ function ZoneDetailBody({ ctx, t, navigate }) {
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {/* Header: Passen Name und Knoepfe nicht nebeneinander, rutschen die Knoepfe in die naechste Zeile */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                     <button onClick={() => navigate('/zones')} className="p-2 rounded-lg hover:bg-bg-hover text-text-muted hover:text-text-primary transition-colors shrink-0">
                         <ArrowLeft className="w-5 h-5" />
                     </button>
                     <div className="min-w-0">
-                        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-text-primary break-all outline-none">{zoneName}</h1>
-                        <p className="text-text-muted text-sm">{t('zoneDetail.recordsCount', { server, count: records.length })}</p>
+                        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-text-primary break-words outline-none">{zoneName}</h1>
+                        {/* ohne geladene Zone keine Anzahl: "0 Eintraege" waere falsch */}
+                        <p className="text-text-muted text-sm">
+                            {zoneLoadSeq > 0 ? t('zoneDetail.recordsCount', { server, count: records.length }) : `${t('audit.server')}: ${server}`}
+                        </p>
                     </div>
                 </div>
                 <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
@@ -116,6 +121,8 @@ function ZoneDetailBody({ ctx, t, navigate }) {
                     })}
                 </div>
             </div>
+
+            <UnreadableRecordBanner />
 
             {error && (
                 <div className="p-4 rounded-xl bg-danger/10 border border-danger/30 text-danger flex items-center gap-3" role="alert">

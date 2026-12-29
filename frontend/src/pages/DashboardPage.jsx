@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Server, Globe, Activity, AlertCircle, Loader2, CheckCircle2, HelpCircle } from 'lucide-react'
 import api from '../api'
+import { daemonTypeLabel } from '../lib/daemonType.js'
 
 // Dashboard (F8-H01): ohne Server keine "alles online"-Meldung, Ladefehler auch im Nutzer-Dashboard sichtbar.
 
@@ -255,7 +256,7 @@ export default function DashboardPage() {
                                 </div>
                                 <div>
                                     <p className="text-text-muted text-xs">{t('dashboard.type')}</p>
-                                    <p className="text-text-primary">{s.daemon_type || '-'}</p>
+                                    <p className="text-text-primary">{daemonTypeLabel(s.daemon_type, t) || '-'}</p>
                                 </div>
                                 <div>
                                     <p className="text-text-muted text-xs">{t('dashboard.url')}</p>

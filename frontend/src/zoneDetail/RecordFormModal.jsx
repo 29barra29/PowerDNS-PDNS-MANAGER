@@ -450,8 +450,8 @@ export default function RecordFormModal({ request }) {
                     )}
 
                     <form ref={formRef} onSubmit={handleAddRecord} className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
-                            <div className="min-w-0 flex flex-col gap-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                            <div className="min-w-0 flex flex-col gap-1 sm:col-span-2">
                                 <label className="block text-xs font-medium text-text-secondary leading-tight">{t('zoneDetail.recordType')}</label>
                                 <select
                                     ref={typeSelectRef}

@@ -91,10 +91,8 @@ export default function BulkPreviewView({ preview, zoneKey, confirmRemoval, onCo
 
     return (
         <div className="space-y-4">
-            <div>
-                <h3 className="text-base font-semibold text-text-primary">{t('bulk.previewTitle')}</h3>
-                <p className="text-xs text-text-muted">{t('bulk.previewSubtitle', { zone: zoneLabel, server: preview.server })}</p>
-            </div>
+            {/* Die Ueberschrift traegt der Dialog (BulkEditorModal) */}
+            <p className="text-xs text-text-muted">{t('bulk.previewSubtitle', { zone: zoneLabel, server: preview.server })}</p>
 
             {banner === 'replace' && (
                 <div className="p-3 rounded-xl border bg-warning/10 border-warning/40 text-warning text-sm flex gap-2">

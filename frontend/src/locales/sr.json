@@ -203,10 +203,10 @@
       "apiInfoTitle": "Šta je API i gde je dokumentovan?",
       "apiInfoP1": "Veb interfejs komunicira sa REST API-jem na putanji {{prefix}} na istom hostu kao aplikacija (npr. https://vas-server:5380).",
       "apiInfoP2": "Token panela je samo drugi način prijave na isti API: umesto kolačića sesije šaljete zaglavlje „Authorization: Bearer <kompletan token>“. Podešavanja, upravljanje korisnicima i pristupni podaci (lozinka, 2FA, passkey-evi, tokeni, webhookovi) uvek zahtevaju prijavu u pregledaču.",
-      "apiInfoP3": "Pisani pregled (curl primer, vrste tokena) nalazi se u repozitorijumu u docs/PANEL-API.md. Ako admin omogući, interaktivni OpenAPI je dostupan na /docs (DOCS_ENABLED u okruženju servera).",
+      "apiInfoP3": "Pisani pregled (curl primer, vrste tokena) nalazi se u repozitorijumu u docs/PANEL-API.en.md. Ako admin omogući, interaktivni OpenAPI je dostupan na /docs (DOCS_ENABLED u okruženju servera).",
       "apiInfoCodeLabel": "Primer (zamenite čuvare mesta):",
       "curlExample": "curl -sS -H \"Authorization: Bearer <KOMPLETAN_TOKEN>\" \"{{origin}}/api/v1/auth/me\"",
-      "apiDocHint": "Detaljniji opis: u repozitorijumu projekta, datoteka docs/PANEL-API.md",
+      "apiDocHint": "Detaljniji opis: u repozitorijumu projekta, datoteka docs/PANEL-API.en.md",
       "webhooks": "Webhooks",
       "webhookFieldName": "Naziv",
       "passkeys": "Passkey-evi (prijava jednim klikom)",
@@ -276,7 +276,7 @@
     "smtpFromEmailPlaceholder": "noreply@vas-domen.com",
     "smtpFromNamePlaceholder": "PDNS Manager",
     "pdnsApiUrlPlaceholder": "http://192.168.1.10:8081",
-    "apiKeyKeepPlaceholder": "••••••••  (ostavite prazno za zadržavanje postojećeg ključa)",
+    "apiKeyKeepPlaceholder": "•••••••• (prazno = bez promene)",
     "apiKeyPlaceholder": "vas-api-kljuc",
     "revealExistingApiKey": "Prikaži postojeći API ključ (beleži se u dnevniku revizije)",
     "myZones": "Moje zone",
@@ -540,7 +540,7 @@
       "requireTotpHint": "Isključite ako pružalac identiteta već zahteva višefaktorsku prijavu. Za LDAP prijave 2FA uvek važi.",
       "roleMode": "Preuzmi ulogu iz grupa",
       "roleModeHint": "Primenjuje se pri svakoj prijavi. Poslednji aktivni admin nikada se ne snižava automatski.",
-      "roleModeOff": "Ne – uloge se dodeljuju samo u panelu",
+      "roleModeOff": "Ne – uloge samo u panelu",
       "roleModePromote": "Samo unapredi – članovi admin grupa postaju admini",
       "roleModeSync": "Usklađivanje – admin samo dok je član admin grupe",
       "saveFailed": "SSO podešavanja nije moguće sačuvati.",
@@ -554,7 +554,7 @@
       "secretShow": "Prikaži tajnu",
       "secretUnreadable": "Sačuvana tajna ne može da se pročita (promenjen ključ?) – unesite je ponovo.",
       "security": "Šifrovanje",
-      "securityLdaps": "LDAPS (TLS od uspostavljanja veze, ldaps://)",
+      "securityLdaps": "LDAPS (TLS od uspostavljanja veze)",
       "securityNone": "Bez šifrovanja – lozinke se prenose nešifrovane (samo uz SSO_ALLOW_INSECURE)",
       "securityStarttls": "StartTLS (ldap://, zatim TLS)",
       "serverUrls": "Serveri (jedan po redu)",
@@ -786,7 +786,8 @@
     "url": "URL",
     "noServersTitle": "Nijedan DNS server nije podešen",
     "noServersBody": "Administrator mora da doda bar jedan PowerDNS server pod Podešavanja → DNS serveri.",
-    "statusUnknown": "Status nepoznat"
+    "statusUnknown": "Status nepoznat",
+    "daemonAuthoritative": "Autoritativni"
   },
   "audit": {
     "title": "Dnevnik revizije",
@@ -1183,7 +1184,11 @@
     "importNsHint": "Može ostati prazno ako datoteka zone sadrži NS zapise.",
     "importPartial": "Import je samo delimično uspeo. Zona postoji na: {{servers}}. Greške na ostalim serverima:",
     "importedSuccess": "Zona {{zone}} je importovana.",
-    "templateRecordsFailed": "Zona {{zone}} je kreirana, ali nedostaju ovi zapisi iz šablona:"
+    "templateRecordsFailed": "Zona {{zone}} je kreirana, ali nedostaju ovi zapisi iz šablona:",
+    "createFailed": "Zona nije kreirana ni na jednom serveru.",
+    "createPartial": "Zona je samo delimično kreirana. Postoji na: {{servers}}. Greške na ostalim serverima:",
+    "createNothing": "Zona {{zone}} već postoji na: {{servers}}. Ništa nije kreirano ni promenjeno.",
+    "createPartialDnssec": "DNSSEC je isključen za sledeći pokušaj: pripada serveru {{server}}, a drugi server bi napravio sopstvene ključeve."
   },
   "zoneDetail": {
     "back": "Nazad",
@@ -1299,12 +1304,12 @@
     "recordRRSIG": "RRSIG – DNSSEC potpis",
     "recordSPF": "SPF – (kao TXT, stariji naziv)",
     "recordHTTPS": "HTTPS – zapis za HTTPS servise",
-    "recordSVCB": "SVCB – povezivanje servisa (Service Binding)",
+    "recordSVCB": "SVCB – povezivanje servisa",
     "recordOPENPGPKEY": "OPENPGPKEY – OpenPGP ključ",
     "hintTitle": "Format i primeri",
     "hintSOA": "Redosled (razdvojeno razmacima): primarni NS · RNAME (SOA e-mail u obliku hostmaster.example.com.) · Serial · Refresh · Retry · Expire · Minimum.\nPrimer: ns1.example.com. hostmaster.example.com. 2025010101 3600 900 1209600 3600",
     "hintNS": "Naziv hosta nameservera kao FQDN (preporučuje se tačka na kraju).\nPrimer: ns1.provider.net.",
-    "hintA": "Samo IPv4 adresa, bez porta.\nPrimer: 93.184.216.34",
+    "hintA": "Samo IPv4 adresa, bez porta.\nPrimer: 192.0.2.10",
     "hintAAAA": "IPv6 adresa u uobičajenom zapisu.\nPrimer: 2001:db8:85a3::8a2e:370:7334",
     "hintCNAME": "Ciljni host (FQDN).\nPrimer: lb.example.com.",
     "hintALIAS": "Jedan ciljni naziv hosta (kao CNAME, zavisi od provajdera).\nPrimer: target.example.com.",
@@ -1343,7 +1348,7 @@
     "rdataPhSVCB": "1 pool.example.net. port=443",
     "rdataPhOPENPGPKEY": "mQCNAz… (Base64)",
     "enterIpv4": "Unesite IPv4 adresu.",
-    "invalidIpv4": "Nije važeća IPv4 adresa (npr. 93.184.216.34).",
+    "invalidIpv4": "Nije važeća IPv4 adresa (npr. 192.0.2.10).",
     "enterIpv6": "Unesite IPv6 adresu.",
     "invalidIpv6": "Nije važeća IPv6 adresa (npr. 2001:db8::1).",
     "enterHostname": "Unesite naziv hosta.",
@@ -1434,7 +1439,12 @@
     "recordUnreadable": "{{server}} ne može da prikaže ovu zonu: zapis {{record}} sadrži vrednost koju PowerDNS ne može da pročita. U panelu se ne može menjati. Obrišite ga sa svim vrednostima preko API-ja panela ili ga ispravite direktno na serveru.",
     "txtLineBreak": "TXT zapis ne može da sadrži prelome reda. Upišite sve u jedan red.",
     "txtQuotesUnbalanced": "Početni navodnik nema odgovarajući završni. Izostavite spoljne navodnike, panel ih dodaje sam.",
-    "zoneUnreadable": "{{server}} ne može da prikaže ovu zonu: jedan zapis sadrži vrednost koju PowerDNS ne može da pročita. U panelu se ne može menjati. Obrišite ga sa svim vrednostima preko API-ja panela ili ga ispravite direktno na serveru."
+    "zoneUnreadable": "{{server}} ne može da prikaže ovu zonu: jedan zapis sadrži vrednost koju PowerDNS ne može da pročita. U panelu se ne može menjati. Obrišite ga sa svim vrednostima preko API-ja panela ili ga ispravite direktno na serveru.",
+    "unreadableIntro": "{{server}} ne može da prikaže ovu zonu: zapis {{record}} sadrži vrednost koju PowerDNS ne može da pročita.",
+    "recordUnreadableOpenZone": "{{server}} ne može da prikaže ovu zonu: zapis {{record}} sadrži vrednost koju PowerDNS ne može da pročita. Možete ga obrisati u prikazu zone ili ispraviti vrednost direktno na serveru.",
+    "unreadableDeleteHint": "Ovde ga ne možete izmeniti, ali ga možete obrisati. Zona je posle toga ponovo čitljiva, osim ako u njoj postoji još neki takav zapis. Ili ispravite vrednost direktno na serveru.",
+    "unreadableDeleteButton": "Izbriši zapis",
+    "unreadableDeleteConfirm": "Obrisati zapis {{name}} ({{type}}) sa svim njegovim vrednostima? Obuhvaćeni serveri: {{servers}}\n\nPanel ne zna te vrednosti i ne može da ih vrati."
   },
   "settingsMore": {
     "updatesScriptHint": "Ažurira kod preko Gita (fetch + najnoviji v* release tag, inače pull na main), zatim ponovo gradi backend image i ponovo pokreće kontejnere. Potreban je folder sa .git (install.sh ili git clone). Sam git pull posle instalacije sa taga često nije dovoljan – za to služi update.sh.",
@@ -1543,7 +1553,7 @@
     "secretLabel": "Tajna vrednost"
   },
   "ttlInput": {
-    "presetPlaceholder": "Gotove vrednosti …",
+    "presetPlaceholder": "Predlog …",
     "outOfRange": "TTL mora biti ceo broj između {{min}} i {{max}} sekundi."
   },
   "pageSpinner": {
@@ -1575,7 +1585,9 @@
     "registrationFailed": "Registracija nije uspela",
     "requestFailed": "Zahtev nije uspeo",
     "resetFailed": "Resetovanje lozinke nije uspelo",
-    "logoUploadFailed": "Otpremanje logotipa nije uspelo"
+    "logoUploadFailed": "Otpremanje logotipa nije uspelo",
+    "pdnsUnreachable": "{{server}} ne odgovara. Proverite da li PowerDNS tamo radi i da li je dostupan iz panela.",
+    "pdnsUnreachableAt": "{{server}} ({{url}}) ne odgovara. Proverite da li PowerDNS tamo radi i da li je dostupan iz panela."
   },
   "errorBoundary": {
     "title": "Interfejs nije moguće učitati",
@@ -1784,7 +1796,7 @@
     "filterInvalidRange": "„Od“ mora biti pre „Do“.",
     "filterReset": "Poništi filtere",
     "filterSearch": "Pretraga",
-    "filterSearchPlaceholder": "Naziv ili sadržaj, npr. www ili 192.0.2.1",
+    "filterSearchPlaceholder": "Naziv ili sadržaj",
     "filterStatus": "Stanje",
     "filterTo": "Do",
     "filterType": "Vrsta zapisa",

@@ -316,7 +316,7 @@ export default function TemplatesTab() {
                             </div>
 
                             {/* Kind, SOA-EDIT-API, TTL */}
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-[0.8fr_1.2fr_1.3fr] gap-4">
                                 <div>
                                     <label className="block text-sm font-medium text-text-secondary mb-1">{t('dashboard.type')}</label>
                                     <select value={templateForm.kind} onChange={e => setTemplateForm({ ...templateForm, kind: e.target.value })} className="w-full px-3 py-2 text-sm">
@@ -382,7 +382,7 @@ export default function TemplatesTab() {
                                             <input type="text" value={newRecord.name} onChange={e => setNewRecord({ ...newRecord, name: e.target.value })}
                                                 placeholder="@" className="w-full h-9 px-2.5 text-xs rounded-lg border border-border bg-bg-primary" />
                                         </div>
-                                        <div className="min-w-[5.5rem] w-24 shrink-0">
+                                        <div className="w-32 shrink-0">
                                             <label className="block text-xs font-medium text-text-secondary mb-1">{t('dashboard.type')}</label>
                                             <select value={newRecord.type} onChange={e => setNewRecord({ ...newRecord, type: e.target.value })} className="w-full h-9 px-2 text-xs rounded-lg border border-border bg-bg-primary">
                                                 {ALL_RECORD_TYPE_KEYS.map((tp) => (

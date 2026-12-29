@@ -203,7 +203,7 @@ export default function RegisterPage() {
                 </form>
 
                 <p className="text-center text-sm text-text-muted mt-6">
-                    {t('register.alreadyAccount')} <Link to="/login" className="text-accent hover:underline">{t('register.signIn')}</Link>
+                    {t('register.alreadyAccount')} <Link to="/login" className="text-accent-light hover:underline">{t('register.signIn')}</Link>
                 </p>
                 <p className="text-center text-xs text-text-muted mt-4">
                     {(appInfo.app_tagline || t('login.tagline'))}{appInfo.app_version ? ` • v${appInfo.app_version}` : ''}
