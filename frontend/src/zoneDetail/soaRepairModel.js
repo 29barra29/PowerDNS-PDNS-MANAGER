@@ -151,7 +151,7 @@ export function soaErrorText(err, t, ctx = {}) {
     const status = Number(err?.status_code ?? err?.status)
     if (!code && status === 500) return t(SOA_ERROR_INTERNAL_KEY)
     // Codes, die nicht zur Reparatur gehoeren (z. B. zone_record_unreadable beim Lesen der Zone)
-    return message ? apiErrorText({ code, message, server, payload: err?.payload }, t) : message
+    return message ? apiErrorText({ code, message, server, status, payload: err?.payload }, t) : message
 }
 
 /**

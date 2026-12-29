@@ -273,7 +273,7 @@ curl -sS -H "$H_AUTH" -H "X-UI-Language: en" "$DNSMGR/api/v1/auth/me/totp/status
 |---|---|---|
 | `pdns_unreachable` | 503, 504, 502 | PowerDNS nicht erreicht (`server`): 503 = keine Verbindung, es wurde nichts gesendet; 504 = keine Antwort in der Zeit und 502 = Verbindung abgebrochen, bei Änderungen ist der Ausgang offen (Zone neu lesen). Die Adresse des PowerDNS-Servers steht nur in Antworten an Admins |
 | `lua_updates_disabled` | 409 | PowerDNS ab 5.1 nimmt keine Änderungen an LUA-Records an (`server`), siehe [LUA-Records](#powerdns-51-lua-änderungen-freischalten) |
-| `zone_record_unreadable` | 422 | PowerDNS kann einen gespeicherten Record nicht auswerten, die Zone ist deshalb nicht lesbar (`server`; ab PowerDNS 5.1 auch `record`, soweit feststellbar `type`), siehe [Records](#nicht-auswertbare-records) |
+| `zone_record_unreadable` | 422 | PowerDNS kann einen gespeicherten Record nicht auswerten, die Zone ist deshalb nicht lesbar (`server`, `reason` = Grund von PowerDNS auf Englisch; ab PowerDNS 5.1 auch `record`, soweit feststellbar `type`), siehe [Records](#nicht-auswertbare-records) |
 | `name_escape_unsupported` | 422 | Ein Name im Wert enthält einen maskierten Punkt oder ein maskiertes Leerzeichen (`\.`, `\032`); PowerDNS ab 5.1 würde ihn verändern, deshalb wird nichts geschrieben (`server`) |
 | `zone_create_failed` | 4xx oder 502 | Zone auf keinem Server angelegt, Grund je Server in `results`, siehe [Zonen](#zonen) |
 | `zone_import_failed` | 4xx oder 502 | Import auf keinem Server gelungen, Grund je Server in `results`, siehe [Zonendatei importieren](#zonendatei-importieren) |
@@ -476,7 +476,8 @@ curl -sS -G -H "$H_AUTH" "$DNSMGR/api/v1/search" --data-urlencode "q=Zürich" -d
 Kann PowerDNS einen gespeicherten Record nicht auswerten (z. B. einen NAPTR mit `\1` statt `\\1`, wie ihn ältere
 Versionen noch angenommen haben), liest es die ganze Zone nicht mehr. Records lesen, Zonendetails, Export, Bulk und
 Import-Vorschau antworten dann mit 422 und `zone_record_unreadable`. Ab PowerDNS 5.1 steht der Name in `record`. Bei 4.9
-und 5.0 nennt PowerDNS nur den Grund; den Record zeigt dann `pdnsutil check-zone example.com` auf dem PowerDNS-Server.
+und 5.0 nennt PowerDNS nur den Grund (`reason`); den Record zeigt dann `pdnsutil check-zone example.com` auf dem
+PowerDNS-Server.
 
 Abhilfe: das betroffene RRset **ohne** `content` löschen (`DELETE …/delete` mit `name` und `type`) und danach mit einem
 gültigen Wert neu anlegen. Ändern oder ergänzen lässt sich ein solches RRset nicht. Typischer Auslöser ist ein Upgrade

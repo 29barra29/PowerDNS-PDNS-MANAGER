@@ -636,6 +636,8 @@ def test_unreadable_zone_has_code_in_every_version(panel, version):
     assert r.status_code == 422 and d["code"] == "zone_record_unreadable" and "kein-ip" in d["message"], r.text
     assert d.get("record") == (WWW if version == V51 else None)  # bis 5.0 nennt PowerDNS den Namen nicht
     assert d.get("type") == ("A" if version == V51 else None)
+    # Grund ohne die festen Satzteile: bis 5.0 der einzige Hinweis auf den Record, die Oberflaeche zeigt ihn an
+    assert d["reason"].startswith("while parsing IP address") and d["reason"].endswith("'kein-ip'")
     export = p.http.get(f"/api/v1/zones/ns1/{Z}/export")
     assert export.status_code == 422 and export.json()["detail"]["code"] == "zone_record_unreadable", export.text
     assert delete(p, WWW, "A").status_code == 200  # geht ohne den Bestand zu lesen

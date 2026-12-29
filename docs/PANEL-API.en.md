@@ -275,7 +275,7 @@ curl -sS -H "$H_AUTH" -H "X-UI-Language: en" "$DNSMGR/api/v1/auth/me/totp/status
 |---|---|---|
 | `pdns_unreachable` | 503, 504, 502 | PowerDNS not reached (`server`): 503 = no connection, nothing was sent; 504 = no answer in time and 502 = connection lost, for changes the outcome is open (read the zone again). The address of the PowerDNS server is only in answers to admins |
 | `lua_updates_disabled` | 409 | PowerDNS 5.1 or newer does not accept changes to LUA records (`server`), see [LUA records](#powerdns-51-allowing-lua-changes) |
-| `zone_record_unreadable` | 422 | PowerDNS cannot parse a stored record, so the zone cannot be read (`server`; from PowerDNS 5.1 also `record` and, where it can be determined, `type`), see [Records](#records-powerdns-cannot-parse) |
+| `zone_record_unreadable` | 422 | PowerDNS cannot parse a stored record, so the zone cannot be read (`server`, `reason` = the reason given by PowerDNS, in English; from PowerDNS 5.1 also `record` and, where it can be determined, `type`), see [Records](#records-powerdns-cannot-parse) |
 | `name_escape_unsupported` | 422 | a name in the value contains an escaped dot or an escaped space (`\.`, `\032`); PowerDNS 5.1 or newer would change it, so nothing is written (`server`) |
 | `zone_create_failed` | 4xx or 502 | the zone was not created on any server, reason per server in `results`, see [Zones](#zones) |
 | `zone_import_failed` | 4xx or 502 | the import did not succeed on any server, reason per server in `results`, see [Importing a zone file](#importing-a-zone-file) |
@@ -477,7 +477,7 @@ curl -sS -G -H "$H_AUTH" "$DNSMGR/api/v1/search" --data-urlencode "q=Zürich" -d
 If PowerDNS cannot parse a stored record (for example a NAPTR with `\1` instead of `\\1`, which older versions still
 accepted), it no longer reads the whole zone. Reading records, zone details, export, bulk and the import preview then
 answer with 422 and `zone_record_unreadable`. From PowerDNS 5.1, `record` contains the name. With 4.9 and 5.0, PowerDNS
-only gives the reason; `pdnsutil check-zone example.com` on the PowerDNS server then shows the record.
+only gives the reason (`reason`); `pdnsutil check-zone example.com` on the PowerDNS server then shows the record.
 
 To fix it, delete the affected RRset **without** `content` (`DELETE …/delete` with `name` and `type`) and create it
 again with a valid value. You cannot change or extend such an RRset. The typical trigger is an upgrade to PowerDNS 5.1:

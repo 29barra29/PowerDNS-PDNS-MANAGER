@@ -950,7 +950,7 @@ Skripte, Reverse-Proxy und Backups. Die vollständige Liste steht im
 6. **API-Tokens:** alle „Weitreichend“-Tokens auf die nötigen Zonen beschränken, Leserecht setzen, wo Schreiben nicht
    nötig ist, Laufzeit vergeben; `allow_admin` nur, wo Skripte wirklich Admin-Funktionen brauchen. Admins prüfen in
    der Benutzerliste, welche Konten aktive Tokens haben, und widerrufen Unbenutztes.
-7. **Audit-Log → „Aufbewahrung“** festlegen (Standard unbegrenzt). Das Löschen alter Einträge entfernt auch deren
+7. **Protokoll → „Aufbewahrung“** festlegen (Standard unbegrenzt). Das Löschen alter Einträge entfernt auch deren
    Verlauf und die Möglichkeit zum Zurücksetzen; Einträge aus Versionen vor 3.0 lassen sich nicht zurücksetzen.
 8. **Skripte anpassen** (siehe Changelog „Breaking“): u. a. `/bulk` mit leerer `records`-Liste → `delete`, bei
    `expected` einen Fingerprint für jedes geänderte RRset; 404 statt 502 bei fehlender Zone; neue Ergebniswerte von

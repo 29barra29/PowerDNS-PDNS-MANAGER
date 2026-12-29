@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Loader2, Trash2 } from 'lucide-react'
-import { unreadableRecordLabel } from '../lib/apiErrorText.js'
+import { pdnsReasonLine, unreadableRecordLabel } from '../lib/apiErrorText.js'
 import { useZoneDetail } from './zoneDetailContext'
 
 // Banner "PowerDNS gibt die Zone nicht aus, weil es einen gespeicherten Record nicht lesen kann" (3.0.2, Code
@@ -33,6 +33,7 @@ export default function UnreadableRecordBanner() {
                 <p className="font-medium break-words">
                     {t('zoneDetail.unreadableIntro', { server: unreadable.server, record: unreadableRecordLabel(unreadable) })}
                 </p>
+                {unreadable.reason && <p className="text-xs text-text-secondary break-words">{pdnsReasonLine(unreadable.reason)}</p>}
                 {canEdit && (
                     <>
                         <p className="text-text-secondary">{t('zoneDetail.unreadableDeleteHint')}</p>

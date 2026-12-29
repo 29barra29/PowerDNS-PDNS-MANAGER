@@ -48,12 +48,14 @@ export function unreadableRecordLabel({ record, type }) {
 
 /**
  * Record, wegen dem PowerDNS die Zone nicht ausgibt (Code zone_record_unreadable): { server, record, type }, sonst null.
- * Nur wenn Name und Typ bekannt sind: Beides braucht der Loeschaufruf.
+ * Nur wenn Name und Typ bekannt sind: Beides braucht der Loeschaufruf. `reason` (Grund von PowerDNS) kommt dazu, wenn
+ * das Backend ihn nennt.
  */
 export function unreadableRecordOf(err) {
     if (errorCode(err) !== 'zone_record_unreadable') return null
-    const { server = '', record, type } = errorDetail(err)
-    return record && type ? { server, record, type } : null
+    const { server = '', record, type, reason } = errorDetail(err)
+    if (!record || !type) return null
+    return { server, record, type, ...(reason ? { reason } : {}) }
 }
 
 /** Gruende je Server aus `results` eines Fehlers, eine Zeile je Server; uebersprungene nur, wenn sonst nichts da ist */
@@ -62,6 +64,11 @@ function resultLines(results, t) {
         .map(([server, v]) => ({ server, message: String(v ?? '').replace(/^error:\s*/, '') }))
     const failed = all.filter((e) => !e.message.startsWith('skipped ('))
     return (failed.length ? failed : all).map((e) => serverErrorLine(e, t))
+}
+
+/** Grund von PowerDNS (englisch, meist mit dem Wert): bis PowerDNS 5.0 der einzige Hinweis auf den Record */
+export function pdnsReasonLine(reason) {
+    return reason ? `PowerDNS: ${reason}` : ''
 }
 
 // Die Adresse des Servers nennt das Backend nur Admins
@@ -79,14 +86,19 @@ export function apiErrorText(err, t) {
             return server ? t('lua.updatesDisabledError', { server }) : fallback
         case 'zone_record_unreadable':
             if (!server) return fallback
-            if (!detail.record) return t('zoneDetail.zoneUnreadable', { server })
-            // Mit dem Typ laesst sich der Record in der Zonenansicht loeschen (Banner dort), ohne ihn nur ueber die API
-            return t(detail.type ? 'zoneDetail.recordUnreadableOpenZone' : 'zoneDetail.recordUnreadable',
-                { server, record: unreadableRecordLabel(detail) })
+            return [
+                // Mit dem Typ laesst sich der Record in der Zonenansicht loeschen (Banner dort), ohne ihn nur ueber die API
+                detail.record
+                    ? t(detail.type ? 'zoneDetail.recordUnreadableOpenZone' : 'zoneDetail.recordUnreadable',
+                        { server, record: unreadableRecordLabel(detail) })
+                    : t('zoneDetail.zoneUnreadable', { server }),
+                pdnsReasonLine(detail.reason),
+            ].filter(Boolean).join('\n')
         case 'name_escape_unsupported':
             return server ? t('zoneDetail.nameEscapeUnsupported', { server }) : fallback
         case 'pdns_unreachable': {
-            if (!server) return fallback
+            // Nur bei 503 ist sicher nichts angekommen; bei 502/504 nennt die Meldung des Backends den offenen Ausgang
+            if (!server || err.status === 502 || err.status === 504) return fallback
             const url = URL_RE.exec(fallback)?.[0].replace(/[.,;:)]+$/, '')
             return url ? t('apiErrors.pdnsUnreachableAt', { server, url }) : t('apiErrors.pdnsUnreachable', { server })
         }

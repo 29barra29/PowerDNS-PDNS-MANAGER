@@ -127,7 +127,7 @@ function ZoneDetailBody({ ctx, t, navigate }) {
             {error && (
                 <div className="p-4 rounded-xl bg-danger/10 border border-danger/30 text-danger flex items-center gap-3" role="alert">
                     <AlertCircle className="w-5 h-5 shrink-0" />
-                    <p className="text-sm break-words min-w-0">{error}</p>
+                    <p className="text-sm break-words min-w-0 whitespace-pre-line">{error}</p>
                     <button onClick={() => setError('')} className="ml-auto text-xs hover:underline" aria-label={t('common.close')}>×</button>
                 </div>
             )}

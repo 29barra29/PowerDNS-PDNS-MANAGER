@@ -61,7 +61,7 @@ def _unreadable(reason: str, **extra: str) -> tuple[dict[str, Any], dict[str, An
         "like this, PowerDNS does not return the zone at all. In the panel, values of this record can be neither "
         f"changed nor added. {remedy[1]}")
     german, english = ({"error": "PowerDNS API Error", "server": "ns1", "detail": {
-        "message": text, "code": "zone_record_unreadable", "server": "ns1", **extra}} for text in texts)
+        "message": text, "code": "zone_record_unreadable", "server": "ns1", "reason": "kaputt", **extra}} for text in texts)
     return german, english
 
 
