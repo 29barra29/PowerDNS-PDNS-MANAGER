@@ -4,6 +4,7 @@ import { apiErrorText, resultErrors, serverErrorLine, serverErrorText } from './
 import { normalizeRecordName, toPunycode } from './dnsName.js'
 import { fanoutErrors } from './fanout.js'
 import { NAME_ERROR_KEYS } from './recordContent.js'
+import { dnssecServerOf, parseCreateResult } from '../zoneDetail/dnssecModel.js'
 import { templateRecordContent } from '../zoneDetail/recordTypes.js'
 
 /** Nameserver fuer die API: getrimmt, klein, mit Punkt am Ende; leere Eintraege entfallen (F8-G01). */
@@ -46,6 +47,40 @@ export function importProblemText(outcome, zone, t) {
     const done = [...outcome.imported, ...outcome.existing]
     const title = done.length ? t('zones.importPartial', { servers: done.join(', ') }) : t('zones.importFailed')
     return [title, ...lines].join('\n')
+}
+
+/**
+ * Antwort von POST /zones auswerten: { created, existing, failed, dnssecServer, ok }
+ *   created: Server mit neu angelegter Zone (auch wenn dort DNSSEC scheiterte); existing: Server, die sie schon hatten;
+ *   failed: [{ server, message }]; dnssecServer: der eine Server, auf dem das Backend DNSSEC einrichtet (erster mit
+ *   neuer Zone), sonst null.
+ *   ok: mindestens ein Server hat die Zone angelegt und keiner ist gescheitert.
+ */
+export function createOutcome(details) {
+    const byKind = (kinds) => Object.entries(details && typeof details === 'object' ? details : {})
+        .filter(([, v]) => kinds.includes(parseCreateResult(v).kind)).map(([server]) => server)
+    const created = byKind(['created', 'dnssecError', 'dnssecSkipped'])
+    const failed = resultErrors(details)
+    return {
+        created, existing: byKind(['synced']), failed,
+        dnssecServer: dnssecServerOf(details),
+        ok: created.length > 0 && failed.length === 0,
+    }
+}
+
+/**
+ * Meldung, wenn die Zone nicht ueberall angelegt wurde ('' = alles in Ordnung). `dnssec`: DNSSEC war gewaehlt – der
+ * naechste Versuch darf es nicht noch einmal einrichten (eigene Schluessel je Server), das sagt die letzte Zeile.
+ */
+export function createProblemText(outcome, zone, t, { dnssec = false } = {}) {
+    if (outcome.ok) return ''
+    const done = [...outcome.created, ...outcome.existing]
+    if (!outcome.failed.length) return t('zones.createNothing', { zone, servers: done.join(', ') })
+    return [
+        done.length ? t('zones.createPartial', { servers: done.join(', ') }) : t('zones.createFailed'),
+        ...outcome.failed.map((e) => serverErrorLine(e, t)),
+        dnssec && outcome.dnssecServer ? t('zones.createPartialDnssec', { server: outcome.dnssecServer }) : '',
+    ].filter(Boolean).join('\n')
 }
 
 /**

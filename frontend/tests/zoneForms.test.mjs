@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-    asciiZoneName, createTemplateRecords, importOutcome, importProblemText, normalizeNameservers, splitNameservers,
+    asciiZoneName, createOutcome, createProblemText, createTemplateRecords, importOutcome, importProblemText, normalizeNameservers, splitNameservers,
 } from '../src/lib/zoneForms.js'
 
 const t = (key, params) => (params ? `${key}${JSON.stringify(params)}` : key)
@@ -41,6 +41,31 @@ test('importProblemText: Teilerfolg, Fehlschlag (altes Backend antwortet 200) un
     assert.equal(text({ ns1: 'error: boom', ns2: 'error: enable-lua-record-updates' }),
         'zones.importFailed\nns1: boom\nlua.updatesDisabledError{"server":"ns2"}')
     assert.equal(text({ ns1: 'synced' }), 'zones.importNothing{"zone":"example.com"}')
+})
+
+test('createOutcome: neu angelegt, schon vorhanden, gescheitert und der Server mit DNSSEC', () => {
+    assert.deepEqual(createOutcome({ ns1: 'created', ns2: 'synced', ns3: 'skipped (read-only)' }),
+        { created: ['ns1'], existing: ['ns2'], failed: [], dnssecServer: 'ns1', ok: true })
+    // DNSSEC-Hinweise sind kein Fehlschlag: Die Zone ist da
+    const dnssec = createOutcome({ ns1: 'created; dnssec-error: boom', ns2: 'created; dnssec-skipped' })
+    assert.deepEqual([dnssec.created, dnssec.dnssecServer, dnssec.ok], [['ns1', 'ns2'], 'ns1', true])
+    const partial = createOutcome({ ns1: 'error: boom', ns2: 'created' })
+    assert.deepEqual([partial.failed, partial.dnssecServer, partial.ok], [[{ server: 'ns1', message: 'boom' }], 'ns2', false])
+    assert.equal(createOutcome({ ns1: 'synced', ns2: 'synced' }).ok, false, 'es wurde nichts angelegt')
+    assert.equal(createOutcome(undefined).ok, false)
+})
+
+test('createProblemText: Teilerfolg, Fehlschlag, vorhandene Zone und DNSSEC beim naechsten Versuch', () => {
+    const text = (details, opts) => createProblemText(createOutcome(details), 'example.com', t, opts)
+    assert.equal(text({ ns1: 'created', ns2: 'synced' }), '')
+    assert.equal(text({ ns1: 'created', ns2: 'error: boom', ns3: 'synced' }), 'zones.createPartial{"servers":"ns1, ns3"}\nns2: boom')
+    assert.equal(text({ ns1: 'created', ns2: 'error: boom' }, { dnssec: true }),
+        'zones.createPartial{"servers":"ns1"}\nns2: boom\nzones.createPartialDnssec{"server":"ns1"}')
+    assert.equal(text({ ns1: 'synced', ns2: 'error: boom' }, { dnssec: true }),
+        'zones.createPartial{"servers":"ns1"}\nns2: boom', 'nichts neu angelegt, also auch kein DNSSEC')
+    assert.equal(text({ ns1: 'error: boom', ns2: 'error: enable-lua-record-updates' }),
+        'zones.createFailed\nns1: boom\nlua.updatesDisabledError{"server":"ns2"}')
+    assert.equal(text({ ns1: 'synced', ns2: 'synced' }), 'zones.createNothing{"zone":"example.com","servers":"ns1, ns2"}')
 })
 
 test('createTemplateRecords: Werte wie im Record-Dialog, fehlende Eintraege mit Grund', async () => {
