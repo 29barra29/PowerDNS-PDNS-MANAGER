@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import assert_zone_access, get_current_user, has_zone_access, is_effective_admin
 from app.core.database import DbRead, DbWrite
 from app.core.names import normalize_zone_name
+from app.i18n import M
 from app.models.models import AuditLog, User
 from app.schemas.dns import MessageResponse
 from app.schemas.history import HistoryEntry, HistoryListResponse, RollbackPreviewResponse, RollbackRequest
@@ -66,10 +67,11 @@ logger = logging.getLogger(__name__)
 ROUTER_ORDER = 50
 router = APIRouter(prefix="/zones", tags=["History"])
 
-ENTRY_NOT_FOUND = "Audit-Eintrag nicht gefunden"
-PDNS_UNREACHABLE = "PowerDNS-Server ist derzeit nicht erreichbar"
-NO_TARGET_DETAIL = "Kein schreibbarer Server hat die Änderung übernommen"
-NOOP_MESSAGE = "Nichts zu tun: Der aktuelle Zustand entspricht bereits dem Zustand vor der Änderung"
+ENTRY_NOT_FOUND = M("Audit-Eintrag nicht gefunden")
+PDNS_UNREACHABLE = M("PowerDNS-Server ist derzeit nicht erreichbar")
+NO_TARGET_DETAIL = M("Kein schreibbarer Server hat die Änderung übernommen")
+NOOP_MESSAGE = M("Nichts zu tun: Der aktuelle Zustand entspricht bereits dem Zustand vor der Änderung")
+ZONE_MISSING = M("Zone '{zone}' existiert auf Server '{server}' nicht")
 MAX_ACTORS = 200
 
 
@@ -124,7 +126,7 @@ async def _read_current(client: Any, zone_id: str, keys: list, *, zone: str, ser
         return await read_rrsets(client, zone_id, keys)
     except PowerDNSAPIError as exc:
         if fanout.zone_not_found_for(exc):
-            raise HTTPException(status_code=404, detail=f"Zone '{zone}' existiert auf Server '{server_name}' nicht")
+            raise HTTPException(status_code=404, detail=ZONE_MISSING.format(zone=zone, server=server_name))
         raise await zone_read_error(client, zone_id, exc)
     except Exception as exc:  # noqa: BLE001 - httpx & Co.: Ursache nur ins Log
         logger.warning("History: Zustand von %s nicht lesbar (%s): %s", zone, server_name, type(exc).__name__)
@@ -134,7 +136,7 @@ async def _read_current(client: Any, zone_id: str, keys: list, *, zone: str, ser
 def _targets_view(targets: fanout.Targets, info: dict[str, str]) -> dict[str, str]:
     out = {name: "write" for name, _ in targets}
     for name, hint in info.items():
-        out.setdefault(name, f"skipped ({hint})")
+        out.setdefault(name, fanout.skipped_status(hint))
     return out
 
 
@@ -301,7 +303,7 @@ async def rollback_change(
 
     if not fan.primary_success:
         if fan.primary_status == fanout.STATUS_ZONE_MISSING:
-            exc = HTTPException(status_code=404, detail=f"Zone '{zone}' existiert auf Server '{server_name}' nicht")
+            exc = HTTPException(status_code=404, detail=ZONE_MISSING.format(zone=zone, server=server_name))
         elif fan.primary_error is not None:
             exc = pdns_http_error(fan.primary_error)
         else:
@@ -339,7 +341,7 @@ async def rollback_change(
                "primary_outcome": fan.primary_outcome}
     if ptr is not None:
         details["ptr"] = ptr.results
-    return MessageResponse(message=f"Änderung #{audit_id} zurückgesetzt", details=details)
+    return MessageResponse(message=M("Änderung #{id} zurückgesetzt", id=audit_id), details=details)
 
 
 @router.get("/{server_name}/{zone_id:path}/history/{audit_id:int}", response_model=HistoryEntry)

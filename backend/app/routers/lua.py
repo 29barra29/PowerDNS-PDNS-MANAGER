@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.auth import effective_zone_filter, get_current_user, is_effective_admin
 from app.core.database import DbRead
+from app.i18n import M
 from app.models.models import User
 from app.schemas.lua import LuaPolicyResponse, LuaServerStatusResponse
 from app.services import lua_records
@@ -25,7 +26,7 @@ ROUTER_ORDER = 75
 
 router = APIRouter(prefix="/lua", tags=["LUA"])
 
-STATUS_NO_ZONE_DETAIL = "Der LUA-Status der Server ist nur mit Zugriff auf mindestens eine Zone abrufbar"
+STATUS_NO_ZONE_DETAIL = M("Der LUA-Status der Server ist nur mit Zugriff auf mindestens eine Zone abrufbar")
 
 
 @router.get("/policy", response_model=LuaPolicyResponse)

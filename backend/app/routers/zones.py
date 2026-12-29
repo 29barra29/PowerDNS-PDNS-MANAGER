@@ -39,6 +39,7 @@ from app.core.auth import (
     is_effective_admin,
 )
 from app.core.database import DbRead, DbWrite
+from app.i18n import M, N, join
 from app.services import dnssec_service, fanout, zone_index
 from app.services.audit import write_audit
 from app.services.pdns_client import (
@@ -256,9 +257,10 @@ async def create_zone(
                 raise fanout.read_only_error(read_only[0])
             raise HTTPException(
                 status_code=403,
-                detail=(
-                    f"Die gewählten Server ({', '.join(read_only)}) sind auf „Speichern: Nein“ gesetzt. "
-                    "In Einstellungen → DNS-Server „Auf diesem Server speichern“ aktivieren."
+                detail=M(
+                    "Die gewählten Server ({servers}) sind auf „Speichern: Nein“ gesetzt. "
+                    "In Einstellungen → DNS-Server „Auf diesem Server speichern“ aktivieren.",
+                    servers=", ".join(read_only),
                 ),
             )
         for name in read_only:
@@ -273,7 +275,8 @@ async def create_zone(
     if not target_servers:
         raise HTTPException(
             status_code=400,
-            detail="Kein DNS-Server mit Schreibrechten. In Einstellungen → DNS-Server bei mindestens einem Server „Auf diesem Server speichern“ aktivieren."
+            detail=M("Kein DNS-Server mit Schreibrechten. In Einstellungen → DNS-Server bei mindestens einem Server "
+                     "„Auf diesem Server speichern“ aktivieren."),
         )
     zone_name = zone_data.name
     payload = {
@@ -328,7 +331,7 @@ async def create_zone(
                                   status="error", error_message=e.user_message,
                                   user_id=admin.id)
         except ValueError as e:
-            results[server_name] = f"error: {str(e)}"
+            results[server_name] = fanout.error_text_status(e)
 
     if any(v in ("created", "synced") for v in results.values()):
         zone_index.invalidate()
@@ -352,12 +355,12 @@ async def create_zone(
             db, dnssec_client, dnssec_server, zone_name, dnssec_opts, admin,
         )
         if dnssec_error is not None:
-            results[dnssec_server] = f"{DNSSEC_ERROR_PREFIX}{dnssec_error}"
+            results[dnssec_server] = N("{prefix}{text}", prefix=DNSSEC_ERROR_PREFIX, text=dnssec_error)
         for server_name in dnssec_skipped:
             results[server_name] = DNSSEC_SKIPPED
 
     return MessageResponse(
-        message=f"Zone '{zone_name}' creation completed",
+        message=M("Zone '{zone}' creation completed", zone=zone_name),
         details=results,
     )
 
@@ -378,7 +381,7 @@ async def update_zone(
     if not is_effective_admin(current_user) and any(
         getattr(zone_data, f) is not None for f in ("kind", "masters", "account")
     ):
-        raise HTTPException(status_code=403, detail="kind, masters und account darf nur ein Admin aendern")
+        raise HTTPException(status_code=403, detail=M("kind, masters und account darf nur ein Admin aendern"))
     try:
         client = pdns_manager.get_client(server_name)
     except ValueError as e:
@@ -397,7 +400,7 @@ async def update_zone(
         )
 
         return MessageResponse(
-            message=f"Zone '{zone_id}' updated successfully on '{server_name}'"
+            message=M("Zone '{zone}' updated successfully on '{server}'", zone=zone_id, server=server_name)
         )
     except PowerDNSAPIError as e:
         await _log_action(
@@ -472,7 +475,7 @@ async def delete_zone(
         zone_index.invalidate()
 
         return MessageResponse(
-            message=f"Zone '{zone_id}' deleted successfully from '{server_name}'"
+            message=M("Zone '{zone}' deleted successfully from '{server}'", zone=zone_id, server=server_name)
         )
     except PowerDNSAPIError as e:
         await _log_action(
@@ -484,8 +487,10 @@ async def delete_zone(
 
 
 # Gleicher Text wie main.pdns_error_handler (keine PowerDNS-Interna bei 5xx)
-_PDNS_UNAVAILABLE = "PowerDNS-Server ist derzeit nicht erreichbar. Bitte Server-Konfiguration und Erreichbarkeit prüfen."
-_NOTIFY_HINT = (
+_PDNS_UNAVAILABLE = M(
+    "PowerDNS-Server ist derzeit nicht erreichbar. Bitte Server-Konfiguration und Erreichbarkeit prüfen."
+)
+_NOTIFY_HINT = M(
     "NOTIFY funktioniert nur für Zonen vom Typ Master oder Producer (Slave nur mit secondary-do-renotify) "
     "und wenn auf dem PowerDNS-Server primary=yes gesetzt ist."
 )
@@ -534,16 +539,18 @@ async def notify_zone(
             status="error", error_message=msg[:500], user_id=current_user.id,
         )
         if e.status_code in (400, 422):
-            raise HTTPException(status_code=422, detail=f"NOTIFY fehlgeschlagen: {msg}. {_NOTIFY_HINT}")
+            raise HTTPException(status_code=422, detail=M("NOTIFY fehlgeschlagen: {message}. {hint}",
+                                                          message=msg, hint=_NOTIFY_HINT))
         if e.status_code == 404:
-            raise HTTPException(status_code=404, detail=f"Zone '{zone_norm}' existiert auf '{server_name}' nicht")
+            raise HTTPException(status_code=404, detail=M("Zone '{zone}' existiert auf '{server}' nicht",
+                                                          zone=zone_norm, server=server_name))
         if e.status_code >= 500:
             raise HTTPException(status_code=e.status_code, detail=_PDNS_UNAVAILABLE)
         raise HTTPException(status_code=e.status_code, detail=msg)
     await _log_action(db, "ZONE_NOTIFY", zone_norm, server_name, details={"server": server_name},
                       user_id=current_user.id)
     return MessageResponse(
-        message=f"NOTIFY für Zone '{zone_norm}' auf '{server_name}' ausgelöst",
+        message=M("NOTIFY für Zone '{zone}' auf '{server}' ausgelöst", zone=zone_norm, server=server_name),
         details={"server": server_name},
     )
 
@@ -586,8 +593,11 @@ async def export_zone(
     }
 
 
-LUA_IMPORT_BLOCKED_DETAIL = "Die Zonendatei enthält LUA-Records, LUA-Records sind in diesem Panel deaktiviert."
-SURROGATE_DETAIL = "Die Zonendatei enthält ein ungültiges Zeichen (einzelnes UTF-16-Surrogat) in Zeile {line}."
+LUA_IMPORT_BLOCKED_DETAIL = M("Die Zonendatei enthält LUA-Records, LUA-Records sind in diesem Panel deaktiviert.")
+SURROGATE_DETAIL = M("Die Zonendatei enthält ein ungültiges Zeichen (einzelnes UTF-16-Surrogat) in Zeile {line}.")
+NO_WRITABLE_SERVER_DETAIL = M(
+    "Kein DNS-Server mit Schreibrechten. In Einstellungen → DNS-Server „Auf diesem Server speichern“ aktivieren."
+)
 
 
 def _assert_valid_text(import_data: ZoneImport) -> None:
@@ -619,10 +629,7 @@ async def import_zone_preview(
     else:
         target_servers = pdns_manager.list_servers()
     if not target_servers:
-        raise HTTPException(
-            status_code=400,
-            detail="Kein DNS-Server mit Schreibrechten. In Einstellungen → DNS-Server „Auf diesem Server speichern“ aktivieren."
-        )
+        raise HTTPException(status_code=400, detail=NO_WRITABLE_SERVER_DETAIL)
     existing = None
     for server_name in target_servers:
         try:
@@ -671,7 +678,12 @@ async def _lua_import_blockers(zone_name: str, target_servers: list[str]) -> lis
     return out
 
 
-IMPORT_FAILED_MESSAGE = "Die Zone '{zone}' wurde auf keinem Server importiert. {reasons}."
+IMPORT_FAILED_MESSAGE = M("Die Zone '{zone}' wurde auf keinem Server importiert. {reasons}")
+IMPORT_UNREADABLE_DETAIL = M("PowerDNS kann einen Record der Zonendatei nicht auswerten: {reason}. "
+                             "Korrigiere die Zeile und importiere die Datei erneut.")
+IMPORT_LEFTOVER_DETAIL = M("PowerDNS kann einen Record der Zonendatei nicht auswerten: {reason}. "
+                           "Die Zone liegt jetzt unlesbar auf dem Server; lösche sie vor dem nächsten Versuch.")
+RECTIFY_FAILED = M("rectify fehlgeschlagen")
 _NS_MIXED_TEXT = "nameservers list must not be mixed with zone-level ns"
 
 
@@ -698,17 +710,14 @@ async def _drop_unreadable_import(client, zone: str, exc: PowerDNSAPIError) -> P
 
     Bestehende Zonen trifft das nie: PowerDNS prueft zuerst, ob es die Zone schon gibt (409).
     """
-    text = f"PowerDNS kann einen Record der Zonendatei nicht auswerten: {exc.unreadable_reason[:300]}. "
+    text = IMPORT_UNREADABLE_DETAIL
     try:
         await client.delete_zone(zone)
-        text += "Korrigiere die Zeile und importiere die Datei erneut."
     except PowerDNSAPIError as err:
-        if fanout.zone_not_found_for(err):  # diese Version hat die Zone gar nicht erst angelegt
-            text += "Korrigiere die Zeile und importiere die Datei erneut."
-        else:
+        if not fanout.zone_not_found_for(err):  # 404: diese Version hat die Zone gar nicht erst angelegt
             logger.error("Import: unlesbare Zone %s auf %s nicht entfernt (HTTP %s)", zone, exc.server, err.status_code)
-            text += "Die Zone liegt jetzt unlesbar auf dem Server; lösche sie vor dem nächsten Versuch."
-    return PowerDNSAPIError(422, text, exc.server)
+            text = IMPORT_LEFTOVER_DETAIL
+    return PowerDNSAPIError(422, text.format(reason=exc.unreadable_reason[:300]), exc.server)
 
 
 def _import_failed(zone: str, results: dict[str, str], errors: list[PowerDNSAPIError]) -> HTTPException:
@@ -719,7 +728,8 @@ def _import_failed(zone: str, results: dict[str, str], errors: list[PowerDNSAPIE
     statuses = {e.status_code for e in errors}
     same_4xx = (len(errors) == len(results) and len(statuses) == 1 and 400 <= min(statuses) < 500
                 and not statuses & {401, 403})
-    reasons = "; ".join(f"{name}: {text.removeprefix('error: ').rstrip('. ')}" for name, text in results.items())
+    reasons = join(" · ", [N("{server}: {reason}", server=name, reason=fanout.status_reason(status))
+                           for name, status in results.items()])
     return HTTPException(
         status_code=statuses.pop() if same_4xx else 502,
         detail={"message": IMPORT_FAILED_MESSAGE.format(zone=zone, reasons=reasons), "code": "zone_import_failed",
@@ -742,7 +752,7 @@ async def _assert_lua_import_allowed(db: AsyncSession, import_data: ZoneImport, 
     if not lines:
         return
     shown = ", ".join(str(n) for n in lines[:10]) + (" …" if len(lines) > 10 else "")
-    detail = f"{LUA_IMPORT_BLOCKED_DETAIL} Betroffene Zeilen: {shown}."
+    detail = M("{reason} Betroffene Zeilen: {lines}.", reason=LUA_IMPORT_BLOCKED_DETAIL, lines=shown)
     await _log_action(db, "IMPORT", import_data.name, None,
                       {"lua_count": len(lines), "lines": lines[:MAX_GATE_LINES]}, status="error",
                       error_message=detail, user_id=admin.id)
@@ -771,10 +781,7 @@ async def import_zone(
     else:
         target_servers = pdns_manager.list_servers()
     if not target_servers:
-        raise HTTPException(
-            status_code=400,
-            detail="Kein DNS-Server mit Schreibrechten. In Einstellungen → DNS-Server „Auf diesem Server speichern“ aktivieren."
-        )
+        raise HTTPException(status_code=400, detail=NO_WRITABLE_SERVER_DETAIL)
 
     from app.services.zone_import_diff import has_apex_ns
 
@@ -819,7 +826,7 @@ async def import_zone(
                 await client.rectify_zone(import_data.name)
             except Exception as rexc:  # noqa: BLE001
                 logger.warning("rectify nach Import auf %s fehlgeschlagen: %s", server_name, rexc)
-                results[server_name] += " (rectify fehlgeschlagen)"
+                results[server_name] = N("{status} ({hint})", status=results[server_name], hint=RECTIFY_FAILED)
 
         except PowerDNSAPIError as e:
             results[server_name] = fanout.error_status(e)
@@ -830,7 +837,7 @@ async def import_zone(
                 user_id=admin.id,
             )
         except ValueError as e:  # aktiv, aber nicht geladen (API-Key unlesbar)
-            results[server_name] = f"error: {e}"
+            results[server_name] = fanout.error_text_status(e)
 
     if not any(v.startswith(("imported", "synced")) for v in results.values()):
         raise _import_failed(import_data.name, results, errors)
@@ -849,6 +856,6 @@ async def import_zone(
         audit_log_id=first_audit.id if first_audit else None,
     )
     return MessageResponse(
-        message=f"Zone '{import_data.name}' import completed",
+        message=M("Zone '{zone}' import completed", zone=import_data.name),
         details=results,
     )

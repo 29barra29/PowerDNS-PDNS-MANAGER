@@ -23,6 +23,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.i18n import M, Text, Tree
 from app.schemas.dns import (
     RECORD_CONTENT_MAX_LENGTH,
     RecordCreate,
@@ -42,6 +43,8 @@ TTL_MIN = 60
 TTL_MAX = 604800
 
 FINGERPRINT_PATTERN = r"^(absent|[0-9a-f]{32})$"
+
+MSG_CONTRADICTION = M("{name} {type}: widersprüchliche Operationen in einer Anfrage")
 
 
 def _norm_fqdn(v: str) -> str:
@@ -149,21 +152,22 @@ class BulkRecordUpdate(BaseModel):
     @model_validator(mode="after")
     def _check(self):
         if count_ops(self) > BULK_MAX_OPS:
-            raise ValueError(f"Zu viele Operationen in einer Anfrage (maximal {BULK_MAX_OPS})")
+            raise ValueError(M("Zu viele Operationen in einer Anfrage (maximal {max})", max=BULK_MAX_OPS))
         absolute: set[tuple[str, str]] = set()
         for item in self.create:
             if not item.records:
-                raise ValueError(f"{item.name} {item.type}: leere Werteliste – zum Löschen bitte 'delete' verwenden")
+                raise ValueError(M("{name} {type}: leere Werteliste – zum Löschen bitte 'delete' verwenden",
+                                   name=item.name, type=item.type))
             k = _key(item.name, item.type)
             if k in absolute:
-                raise ValueError(f"{item.name} {item.type}: doppelt in 'create'")
+                raise ValueError(M("{name} {type}: doppelt in 'create'", name=item.name, type=item.type))
             absolute.add(k)
         for item in self.delete:
             if item.content is not None:
                 continue
             k = _key(item.name, item.type)
             if k in absolute:
-                raise ValueError(f"{item.name} {item.type}: widersprüchliche Operationen in einer Anfrage")
+                raise ValueError(MSG_CONTRADICTION.format(name=item.name, type=item.type))
             absolute.add(k)
         relative = [_key(d.name, d.type) for d in self.delete if d.content is not None]
         relative += [_key(m.name, m.type) for m in self.merge]
@@ -171,7 +175,7 @@ class BulkRecordUpdate(BaseModel):
         relative += [_key(s.name, s.type) for s in self.set_disabled]
         for k in relative:
             if k in absolute:
-                raise ValueError(f"{k[0]} {k[1]}: widersprüchliche Operationen in einer Anfrage")
+                raise ValueError(MSG_CONTRADICTION.format(name=k[0], type=k[1]))
         return self
 
 
@@ -192,9 +196,9 @@ class BulkPreviewRequest(BaseModel):
     @model_validator(mode="after")
     def _check(self):
         if (self.ops is None) == (self.text is None):
-            raise ValueError("Entweder 'ops' oder 'text' angeben")
+            raise ValueError(M("Entweder 'ops' oder 'text' angeben"))
         if self.text is not None and self.text.mode == "sync_scope" and not self.text.scope:
-            raise ValueError("Modus 'sync_scope' braucht einen Bereich (scope)")
+            raise ValueError(M("Modus 'sync_scope' braucht einen Bereich (scope)"))
         return self
 
 
@@ -207,11 +211,11 @@ class RRsetSnapshot(BaseModel):
 class BulkIssue(BaseModel):
     code: str
     severity: Literal["error", "warning"]
-    message: str                       # deutscher Text (Fallback fuer das Frontend)
+    message: Text                      # Fallback fuer das Frontend, das eigene Texte je ``code`` hat
     line: Optional[int] = None         # 1-basiert, nur Textfluss
     name: Optional[str] = None
     type: Optional[str] = None
-    params: dict[str, Any] = Field(default_factory=dict)  # Interpolationswerte fuer i18n
+    params: Tree[dict[str, Any]] = Field(default_factory=dict)  # Interpolationswerte fuer i18n
 
 
 Semantics = Literal["replace", "merge", "delete_rrset", "delete_value", "ttl", "disabled"]
@@ -252,4 +256,4 @@ class BulkPreviewResponse(BaseModel):
     summary: BulkSummary
     ops: Optional[BulkRecordUpdate]   # None bei blocking oder ohne Aenderung; sonst exakt an POST /bulk zu senden
     peers: list[str]             # weitere schreibbare Fan-out-Ziele (ohne Primary)
-    skipped_servers: dict[str, str]   # z. B. {"ns3": "read-only"}
+    skipped_servers: dict[str, Text]  # z. B. {"ns3": "read-only"}

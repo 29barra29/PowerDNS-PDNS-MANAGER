@@ -5,6 +5,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.i18n import Text
+
 LuaPolicy = Literal["admin", "manage", "disabled"]
 
 
@@ -13,7 +15,7 @@ class LuaPolicyResponse(BaseModel):
 
     policy: LuaPolicy
     can_write: bool
-    reason: Optional[str] = None  # Policy-Text, wenn can_write False
+    reason: Optional[Text] = None  # Policy-Text, wenn can_write False
     target_types: list[str]
     max_content_length: int
 
@@ -33,7 +35,7 @@ class LuaServerStatus(BaseModel):
     edns_subnet_processing: Optional[bool] = None
     exec_limit: Optional[int] = None  # lua-records-exec-limit
     health_checks_interval: Optional[int] = None  # lua-health-checks-interval
-    error: Optional[str] = None  # kurzer deutscher Text, nie PowerDNS-Body oder URL
+    error: Optional[Text] = None  # kurzer Text, nie PowerDNS-Body oder URL
     checked_at: str
 
 

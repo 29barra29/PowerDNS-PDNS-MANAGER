@@ -37,6 +37,27 @@ def _ascii() -> UnicodeEncodeError:
 
 _DB_1366 = "Incorrect string value: '\\x80' for column `pdns`.`users`.`display_name` at row 1"
 
+_LUA_REFUSED = '{"error": "Failed", "errors": ["update of lua records is not allowed"]}'
+_PARSING = "Parsing record content (try 'pdnsutil check-zone'): kaputt"
+_UNREADABLE = f'{{"error": "Ill-formed record contents found for www.example.com.: {_PARSING}"}}'
+
+
+def _unreadable(reason: str, **extra: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Antwort auf einen unlesbaren Record (deutsch, englisch)."""
+    texts = (
+        f"PowerDNS auf Server 'ns1' kann einen gespeicherten Record nicht auswerten: {reason}. Solange er so in der "
+        "Datenbank steht, gibt PowerDNS die ganze Zone nicht aus. Werte dieses Records lassen sich im Panel weder "
+        "ändern noch ergänzen. Du kannst ihn mit allen seinen Werten über die API des Panels löschen (DELETE ohne "
+        "content) oder direkt auf dem Server korrigieren.",
+        f"PowerDNS on server “ns1” cannot read a stored record: {reason}. As long as the record is in the database "
+        "like this, PowerDNS does not return the zone at all. In the panel, values of this record can be neither "
+        "changed nor added. You can delete it with all its values through the panel's API (DELETE without content) or "
+        "correct it directly on the server.")
+    german, english = ({"error": "PowerDNS API Error", "server": "ns1", "detail": {
+        "message": text, "code": "zone_record_unreadable", "server": "ns1", **extra}} for text in texts)
+    return german, english
+
+
 CASES = [
     Case("pdns_502", PowerDNSAPIError(502, "ConnectError", "ns1"), 502,
          {"error": "PowerDNS API Error", "server": "ns1",
@@ -47,6 +68,22 @@ CASES = [
     Case("pdns_422_foreign_text", PowerDNSAPIError(422, "RRset invalid", "ns1"), 422,
          {"error": "PowerDNS API Error", "server": "ns1", "detail": "RRset invalid"},
          {"error": "PowerDNS API Error", "server": "ns1", "detail": "RRset invalid"}),
+    # bekannte Ursachen: Status und Objekt wie von den Endpunkten (pdns_http_error)
+    Case("pdns_lua_updates_disabled", PowerDNSAPIError(422, _LUA_REFUSED, "ns1"), 409,
+         {"error": "PowerDNS API Error", "server": "ns1", "detail": {
+             "message": "PowerDNS auf Server 'ns1' lehnt Änderungen an LUA-Records ab. Trage dort in der pdns.conf "
+                        "enable-lua-record-updates=yes ein (nur ab PowerDNS 5.1, ältere Versionen starten mit dieser "
+                        "Zeile nicht) und starte PowerDNS neu.",
+             "code": "lua_updates_disabled", "server": "ns1"}},
+         {"error": "PowerDNS API Error", "server": "ns1", "detail": {
+             "message": "PowerDNS on server “ns1” refuses changes to LUA records. Add enable-lua-record-updates=yes to "
+                        "pdns.conf there (only from PowerDNS 5.1 on, older versions do not start with this line) and "
+                        "restart PowerDNS.",
+             "code": "lua_updates_disabled", "server": "ns1"}}),
+    Case("pdns_record_unreadable", PowerDNSAPIError(422, _UNREADABLE, "ns1"), 422,
+         *_unreadable("www.example.com. (kaputt)", record="www.example.com.")),
+    # bis PowerDNS 5.0 mit Status 500 und ohne Namen
+    Case("pdns_record_unreadable_500", PowerDNSAPIError(500, _PARSING, "ns1"), 422, *_unreadable("kaputt")),
     Case("value_error", ValueError(M("Benutzer nicht gefunden")), 400,
          {"error": "Benutzer nicht gefunden"}, {"error": "User not found"}),
     Case("surrogate", _surrogate(), 400,

@@ -36,6 +36,7 @@ from typing import Any, Optional
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 
+from app.i18n import M, N, join
 from app.schemas.bulk import (
     BULK_MAX_CHANGED_RRSETS,
     BULK_MAX_OPS,
@@ -87,13 +88,14 @@ LUA_WRITE_OP_LISTS = ("create", "merge", "set_ttl", "set_disabled")  # Ops, die 
 PTR_FORWARD_TYPES = frozenset({"A", "AAAA"})
 PTR_AUTO_DEFAULT_KEY = "ptr_auto_default"
 
-MSG_EMPTY = "Keine Records zu verarbeiten"
-MSG_INVALID = "Die Änderung ist ungültig."
-MSG_BLOCKED = "Die Änderung kann so nicht angewendet werden."
-MSG_MISSING = "Mindestens ein Wert ist auf dem Server nicht (mehr) vorhanden. Bitte Zone neu laden."
-MSG_CONFLICT = "Die Zone wurde seit der Vorschau geändert. Bitte Vorschau neu laden."
+MSG_EMPTY = M("Keine Records zu verarbeiten")
+MSG_INVALID = M("Die Änderung ist ungültig.")
+MSG_BLOCKED = M("Die Änderung kann so nicht angewendet werden.")
+MSG_MISSING = M("Mindestens ein Wert ist auf dem Server nicht (mehr) vorhanden. Bitte Zone neu laden.")
+MSG_CONFLICT = M("Die Zone wurde seit der Vorschau geändert. Bitte Vorschau neu laden.")
 MSG_CONFLICT_AUDIT = "Konflikt mit aktuellem Stand"
-MSG_NO_CHANGES = "Keine Änderungen nötig"
+MSG_NO_CHANGES = M("Keine Änderungen nötig")
+PEER_ERROR_MAX = 500  # Zeichen aller Gruende im Fan-out-Status eines Peers
 
 
 def _key(name: str, rtype: str) -> RRKey:
@@ -244,7 +246,8 @@ def static_validate(zone_norm: str, ops: BulkRecordUpdate) -> list[dict]:
             t = (item.type or "").upper()
             if t in DNSSEC_AUTO_TYPES:
                 out.append(issue("type_unknown", name=norm_name(item.name), type=t,
-                                 text=f"{t} wird von PowerDNS selbst erzeugt und kann nicht geändert werden."))
+                                 text=M("{type} wird von PowerDNS selbst erzeugt und kann nicht geändert werden.",
+                                        type=t)))
     return out
 
 
@@ -623,11 +626,12 @@ def no_target_error(server_name: str, info: dict) -> HTTPException:
     hint = str(info.get(server_name) or "")
     if hint == fanout.INFO_READ_ONLY:
         return fanout.read_only_error(server_name)
-    if hint.startswith("not loaded"):
-        reason = hint.split(":", 1)[1].strip() if ":" in hint else ""
+    reason = fanout.not_loaded_reason(hint)
+    if reason is not None:
         return HTTPException(status_code=503,
-                             detail=f"Server '{server_name}' ist nicht geladen ({reason or 'unbekannt'}).")
-    return HTTPException(status_code=404, detail=f"Server '{server_name}' nicht gefunden")
+                             detail=M("Server '{server}' ist nicht geladen ({reason}).",
+                                      server=server_name, reason=reason))
+    return HTTPException(status_code=404, detail=M("Server '{server}' nicht gefunden", server=server_name))
 
 
 # =============================================================================
@@ -653,7 +657,8 @@ async def preview_bulk(db, user, server_name: str, zone_id: str, req: BulkPrevie
     except PowerDNSAPIError as e:
         if fanout.zone_not_found_for(e):
             raise HTTPException(status_code=404,
-                                detail=f"Zone '{zone_norm}' ist auf Server '{server_name}' nicht vorhanden")
+                                detail=M("Zone '{zone}' ist auf Server '{server}' nicht vorhanden",
+                                         zone=zone_norm, server=server_name))
         raise await zone_read_error(primary_client, zone_id, e)
     dnssec = bool((zone_json or {}).get("dnssec"))
 
@@ -838,9 +843,23 @@ class _ApplyState:
         if plan.noop_ops:
             self.drift[server] = plan.noop_ops
         if plan.blocking:
-            text = "; ".join(i.get("message", "") for i in plan.issues if i.get("severity") == "error")
-            raise PeerPlanBlocked(text[:500])
+            raise PeerPlanBlocked(_peer_reasons(plan.issues))
         return plan.patch_rrsets()
+
+
+def _peer_reasons(issues: list[dict]) -> str:
+    """Fehlertexte als eine Zeile, hoechstens ``PEER_ERROR_MAX`` Zeichen; ganze Meldungen bleiben uebersetzbar."""
+    texts = [i.get("message", "") for i in issues if i.get("severity") == "error"]
+    shown, length = [], 0
+    for text in texts:
+        length += len(text) + (2 if shown else 0)
+        if length > PEER_ERROR_MAX:
+            break
+        shown.append(text)
+    if not shown:
+        return texts[0][:PEER_ERROR_MAX] if texts else ""
+    joined = join("; ", shown)
+    return joined if len(shown) == len(texts) else N("{reasons} (+{n})", reasons=joined, n=len(texts) - len(shown))
 
 
 async def apply_bulk(db, user, server_name: str, zone_id: str, ops: BulkRecordUpdate) -> MessageResponse:
@@ -876,7 +895,8 @@ async def apply_bulk(db, user, server_name: str, zone_id: str, ops: BulkRecordUp
     summary = fan.summary
     if not fan.primary_success:
         if fan.primary_status == fanout.STATUS_ZONE_MISSING:
-            detail = f"Zone '{zone_norm}' ist auf Server '{server_name}' nicht vorhanden – es wurde nichts geschrieben."
+            detail = M("Zone '{zone}' ist auf Server '{server}' nicht vorhanden – es wurde nichts geschrieben.",
+                       zone=zone_norm, server=server_name)
             code = 404
         else:
             err = fan.primary_error
@@ -884,7 +904,7 @@ async def apply_bulk(db, user, server_name: str, zone_id: str, ops: BulkRecordUp
                 failure = pdns_http_error(err)
                 code, detail = failure.status_code, failure.detail
             else:
-                code, detail = 502, f"Server '{server_name}' hat die Änderung nicht angenommen."
+                code, detail = 502, M("Server '{server}' hat die Änderung nicht angenommen.", server=server_name)
         # applied=false nur, wenn der Primary die Aenderung sicher nicht uebernommen hat; bei unklarem Ausgang
         # (Zeitueberschreitung ohne bestaetigten Stand) "unknown" statt einer falschen Behauptung (Review-Fund L-7)
         unclear = fan.primary_outcome == "unknown"
@@ -928,4 +948,5 @@ async def apply_bulk(db, user, server_name: str, zone_id: str, ops: BulkRecordUp
     resp = {**base, "audit_id": entry.id if entry is not None else None}
     if ptr is not None:
         resp["ptr"] = ptr.results
-    return MessageResponse(message=f"Bulk-Änderung angewendet: {len(plan.changes)} RRsets geändert", details=resp)
+    return MessageResponse(message=M("Bulk-Änderung angewendet: {n} RRsets geändert", n=len(plan.changes)),
+                           details=resp)

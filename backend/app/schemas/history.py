@@ -10,6 +10,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.i18n import M, Text
 from app.services.audit import RETENTION_MAX_DAYS, RETENTION_MIN_DAYS
 
 
@@ -55,7 +56,7 @@ class HistoryEntry(BaseModel):
     actor_username: Optional[str] = None
     client_ip: Optional[str] = None          # nur fuer Admins
     status: str
-    error_message: Optional[str] = None      # Nicht-Admins: generischer Text
+    error_message: Optional[Text] = None     # Nicht-Admins: generischer Text
     version: int                             # 1 (Altbestand) | 2
     changes: Optional[list[RrsetChange]] = None   # None bei version 1; in Listen max. 20
     change_count: int = 0
@@ -107,12 +108,12 @@ class RollbackPreviewResponse(BaseModel):
     action: str
     rollbackable: bool
     blocked_reason: Optional[str] = None
-    blocked_message: Optional[str] = None
+    blocked_message: Optional[Text] = None
     already_reverted_by: Optional[int] = None
     has_conflicts: bool = False
     plan: list[RollbackPlanItem] = []
     skipped: list[RollbackSkip] = []
-    targets: dict[str, str] = {}
+    targets: dict[str, Text] = {}
 
 
 class AuditLogEntry(BaseModel):
@@ -159,13 +160,11 @@ class AuditSettingsUpdate(BaseModel):
     @classmethod
     def _check_range(cls, v: int) -> int:
         if 0 < v < RETENTION_MIN_DAYS:
-            raise ValueError(
-                f"retention_days muss 0 (unbegrenzt) oder zwischen {RETENTION_MIN_DAYS} und "
-                f"{RETENTION_MAX_DAYS} liegen"
-            )
+            raise ValueError(M("retention_days muss 0 (unbegrenzt) oder zwischen {min} und {max} liegen",
+                               min=RETENTION_MIN_DAYS, max=RETENTION_MAX_DAYS))
         return v
 
 
 class AuditSettingsSaved(BaseModel):
-    message: str
+    message: Text
     settings: AuditSettingsResponse

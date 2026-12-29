@@ -17,6 +17,7 @@ from fastapi import HTTPException
 
 from app.core import metrics as prom
 from app.core.config import settings
+from app.i18n import M, N
 from app.services.pdns_content import (
     adapt_svcb_params,
     encode_content,
@@ -161,7 +162,8 @@ class PowerDNSClient:
                     logger.error(f"[{self.name}] Connection failed: {e}")
                     raise PowerDNSAPIError(
                         status_code=503,
-                        detail=f"Cannot connect to PowerDNS server '{self.name}' at {self.url}",
+                        detail=M("Cannot connect to PowerDNS server '{server}' at {url}",
+                                 server=self.name, url=self.url),
                         server=self.name,
                     )
                 except httpx.TimeoutException as e:
@@ -170,7 +172,7 @@ class PowerDNSClient:
                     logger.error(f"[{self.name}] Request timeout: {e}")
                     raise PowerDNSAPIError(
                         status_code=504,
-                        detail=f"Timeout connecting to PowerDNS server '{self.name}'",
+                        detail=M("Timeout connecting to PowerDNS server '{server}'", server=self.name),
                         server=self.name,
                         transport_error=True,
                     )
@@ -182,9 +184,10 @@ class PowerDNSClient:
                     logger.error(f"[{self.name}] Transport error: {type(e).__name__}: {e}")
                     raise PowerDNSAPIError(
                         status_code=502,
-                        detail=(
-                            f"Verbindungsfehler zu PowerDNS-Server '{self.name}' ({type(e).__name__}) "
-                            "– Ergebnis unklar, bitte Zone neu laden."
+                        detail=M(
+                            "Verbindungsfehler zu PowerDNS-Server '{server}' ({kind}) "
+                            "– Ergebnis unklar, bitte Zone neu laden.",
+                            server=self.name, kind=type(e).__name__,
                         ),
                         server=self.name,
                         transport_error=True,
@@ -486,7 +489,8 @@ class PowerDNSClient:
                     remaining = [r for i, r in enumerate(records) if i != hit]
                     if hit is None:
                         raise RecordNotFoundError(
-                            404, f"Wert '{content}' nicht im RRset {name} {record_type} vorhanden",
+                            404, M("Wert '{content}' nicht im RRset {name} {type} vorhanden",
+                                   content=content, name=name, type=record_type),
                             getattr(self, "name", getattr(self, "server_name", "unknown")),
                         )
                     if remaining:
@@ -506,7 +510,7 @@ class PowerDNSClient:
                     break
             else:
                 raise RecordNotFoundError(
-                    404, f"RRset {name} {record_type} nicht vorhanden",
+                    404, M("RRset {name} {type} nicht vorhanden", name=name, type=record_type),
                     getattr(self, "name", getattr(self, "server_name", "unknown")),
                 )
         rrsets = [
@@ -721,12 +725,15 @@ class PowerDNSAPIError(Exception):
         if code == CODE_LUA_UPDATES_DISABLED:
             others = [m[:PDNS_MESSAGE_MAX] for m in self.messages[1:] if not _is_lua_refusal(m)][:PDNS_ERRORS_MAX]
             text = lua_updates_disabled_text(self.server)
-            return f"{text} Weitere Meldungen: {'; '.join(others)}" if others else text
+            return M("{text} Weitere Meldungen: {others}", text=text, others="; ".join(others)) if others else text
         if code == CODE_RECORD_UNREADABLE:
-            return (
-                f"PowerDNS auf Server '{self.server}' kann einen gespeicherten Record nicht auswerten: "
-                f"{self.unreadable_reason}. Solange er so in der Datenbank steht, liefert PowerDNS die "
-                "ganze Zone nicht aus. Lösche den Record oder ersetze ihn durch eine gültige Schreibweise."
+            # Schreiben braucht den Bestand; nur das Loeschen des ganzen RRsets kommt ohne ihn aus (fanout, P2)
+            return M(
+                "PowerDNS auf Server '{server}' kann einen gespeicherten Record nicht auswerten: {reason}. Solange er "
+                "so in der Datenbank steht, gibt PowerDNS die ganze Zone nicht aus. Werte dieses Records lassen sich "
+                "im Panel weder ändern noch ergänzen. Du kannst ihn mit allen seinen Werten über die API des Panels "
+                "löschen (DELETE ohne content) oder direkt auf dem Server korrigieren.",
+                server=self.server, reason=self.unreadable_reason,
             )
         return self.pdns_message
 
@@ -737,9 +744,10 @@ class NameEscapeError(PowerDNSAPIError):
     def __init__(self, server: str, rrset_name: str, rtype: str, value: str):
         super().__init__(
             422,
-            f"{rrset_name} {rtype}: '{value}' enthält einen maskierten Punkt oder ein maskiertes Leerzeichen. "
-            f"PowerDNS auf Server '{server}' (ab Version 5.1) entfernt die Maskierung beim Speichern und würde den Namen "
-            "damit verändern. Es wurde nichts geschrieben.",
+            M("{name} {type}: '{value}' enthält einen maskierten Punkt oder ein maskiertes Leerzeichen. PowerDNS auf "
+              "Server '{server}' (ab Version 5.1) entfernt die Maskierung beim Speichern und würde den Namen damit "
+              "verändern. Es wurde nichts geschrieben.",
+              name=rrset_name, type=rtype, value=value, server=server),
             server,
         )
 
@@ -750,10 +758,11 @@ class NameEscapeError(PowerDNSAPIError):
 
 def lua_updates_disabled_text(server: str) -> str:
     """Hinweis zu ``enable-lua-record-updates`` (Einstellung ab PowerDNS 5.1, Standard ``no``)."""
-    return (
-        f"PowerDNS auf Server '{server}' lehnt Änderungen an LUA-Records ab. Trage dort in der pdns.conf "
+    return M(
+        "PowerDNS auf Server '{server}' lehnt Änderungen an LUA-Records ab. Trage dort in der pdns.conf "
         "enable-lua-record-updates=yes ein (nur ab PowerDNS 5.1, ältere Versionen starten mit dieser Zeile nicht) und "
-        "starte PowerDNS neu."
+        "starte PowerDNS neu.",
+        server=server,
     )
 
 
@@ -761,7 +770,7 @@ def pdns_error_text(exc: PowerDNSAPIError) -> str:
     """Einheitlicher Fehlertext fuer Antworten: ``PowerDNS (<server>): <meldung>``."""
     if exc.code is not None:
         return exc.user_message  # nennt den Server selbst
-    return f"PowerDNS ({getattr(exc, 'server', 'unknown')}): {exc.pdns_message}"
+    return N("PowerDNS ({server}): {message}", server=getattr(exc, "server", "unknown"), message=exc.pdns_message)
 
 
 def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
@@ -830,6 +839,14 @@ class RecordNotFoundError(PowerDNSAPIError):
     """
 
 
+# Gruende, aus denen ein Server nicht geladen ist. Die englischen Texte sind Teil der API (``/health``, Fan-out-Status
+# ``skipped (not loaded: …)``); ``mark_unloaded`` macht sie fuer die Oberflaeche uebersetzbar.
+REASON_KEY_UNREADABLE = M("api key unreadable")
+REASON_KEY_EMPTY = M("api key empty")
+REASON_UNKNOWN = M("unknown")
+_UNLOADED_REASONS = {str(r): r for r in (REASON_KEY_UNREADABLE, REASON_KEY_EMPTY, REASON_UNKNOWN)}
+
+
 class PowerDNSManager:
     """Manages multiple PowerDNS server connections.
 
@@ -875,7 +892,7 @@ class PowerDNSManager:
                 continue
             key = cfg.api_key
             if is_unreadable(key) or not (key or "").strip():
-                reason = "api key unreadable" if is_unreadable(key) else "api key empty"
+                reason = REASON_KEY_UNREADABLE if is_unreadable(key) else REASON_KEY_EMPTY
                 self.mark_unloaded(cfg.name, reason)
                 logger.error(
                     "PowerDNS-Server '%s' nicht geladen: API-Key %s – bitte unter Einstellungen -> Server neu eintragen.",
@@ -897,7 +914,8 @@ class PowerDNSManager:
     def mark_unloaded(self, name: str, reason: str) -> None:
         """Server als konfiguriert, aber nicht geladen markieren (entfernt einen evtl. vorhandenen Client)."""
         self.clients.pop(name, None)
-        self.unloaded[name] = str(reason or "unknown")
+        text = str(reason or REASON_UNKNOWN)
+        self.unloaded[name] = _UNLOADED_REASONS.get(text, text)
 
     def add_server(self, name: str, url: str, api_key: str):
         """Dynamically add a server connection."""
@@ -921,10 +939,8 @@ class PowerDNSManager:
     def get_client(self, server_name: str) -> PowerDNSClient:
         """Get a specific PowerDNS client by server name."""
         if server_name not in self.clients:
-            available = list(self.clients.keys())
-            raise ValueError(
-                f"Server '{server_name}' not found. Available servers: {available}"
-            )
+            raise ValueError(M("Server '{server}' not found. Available servers: {available}",
+                               server=server_name, available=list(self.clients.keys())))
         return self.clients[server_name]
 
     def get_all_clients(self) -> dict[str, PowerDNSClient]:

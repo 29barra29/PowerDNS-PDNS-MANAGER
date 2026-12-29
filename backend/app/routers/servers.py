@@ -23,6 +23,7 @@ from app.core.auth import (
 )
 from app.core.database import DbRead
 from app.core.names import normalize_zone_name
+from app.i18n import M
 from app.models.models import User, ServerConfig
 from app.services.pdns_client import (
     pdns_manager,
@@ -35,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/servers", tags=["Servers"])
 
-STATISTICS_ZONE_TOKEN_DETAIL = "Server-Statistiken sind mit einem auf Zonen beschränkten API-Token nicht verfügbar"
+STATISTICS_ZONE_TOKEN_DETAIL = M("Server-Statistiken sind mit einem auf Zonen beschränkten API-Token nicht verfügbar")
 
 
 def _count_zones(zones: list, allowed: Optional[set[str]]) -> int:

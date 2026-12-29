@@ -1,6 +1,6 @@
 """LUA-Records: reine Pruef-/Normalisierungsfunktionen und die Panel-Policy (F15 5.1).
 
-Top-Level-Imports nur Standardbibliothek und ``fastapi.HTTPException`` (wird aus
+Top-Level-Imports nur Standardbibliothek, ``fastapi.HTTPException`` und ``app.i18n`` (wird aus
 ``schemas/dns.py`` importiert -> keine Zirkularitaet). DB-/Auth-Abhaengigkeiten werden
 lazy in den Policy-Funktionen importiert.
 
@@ -24,6 +24,8 @@ from typing import Any, Iterable, Optional
 
 from fastapi import HTTPException
 
+from app.i18n import M
+
 logger = logging.getLogger(__name__)
 
 LUA_POLICY_KEY = "lua_records_policy"
@@ -39,22 +41,24 @@ LUA_STATUS_CACHE_TTL = 60.0  # Sekunden (Server-Status)
 GEO_FUNCTIONS = ("pickclosest", "country", "countryCode", "continent", "continentCode",
                  "region", "regionCode", "latlon", "latlonloc", "closestMagic", "asnum")
 
-MSG_DENIED_ADMIN = "LUA-Records dürfen nur Administratoren anlegen oder ändern."
-MSG_DENIED_DISABLED = "LUA-Records sind in diesem Panel deaktiviert (Einstellungen → DNS-Optionen)."
+MSG_DENIED_ADMIN = M("LUA-Records dürfen nur Administratoren anlegen oder ändern.")
+MSG_DENIED_DISABLED = M("LUA-Records sind in diesem Panel deaktiviert (Einstellungen → DNS-Optionen).")
 
-MSG_EMPTY = "LUA-Inhalt fehlt."
-MSG_TOO_LONG = f"LUA-Inhalt ist zu lang (max. {LUA_MAX_CONTENT_LENGTH} Zeichen)."
-MSG_CONTROL = "LUA-Inhalt darf keine Zeilenumbrüche, Tabulatoren oder Steuerzeichen enthalten."
-MSG_NO_TYPE = "LUA-Inhalt muss mit dem Ziel-Typ beginnen, z. B. A \"ifportup(443, {'192.0.2.1'})\"."
-MSG_TYPE_NOT_ALLOWED = "Ziel-Typ {t} ist für LUA nicht erlaubt. Erlaubt: " + ", ".join(LUA_TARGET_TYPES)
-MSG_NOT_QUOTED = "Der LUA-Code muss in doppelten Anführungszeichen stehen."
-MSG_QUOTES_UNBALANCED = "Anführungszeichen im LUA-Inhalt sind nicht ausgeglichen."
-MSG_ESCAPED_QUOTE = ("Doppelte Anführungszeichen im LUA-Code sind nicht erlaubt – "
-                     "bitte einfache (') oder [[…]] verwenden.")
-MSG_CODE_EMPTY = "Der LUA-Code ist leer."
-MSG_UNTERMINATED_STRING = "Eine Zeichenkette im LUA-Code ist nicht geschlossen."
-MSG_UNTERMINATED_COMMENT = "Ein Block-Kommentar (--[[ … ]]) im LUA-Code ist nicht geschlossen."
-MSG_UNBALANCED = "Klammern im LUA-Code sind nicht ausgeglichen ((), {}, [])."
+MSG_EMPTY = M("LUA-Inhalt fehlt.")
+MSG_TOO_LONG = M("LUA-Inhalt ist zu lang (max. {max} Zeichen).", max=LUA_MAX_CONTENT_LENGTH)
+MSG_CONTROL = M("LUA-Inhalt darf keine Zeilenumbrüche, Tabulatoren oder Steuerzeichen enthalten.")
+MSG_NO_TYPE = M("LUA-Inhalt muss mit dem Ziel-Typ beginnen, z. B. {example}.",
+                example="A \"ifportup(443, {'192.0.2.1'})\"")
+MSG_TYPE_NOT_ALLOWED = M("Ziel-Typ {t} ist für LUA nicht erlaubt. Erlaubt: {allowed}",
+                         allowed=", ".join(LUA_TARGET_TYPES))
+MSG_NOT_QUOTED = M("Der LUA-Code muss in doppelten Anführungszeichen stehen.")
+MSG_QUOTES_UNBALANCED = M("Anführungszeichen im LUA-Inhalt sind nicht ausgeglichen.")
+MSG_ESCAPED_QUOTE = M("Doppelte Anführungszeichen im LUA-Code sind nicht erlaubt – "
+                      "bitte einfache (') oder [[…]] verwenden.")
+MSG_CODE_EMPTY = M("Der LUA-Code ist leer.")
+MSG_UNTERMINATED_STRING = M("Eine Zeichenkette im LUA-Code ist nicht geschlossen.")
+MSG_UNTERMINATED_COMMENT = M("Ein Block-Kommentar (--[[ … ]]) im LUA-Code ist nicht geschlossen.")
+MSG_UNBALANCED = M("Klammern im LUA-Code sind nicht ausgeglichen ({pairs}).", pairs="(), {}, []")
 
 _TYPE_RE = re.compile(r"^([A-Za-z0-9]+)\s+(\S.*)$", re.S)
 _CHUNK = r'"[^"\\]*(?:\\.[^"\\]*)*"'
@@ -269,13 +273,13 @@ async def assert_lua_write_allowed(db, user) -> None:
 STATUS_FIELDS = ("lua_records", "record_updates", "insert_whitespace", "geoip_backend", "edns_subnet_processing",
                  "exec_limit", "health_checks_interval")
 
-MSG_STATUS_UNREACHABLE = "Server nicht erreichbar"
-MSG_STATUS_TIMEOUT = "Zeitüberschreitung beim Abruf der Konfiguration"
-MSG_STATUS_KEY_REJECTED = "API-Key abgelehnt (HTTP {code})"
-MSG_STATUS_UNREADABLE_HTTP = "Konfiguration nicht lesbar (HTTP {code})"
-MSG_STATUS_UNREADABLE = "Konfiguration nicht lesbar"
-MSG_STATUS_NOT_FOUND = "Server nicht gefunden"
-MSG_STATUS_NOT_LOADED = "Server nicht geladen (API-Key unter Einstellungen → DNS-Server neu eintragen)"
+MSG_STATUS_UNREACHABLE = M("Server nicht erreichbar")
+MSG_STATUS_TIMEOUT = M("Zeitüberschreitung beim Abruf der Konfiguration")
+MSG_STATUS_KEY_REJECTED = M("API-Key abgelehnt (HTTP {code})")
+MSG_STATUS_UNREADABLE_HTTP = M("Konfiguration nicht lesbar (HTTP {code})")
+MSG_STATUS_UNREADABLE = M("Konfiguration nicht lesbar")
+MSG_STATUS_NOT_FOUND = M("Server nicht gefunden")
+MSG_STATUS_NOT_LOADED = M("Server nicht geladen (API-Key unter Einstellungen → DNS-Server neu eintragen)")
 
 _TRUE_VALUES = ("yes", "true", "1", "on")
 _FALSE_VALUES = ("no", "false", "0", "off")

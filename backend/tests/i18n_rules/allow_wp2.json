@@ -1,48 +1,54 @@
 {
   "app/routers/search.py": {
-    "text/csv; charset=utf-8": "OpenAPI-Beschreibung bzw. HTTP-Header",
-    "attachment; filename=\"audit-log.csv\"": "OpenAPI-Beschreibung bzw. HTTP-Header"
+    "text/csv; charset=utf-8": "HTTP-Header des CSV-Exports",
+    "attachment; filename=\"audit-log.csv\"": "HTTP-Header des CSV-Exports"
   },
   "app/routers/zones.py": {
-    "created; dnssec-error: ": "Protokollwert, wird ausgewertet (Praefix)",
-    "created; dnssec-skipped": "Protokollwert, wird ausgewertet (Praefix)",
-    "skipped (read-only)": "Protokollwert, wird ausgewertet (Praefix)",
-    "synced (zone already present)": "steht nur im Audit-Eintrag, bleibt deutsch",
-    "{re.sub('[^a-z0-9._-]', '_', base.lower())}.txt": "technischer Wert (Dateiname, Kennung, Signatur)",
-    "synced (Zone existiert bereits, z. B. gemeinsame Datenbank)": "steht nur im Audit-Eintrag, bleibt deutsch"
+    "created; dnssec-error: ": "Praefix, den die Oberflaeche auswertet (dnssecModel.parseCreateResult); der Text dahinter ist uebersetzbar",
+    "created; dnssec-skipped": "Statuswert, die Oberflaeche zeigt einen eigenen Text (dnssecModel.parseCreateResult)",
+    "skipped (read-only)": "Statuswert (API-Vertrag); nur bei ausdruecklicher Serverwahl per API, die Oberflaeche sendet keine",
+    "synced (zone already present)": "steht nur im Audit-Eintrag, bleibt wie gespeichert",
+    "synced (Zone existiert bereits, z. B. gemeinsame Datenbank)": "steht nur im Audit-Eintrag, bleibt deutsch",
+    "{re.sub('[^a-z0-9._-]', '_', base.lower())}.txt": "Dateiname des Exports",
+    "nameservers list must not be mixed with zone-level ns": "Vergleichswert (Meldung von PowerDNS)"
   },
   "app/schemas/dns.py": {
-    "PTR in verwalteter Reverse-Zone mitpflegen (nur A/AAAA); None = Admin-Default": "OpenAPI-Beschreibung bzw. HTTP-Header"
+    "PTR in verwalteter Reverse-Zone mitpflegen (nur A/AAAA); None = Admin-Default": "OpenAPI-Beschreibung"
   },
   "app/schemas/history.py": {
-    "HistoryEntry.error_message": "gespeicherter Audit-Eintrag, bleibt deutsch",
-    "HistoryEntry.details": "gespeicherter Audit-Eintrag, bleibt deutsch",
+    "HistoryEntry.details": "gespeicherter Audit-Eintrag, bleibt deutsch; feste Statuswerte uebersetzt die Oberflaeche (apiErrorText.fanoutStatusText)",
     "HistoryEntry.rollback_blocked_reason": "Maschinen-Code, kein Text",
     "RollbackPreviewResponse.blocked_reason": "Maschinen-Code, kein Text",
     "AuditLogEntry.details": "gespeicherter Audit-Eintrag, bleibt deutsch",
     "AuditLogEntry.error_message": "gespeicherter Audit-Eintrag, bleibt deutsch"
   },
   "app/services/audit.py": {
-    "error: unklar – bitte Zone neu laden": "Protokollwert, wird ausgewertet (Praefix)"
+    "error: unklar – bitte Zone neu laden": "Vergleichswert (gespeicherter Status aus services/fanout.STATUS_UNCLEAR)"
   },
   "app/services/bulk.py": {
     "Konflikt mit aktuellem Stand": "steht nur im Audit-Eintrag, bleibt deutsch"
   },
   "app/services/fanout.py": {
-    "skipped (zone not present)": "Protokollwert, wird ausgewertet (Praefix)",
-    "skipped (no matching content)": "Protokollwert, wird ausgewertet (Praefix)",
-    "skipped (no changes needed)": "Protokollwert, wird ausgewertet (Praefix)",
-    "not loaded: {reason or 'unknown'}": "Protokollwert, wird ausgewertet (Praefix)",
-    "skipped ({v})": "Protokollwert, wird ausgewertet (Praefix)",
-    "apply_rrsets: genau eines von 'rrsets' oder 'build' angeben": "Protokollwert, wird ausgewertet (Praefix)"
+    "skipped (zone not present)": "Statuswert, die Oberflaeche zeigt einen eigenen Text (history.fanoutStatus.*)",
+    "skipped (no matching content)": "Statuswert, die Oberflaeche wertet ihn aus (fanout.fanoutNoMatch)",
+    "skipped (no changes needed)": "Statuswert, die Oberflaeche zeigt einen eigenen Text (history.fanoutStatus.*)",
+    "not loaded": "Praefix, den die Oberflaeche auswertet (fanout.NOT_LOADED_RE); der Grund dahinter ist uebersetzbar",
+    "apply_rrsets: genau eines von 'rrsets' oder 'build' angeben": "Programmierfehler, erreicht keinen Benutzer"
+  },
+  "app/services/lua_records.py": {
+    "A \"ifportup(443, {'192.0.2.1'})\"": "LUA-Beispiel, in jeder Sprache gleich"
   },
   "app/services/pdns_client.py": {
-    "[{server}] PowerDNS API Error {status_code}: {detail}": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "api key unreadable": "Protokollwert, wird ausgewertet (Praefix)",
-    "api key empty": "Protokollwert, wird ausgewertet (Praefix)"
+    "update of lua records is not allowed": "Vergleichswert (Meldung von PowerDNS)",
+    "[{server}] PowerDNS API Error {status_code}: {self.detail}": "Text der Ausnahme, steht nur im Log"
+  },
+  "app/services/pdns_content.py": {
+    "Maskierung am Ende": "intern, rrsets._fallback_key faengt den Fehler ab",
+    "ungueltige \\DDD-Angabe": "intern, rrsets._fallback_key faengt den Fehler ab",
+    "Anfuehrungszeichen nicht geschlossen": "intern, rrsets._fallback_key faengt den Fehler ab"
   },
   "app/services/zone_import_diff.py": {
-    "TYPE{code} \\# {len(data)} {data.hex()}": "intern bzw. technischer Wert, erreicht keinen Benutzer",
-    "TYPE{code} \\# 0": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+    "TYPE{code} \\# {len(data)} {data.hex()}": "RFC-3597-Schreibweise eines Records, kein Text",
+    "TYPE{code} \\# 0": "RFC-3597-Schreibweise eines Records, kein Text"
   }
 }
