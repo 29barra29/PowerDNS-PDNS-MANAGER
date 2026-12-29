@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Literal, Optional
 
@@ -47,6 +48,7 @@ from app.services.rrsets import (
     snapshot_fingerprint,
     snapshot_from_rrset_payload,
 )
+from app.services.zone_lock import zone_write_lock
 
 logger = logging.getLogger(__name__)
 
@@ -408,9 +410,11 @@ async def apply_rrsets(
         is_primary = name == primary
         if not is_primary and require_primary and not res.primary_success:
             break  # kein Peer-Write ohne bestaetigten Primary (f52)
-        await _apply_one(res, name, client, zone_id, rrsets, build, expected_after if is_primary else None,
-                         timeout, is_primary, read_rrset, before_state if is_primary else None, success_status,
-                         blind_rrsets)
+        # Betriebsart B liest den Bestand und schreibt ihn geaendert zurueck; dazwischen darf niemand anderes schreiben
+        async with zone_write_lock(name, zone_id) if build is not None else nullcontext():
+            await _apply_one(res, name, client, zone_id, rrsets, build, expected_after if is_primary else None,
+                             timeout, is_primary, read_rrset, before_state if is_primary else None, success_status,
+                             blind_rrsets)
     return res
 
 
