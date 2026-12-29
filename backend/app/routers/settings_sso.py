@@ -22,7 +22,6 @@ nicht auf einen fremden Anmeldedienst umbiegen.
 """
 from __future__ import annotations
 
-import html
 import logging
 from datetime import datetime
 from typing import Optional
@@ -162,31 +161,16 @@ async def test_sso_settings(
 # ---------------------------------------------------------------------------------------------
 # Benachrichtigung der lokalen Admins (best effort, Hintergrund nach dem Commit)
 # ---------------------------------------------------------------------------------------------
-def _mail_texts(app_name: str, actor: str, changed_keys: list[str], when: datetime) -> tuple[str, str, str]:
-    stamp = when.strftime("%d.%m.%Y %H:%M")
-    keys = ", ".join(changed_keys[:40]) + (" …" if len(changed_keys) > 40 else "")
-    subject = f"{app_name}: SSO-Einstellungen geändert"
-    text = (
-        f"SSO-Einstellungen geändert von {actor} am {stamp} UTC.\n\n"
-        f"Geänderte Einstellungen: {keys}\n\n"
-        "War das nicht beabsichtigt, prüfe bitte sofort Einstellungen → Anmeldung / SSO und das Audit-Log.\n"
-    )
-    body_html = (
-        f"<p>SSO-Einstellungen geändert von <strong>{html.escape(actor)}</strong> am {html.escape(stamp)} UTC.</p>"
-        f"<p>Geänderte Einstellungen: {html.escape(keys)}</p>"
-        "<p>War das nicht beabsichtigt, prüfe bitte sofort Einstellungen → Anmeldung / SSO und das Audit-Log.</p>"
-    )
-    return subject, body_html, text
-
-
 async def notify_local_admins(*, actor: str, changed_keys: list[str], when: datetime) -> int:
-    """Mail an alle aktiven lokalen Admins mit E-Mail-Adresse; Rueckgabe: Zahl der versendeten Mails.
+    """Mail an alle aktiven lokalen Admins mit E-Mail-Adresse, je in ihrer Profilsprache; Rueckgabe: Zahl der
+    versendeten Mails.
 
     Eigene DB-Session (die Request-Session ist geschlossen). Ohne aktives SMTP passiert nichts; jeder Fehler wird
     nur geloggt – die Aenderung selbst ist zu diesem Zeitpunkt bereits gespeichert.
     """
     from app.core.database import async_session
     from app.services.email_service import get_smtp_settings, send_email
+    from app.services.email_templates import pick_language, sso_settings_changed
     from app.services.system_settings import get_setting
 
     sent = 0
@@ -197,16 +181,19 @@ async def notify_local_admins(*, actor: str, changed_keys: list[str], when: date
                 logger.info("SSO-Aenderung: keine Admin-Benachrichtigung (SMTP nicht eingerichtet)")
                 return 0
             rows = (await s.execute(
-                select(User.email).where(
+                select(User.email, User.preferred_language).where(
                     User.role == "admin", User.is_active.is_(True), User.auth_source == "local",
                     User.email.is_not(None),
                 )
             )).all()
             app_name = ((await get_setting(s, "app_name")) or app_settings.APP_NAME or "PDNS Manager").strip()
-        subject, body_html, text = _mail_texts(app_name, actor, changed_keys, when)
-        for (email,) in rows:
+        for email, preferred in rows:
             if not (email or "").strip():
                 continue
+            subject, body_html, text = sso_settings_changed(
+                pick_language(preferred, app_settings.DEFAULT_LANGUAGE),
+                app_name=app_name, actor=actor, changed_keys=changed_keys, when=when,
+            )
             try:
                 await run_in_threadpool(send_email, smtp, email, subject, body_html, text)
                 sent += 1

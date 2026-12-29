@@ -942,6 +942,7 @@ def test_notify_local_admins(env, monkeypatch):
 
     env.add_user("root", role="admin", email="root@example.com")
     env.add_user("root2", role="admin", email="root2@example.com")
+    env.add_user("ivana", role="admin", email="ivana@example.com", preferred_language="hr")
     env.add_user("ext", role="admin", auth_source="oidc", issuer=ISS, ext_id="a", email="ext@example.com")
     env.add_user("old", role="admin", is_active=False, email="old@example.com")
     env.add_user("bob", email="bob@example.com")
@@ -965,13 +966,16 @@ def test_notify_local_admins(env, monkeypatch):
     monkeypatch.setattr(database, "async_session", fake_session)
     monkeypatch.setattr(email_service, "get_smtp_settings", fake_smtp)
     monkeypatch.setattr(email_service, "send_email", fake_send)
+    monkeypatch.setattr(settings_sso.app_settings, "DEFAULT_LANGUAGE", "de")    # gilt ohne Profilsprache
     import asyncio
     from datetime import datetime
 
     n = asyncio.run(settings_sso.notify_local_admins(actor="root", changed_keys=["oidc_issuer"],
                                                      when=datetime(2026, 10, 6, 12, 30)))
-    assert n == 1 and [s[0] for s in sent] == ["root@example.com"]
+    assert n == 2 and [s[0] for s in sent] == ["root@example.com", "ivana@example.com"]
     assert "SSO-Einstellungen geändert von root am 06.10.2026 12:30 UTC" in sent[0][2]
+    # jeder Admin bekommt die Mail in seiner Profilsprache
+    assert "Korisnik root promijenio je SSO postavke" in sent[1][2]
     smtp["enabled"] = False
     assert asyncio.run(settings_sso.notify_local_admins(actor="root", changed_keys=[], when=datetime.now())) == 0
 

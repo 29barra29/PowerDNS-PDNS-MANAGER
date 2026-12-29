@@ -511,13 +511,13 @@ def test_password_reset_template_default_unchanged():
 
     url = "https://dns.example/reset-password?token=abc"
     assert password_reset("de", "Anna", url) == (
-        "Passwort zuruecksetzen - PDNS Manager",
+        "Passwort zurücksetzen - PDNS Manager",
         "<p>Hallo Anna,</p>"
-        "<p>du hast eine Zuruecksetzung deines Passworts angefordert.</p>"
-        "<p>Klicke auf den folgenden Link, um ein neues Passwort zu setzen (der Link ist 1 Stunde gueltig):</p>"
+        "<p>du hast das Zurücksetzen deines Passworts angefordert.</p>"
+        "<p>Klicke auf den folgenden Link, um ein neues Passwort zu setzen (der Link ist 1 Stunde gültig):</p>"
         f'<p><a href="{url}">{url}</a></p>'
         "<p>Falls du das nicht warst, kannst du diese E-Mail einfach ignorieren.</p>",
-        f"Passwort zuruecksetzen: {url}",
+        f"Passwort zurücksetzen: {url}",
     )
     assert password_reset("en", "Anna", url) == (
         "Reset your password - PDNS Manager",
