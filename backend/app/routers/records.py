@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import get_current_user, assert_zone_access
 from app.core.database import DbRead, DbWrite
 from app.core.names import normalize_zone_name
+from app.i18n import M
 from app.models.models import AuditLog, User
 from app.schemas.bulk import BulkPreviewRequest, BulkPreviewResponse, BulkRecordUpdate
 from app.schemas.dns import RecordCreate, RecordDelete, MessageResponse, RecordUpdate
@@ -58,7 +59,7 @@ _writable_targets_for_zone = fanout.writable_targets_for_zone
 _read_only_error = fanout.read_only_error
 _summarize_results = fanout.summarize_results
 
-NO_TARGET_DETAIL = "No writable server accepted the change"  # Text wie 2.4.1 (Skript-Kompatibilitaet)
+NO_TARGET_DETAIL = M("No writable server accepted the change")  # Text wie 2.4.1 (Skript-Kompatibilitaet)
 
 
 def _zone_not_found_for(name: str, exc: PowerDNSAPIError) -> bool:
@@ -125,7 +126,8 @@ def _primary_failure(fan: fanout.FanoutResult, *, zone_id: str, server_name: str
         return HTTPException(status_code=404, detail=not_found_detail)
     if status_text == fanout.STATUS_ZONE_MISSING:
         return HTTPException(status_code=404,
-                             detail=f"Zone '{zone_id}' existiert auf Server '{server_name}' nicht")
+                             detail=M("Zone '{zone}' existiert auf Server '{server}' nicht",
+                                      zone=zone_id, server=server_name))
     if fan.primary_error is not None:
         return pdns_http_error(fan.primary_error)
     return HTTPException(status_code=502, detail=NO_TARGET_DETAIL)
@@ -148,13 +150,14 @@ def _missing_value_detail(zone_json: Any, value_deletes: Iterable[Any]) -> str:
         if key not in pending:
             rr = _find_rrset(zone_json, vd.name, vd.type)
             if rr is None:
-                return f"RRset {vd.name} {vd.type} nicht vorhanden"
+                return M("RRset {name} {type} nicht vorhanden", name=vd.name, type=vd.type)
             pending[key] = list(rr.get("records") or [])
         hit = find_value(pending[key], vd.type, vd.content, vd.name)
         if hit is None:
-            return f"Wert '{vd.content}' nicht im RRset {vd.name} {vd.type} vorhanden"
+            return M("Wert '{content}' nicht im RRset {name} {type} vorhanden",
+                     content=vd.content, name=vd.name, type=vd.type)
         pending[key].pop(hit)
-    return "Zu löschender Wert nicht vorhanden"
+    return M("Zu löschender Wert nicht vorhanden")
 
 
 def _primary_payload(fan: fanout.FanoutResult, server_name: str) -> list[dict]:
@@ -332,7 +335,8 @@ async def create_record(
     )
 
     return MessageResponse(
-        message=f"Record '{record.name}' ({record.type}) created/updated in zone '{zone_id}'",
+        message=M("Record '{name}' ({type}) created/updated in zone '{zone}'",
+                  name=record.name, type=record.type, zone=zone_id),
         details=_with_ptr(fan.summary, ptr),
     )
 
@@ -395,9 +399,11 @@ async def delete_record(
 
     return MessageResponse(
         message=(
-            f"Value '{record.content}' removed from record '{record.name}' ({record.type}) in zone '{zone_id}'"
+            M("Value '{content}' removed from record '{name}' ({type}) in zone '{zone}'",
+              content=record.content, name=record.name, type=record.type, zone=zone_id)
             if record.content is not None
-            else f"Record '{record.name}' ({record.type}) deleted from zone '{zone_id}'"
+            else M("Record '{name}' ({type}) deleted from zone '{zone}'",
+                   name=record.name, type=record.type, zone=zone_id)
         ),
         details=_with_ptr(fan.summary, ptr),
     )
@@ -431,7 +437,7 @@ async def update_record(
 
     if not fan.primary_success:
         exc = _primary_failure(fan, zone_id=zone_id, server_name=server_name,
-                               not_found_detail=f"Original record content not found in {update.name}")
+                               not_found_detail=M("Original record content not found in {name}", name=update.name))
         await _log_action(
             db, "UPDATE", update.name, server_name, change.details, status="error",
             error_message=http_detail_text(exc.detail), user_id=current_user.id, zone_name=zone_norm,
@@ -455,6 +461,7 @@ async def update_record(
     )
 
     return MessageResponse(
-        message=f"Record '{update.name}' ({update.type}) updated in zone '{zone_id}'",
+        message=M("Record '{name}' ({type}) updated in zone '{zone}'",
+                  name=update.name, type=update.type, zone=zone_id),
         details=_with_ptr(fan.summary, ptr),
     )

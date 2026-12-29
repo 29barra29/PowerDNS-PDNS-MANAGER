@@ -26,6 +26,7 @@ from app.core.timeutil import iso_utc
 from app.core.database import DbRead, DbWrite
 from app.core.auth import get_current_user, get_admin_user, get_admin_session_user, effective_zone_filter
 from app.core.names import normalize_zone_name
+from app.i18n import M
 from app.schemas.history import (
     AuditLogEntry, AuditLogListResponse, AuditSettingsResponse, AuditSettingsSaved, AuditSettingsUpdate,
 )
@@ -48,7 +49,7 @@ SearchObjectType = Literal["all", "zone", "record", "comment"]
 _ACL_OVERFETCH_FACTOR = 10
 _ACL_OVERFETCH_MIN = 1000
 _ACL_OVERFETCH_MAX = 5000
-SEARCH_SERVER_ERROR = "Suche auf diesem Server fehlgeschlagen"
+SEARCH_SERVER_ERROR = M("Suche auf diesem Server fehlgeschlagen")
 
 
 def _record_belongs_to_zone(record_zone: str, allowed_zones: set[str]) -> bool:
@@ -332,7 +333,7 @@ async def update_audit_settings(
         db, "AUDIT_SETTINGS_UPDATE", "settings", "audit_retention", user_id=admin.id,
         details={"retention_days": {"from": old, "to": new}},
     )
-    return {"message": "Aufbewahrung gespeichert", "settings": await _audit_settings(db)}
+    return {"message": M("Aufbewahrung gespeichert"), "settings": await _audit_settings(db)}
 
 
 @router.get("/audit-log/{entry_id:int}", tags=["Audit"], response_model=AuditLogEntry)
@@ -344,7 +345,7 @@ async def get_audit_log_entry(
     """Ein Audit-Eintrag ungekuerzt (Admin)."""
     log = await db.get(AuditLog, entry_id)
     if log is None:
-        raise HTTPException(status_code=404, detail="Audit-Eintrag nicht gefunden")
+        raise HTTPException(status_code=404, detail=M("Audit-Eintrag nicht gefunden"))
     usernames = await load_usernames(db, [log.user_id])
     reverted = await load_reverted_by(db, [log.id])
     return serialize_audit_entry(log, usernames, reverted, full=True)

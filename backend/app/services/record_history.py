@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.names import normalize_rr_name, normalize_zone_name
 from app.core.timeutil import iso_utc, to_naive_utc
+from app.i18n import M
 from app.models.models import AuditLog, User
 from app.services.audit import ZONE_SCOPED_RESOURCE_TYPES, public_details, public_error_message
 from app.services.rrsets import find_value, norm_name, rrset_snapshot, snapshot_fingerprint
@@ -68,24 +69,25 @@ RRKey = tuple[str, str]  # (Name lower + Punkt, TYPE)
 ExclusionReason = Literal["soa", "dnssec", "acme_challenge"]
 
 BLOCK_MESSAGES = {
-    "legacy_format": ("Dieser Eintrag stammt aus einer Version vor 3.0 und enthält keinen vollständigen "
-                      "Vorher-Zustand – Zurücksetzen ist nicht möglich."),
-    "failed_action": "Die protokollierte Aktion ist fehlgeschlagen und hat nichts verändert.",
-    "not_record_change": "Nur Record-Änderungen können zurückgesetzt werden.",
-    "incomplete": ("Der Vorher-Zustand konnte damals nicht vollständig erfasst werden – Zurücksetzen ist "
-                   "nicht möglich."),
-    "no_changes": "Diese Aktion hat keine Records verändert.",
-    "only_excluded_records": ("Der Eintrag betrifft nur SOA-, DNSSEC- oder _acme-challenge-Records; diese werden "
-                              "nicht zurückgesetzt."),
-    "zone_recreated": ("Die Zone wurde nach dieser Änderung endgültig gelöscht und neu angelegt – Zurücksetzen "
-                       "ist nicht möglich."),
-    "dyndns_repair": ("Dieser Eintrag ist eine DynDNS-Reparatur: ein veralteter Server wurde auf den Stand der "
-                      "anderen gebracht. Zurücksetzen würde den Server wieder abweichen lassen und ist nicht möglich."),
-    "no_write_permission": "Nur Lese-Zugriff auf diese Zone",
-    "server_read_only": "Der Server ist auf 'Speichern: Nein' gesetzt",
+    "legacy_format": M("Dieser Eintrag stammt aus einer Version vor 3.0 und enthält keinen vollständigen "
+                       "Vorher-Zustand – Zurücksetzen ist nicht möglich."),
+    "failed_action": M("Die protokollierte Aktion ist fehlgeschlagen und hat nichts verändert."),
+    "not_record_change": M("Nur Record-Änderungen können zurückgesetzt werden."),
+    "incomplete": M("Der Vorher-Zustand konnte damals nicht vollständig erfasst werden – Zurücksetzen ist "
+                    "nicht möglich."),
+    "no_changes": M("Diese Aktion hat keine Records verändert."),
+    "only_excluded_records": M("Der Eintrag betrifft nur SOA-, DNSSEC- oder _acme-challenge-Records; diese werden "
+                               "nicht zurückgesetzt."),
+    "zone_recreated": M("Die Zone wurde nach dieser Änderung endgültig gelöscht und neu angelegt – Zurücksetzen "
+                        "ist nicht möglich."),
+    "dyndns_repair": M("Dieser Eintrag ist eine DynDNS-Reparatur: ein veralteter Server wurde auf den Stand der "
+                       "anderen gebracht. Zurücksetzen würde den Server wieder abweichen lassen und ist nicht "
+                       "möglich."),
+    "no_write_permission": M("Nur Lese-Zugriff auf diese Zone"),
+    "server_read_only": M("Der Server ist auf 'Speichern: Nein' gesetzt"),
 }
-ROLLBACK_CONFLICT_MESSAGE = ("Die Zone wurde seit dieser Änderung erneut geändert. Zurücksetzen würde neuere "
-                             "Änderungen überschreiben – mit force=true trotzdem ausführen.")
+ROLLBACK_CONFLICT_MESSAGE = M("Die Zone wurde seit dieser Änderung erneut geändert. Zurücksetzen würde neuere "
+                              "Änderungen überschreiben – mit force=true trotzdem ausführen.")
 
 
 # =============================================================================
@@ -592,7 +594,8 @@ def parse_actions(action: Optional[str]) -> list[str]:
         if a and a not in out:
             out.append(a)
     if len(out) > MAX_ACTION_FILTERS:
-        raise HTTPException(status_code=400, detail=f"Höchstens {MAX_ACTION_FILTERS} Aktionen im Filter erlaubt")
+        raise HTTPException(status_code=400,
+                            detail=M("Höchstens {max} Aktionen im Filter erlaubt", max=MAX_ACTION_FILTERS))
     return out
 
 
@@ -659,7 +662,7 @@ def build_audit_filters(
         conds.append(AuditLog.status == status)
     df, dt = to_naive_utc(date_from), to_naive_utc(date_to)
     if df and dt and df > dt:
-        raise HTTPException(status_code=400, detail="Ungültiger Zeitraum: 'date_from' liegt nach 'date_to'")
+        raise HTTPException(status_code=400, detail=M("Ungültiger Zeitraum: 'date_from' liegt nach 'date_to'"))
     if df:
         conds.append(AuditLog.timestamp >= df)
     if dt:

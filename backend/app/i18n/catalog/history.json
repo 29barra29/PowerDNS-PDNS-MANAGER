@@ -1,0 +1,144 @@
+{
+  "PowerDNS-Fehler": {
+    "en": "PowerDNS error",
+    "sr": "PowerDNS greška",
+    "hr": "PowerDNS pogreška",
+    "bs": "PowerDNS greška",
+    "hu": "PowerDNS-hiba"
+  },
+  "Audit-Eintrag nicht gefunden": {
+    "de": "Protokolleintrag nicht gefunden",
+    "en": "Audit entry not found",
+    "sr": "Unos u dnevniku nije pronađen",
+    "hr": "Zapis revizije nije pronađen",
+    "bs": "Zapis revizije nije pronađen",
+    "hu": "A naplóbejegyzés nem található"
+  },
+  "PowerDNS-Server ist derzeit nicht erreichbar": {
+    "en": "The PowerDNS server is currently unreachable",
+    "sr": "PowerDNS server trenutno nije dostupan",
+    "hr": "PowerDNS poslužitelj trenutačno nije dostupan",
+    "bs": "PowerDNS server trenutno nije dostupan",
+    "hu": "A PowerDNS-szerver jelenleg nem érhető el"
+  },
+  "Nichts zu tun: Der aktuelle Zustand entspricht bereits dem Zustand vor der Änderung": {
+    "en": "Nothing to do: the current state already matches the state before the change",
+    "sr": "Nema šta da se uradi: trenutno stanje već odgovara stanju pre promene",
+    "hr": "Nema se što učiniti: trenutačno stanje već odgovara stanju prije promjene",
+    "bs": "Nema šta da se uradi: trenutno stanje već odgovara stanju prije promjene",
+    "hu": "Nincs teendő: az aktuális állapot már megegyezik a változás előtti állapottal"
+  },
+  "Änderung #{id} zurückgesetzt": {
+    "en": "Change #{id} rolled back",
+    "sr": "Promena #{id} je poništena",
+    "hr": "Promjena #{id} je poništena",
+    "bs": "Promjena #{id} je poništena",
+    "hu": "A(z) #{id} változás visszavonva"
+  },
+  "Dieser Eintrag stammt aus einer Version vor 3.0 und enthält keinen vollständigen Vorher-Zustand – Zurücksetzen ist nicht möglich.": {
+    "en": "This entry was recorded by a version before 3.0 and does not contain the complete previous state – it cannot be rolled back.",
+    "sr": "Ovaj unos potiče iz verzije starije od 3.0 i ne sadrži potpuno prethodno stanje – poništavanje nije moguće.",
+    "hr": "Ovaj zapis potječe iz verzije starije od 3.0 i ne sadrži potpuno prethodno stanje – poništavanje nije moguće.",
+    "bs": "Ovaj zapis potiče iz verzije starije od 3.0 i ne sadrži potpuno prethodno stanje – poništavanje nije moguće.",
+    "hu": "Ezt a bejegyzést egy 3.0 előtti verzió naplózta, és nem tartalmazza a teljes előző állapotot – nem vonható vissza."
+  },
+  "Die protokollierte Aktion ist fehlgeschlagen und hat nichts verändert.": {
+    "en": "The recorded action failed and did not change anything.",
+    "sr": "Zabeležena radnja nije uspela i ništa nije promenila.",
+    "hr": "Zabilježena radnja nije uspjela i ništa nije promijenila.",
+    "bs": "Zabilježena radnja nije uspjela i ništa nije promijenila.",
+    "hu": "A naplózott művelet sikertelen volt, és semmit sem változtatott."
+  },
+  "Nur Record-Änderungen können zurückgesetzt werden.": {
+    "en": "Only record changes can be rolled back.",
+    "sr": "Mogu se poništiti samo promene zapisa.",
+    "hr": "Mogu se poništiti samo promjene zapisa.",
+    "bs": "Mogu se poništiti samo promjene zapisa.",
+    "hu": "Csak rekordváltozások vonhatók vissza."
+  },
+  "Der Vorher-Zustand konnte damals nicht vollständig erfasst werden – Zurücksetzen ist nicht möglich.": {
+    "en": "The previous state could not be recorded completely at that time – it cannot be rolled back.",
+    "sr": "Prethodno stanje tada nije moglo u potpunosti da se zabeleži – poništavanje nije moguće.",
+    "hr": "Prethodno stanje tada se nije moglo u potpunosti zabilježiti – poništavanje nije moguće.",
+    "bs": "Prethodno stanje se tada nije moglo u potpunosti zabilježiti – poništavanje nije moguće.",
+    "hu": "Az előző állapotot akkor nem lehetett teljesen rögzíteni – a változás nem vonható vissza."
+  },
+  "Diese Aktion hat keine Records verändert.": {
+    "en": "This action did not change any records.",
+    "sr": "Ova radnja nije promenila nijedan zapis.",
+    "hr": "Ova radnja nije promijenila nijedan zapis.",
+    "bs": "Ova radnja nije promijenila nijedan zapis.",
+    "hu": "Ez a művelet egyetlen rekordot sem módosított."
+  },
+  "Der Eintrag betrifft nur SOA-, DNSSEC- oder _acme-challenge-Records; diese werden nicht zurückgesetzt.": {
+    "en": "The entry only concerns SOA, DNSSEC or _acme-challenge records; these are not rolled back.",
+    "sr": "Unos se odnosi samo na SOA, DNSSEC ili _acme-challenge zapise; oni se ne poništavaju.",
+    "hr": "Zapis revizije odnosi se samo na SOA, DNSSEC ili _acme-challenge zapise; oni se ne poništavaju.",
+    "bs": "Zapis revizije se odnosi samo na SOA, DNSSEC ili _acme-challenge zapise; oni se ne poništavaju.",
+    "hu": "A bejegyzés csak SOA-, DNSSEC- vagy _acme-challenge-rekordokat érint; ezek nem vonhatók vissza."
+  },
+  "Die Zone wurde nach dieser Änderung endgültig gelöscht und neu angelegt – Zurücksetzen ist nicht möglich.": {
+    "en": "After this change the zone was permanently deleted and re-created – it cannot be rolled back.",
+    "sr": "Zona je nakon ove promene trajno obrisana i ponovo kreirana – poništavanje nije moguće.",
+    "hr": "Zona je nakon ove promjene trajno izbrisana i ponovno stvorena – poništavanje nije moguće.",
+    "bs": "Zona je nakon ove promjene trajno obrisana i ponovo kreirana – poništavanje nije moguće.",
+    "hu": "A zónát a változás után véglegesen törölték és újra létrehozták – a változás nem vonható vissza."
+  },
+  "Dieser Eintrag ist eine DynDNS-Reparatur: ein veralteter Server wurde auf den Stand der anderen gebracht. Zurücksetzen würde den Server wieder abweichen lassen und ist nicht möglich.": {
+    "en": "This entry is a DynDNS repair: an outdated server was brought to the same state as the others. Rolling back would make the server differ again and is not possible.",
+    "sr": "Ovaj unos je DynDNS popravka: zastareli server je doveden u isto stanje kao ostali. Poništavanjem bi server ponovo odstupao, zato nije moguće.",
+    "hr": "Ovaj je zapis DynDNS popravak: zastarjeli poslužitelj doveden je u isto stanje kao ostali. Poništavanjem bi poslužitelj ponovno odstupao, stoga nije moguće.",
+    "bs": "Ovaj zapis je DynDNS popravka: zastarjeli server je doveden u isto stanje kao ostali. Poništavanjem bi server ponovo odstupao, zato nije moguće.",
+    "hu": "Ez a bejegyzés egy DynDNS-javítás: egy elavult szerver a többi szerver állapotára került. A visszavonás után a szerver ismét eltérne, ezért nem lehetséges."
+  },
+  "Der Server ist auf 'Speichern: Nein' gesetzt": {
+    "en": "The server is set to “Save: No”",
+    "sr": "Server je podešen na „Pisanje: Ne“",
+    "hr": "Poslužitelj je postavljen na „Spremanje: Ne”",
+    "bs": "Server je postavljen na „Spremanje: Ne“",
+    "hu": "A szerver „Mentés: Nem” beállítású"
+  },
+  "Die Zone wurde seit dieser Änderung erneut geändert. Zurücksetzen würde neuere Änderungen überschreiben – mit force=true trotzdem ausführen.": {
+    "en": "The zone has been changed again since this change. Rolling back would overwrite newer changes – use force=true to do it anyway.",
+    "sr": "Zona je nakon ove promene ponovo izmenjena. Poništavanje bi prepisalo novije promene – sa force=true se ipak izvršava.",
+    "hr": "Zona je nakon ove promjene ponovno izmijenjena. Poništavanje bi prepisalo novije promjene – s force=true svejedno se izvršava.",
+    "bs": "Zona je nakon ove promjene ponovo izmijenjena. Poništavanje bi prepisalo novije promjene – s force=true se ipak izvršava.",
+    "hu": "A zóna a változás óta ismét módosult. A visszavonás felülírná az újabb változásokat – force=true megadásával mégis végrehajtható."
+  },
+  "Höchstens {max} Aktionen im Filter erlaubt": {
+    "en": "At most {max} actions are allowed in the filter",
+    "sr": "U filteru je dozvoljeno najviše {max} radnji",
+    "hr": "U filtru je dopušteno najviše {max} radnji",
+    "bs": "U filteru je dozvoljeno najviše {max} radnji",
+    "hu": "A szűrőben legfeljebb {max} művelet adható meg"
+  },
+  "Ungültiger Zeitraum: 'date_from' liegt nach 'date_to'": {
+    "en": "Invalid period: 'date_from' is after 'date_to'",
+    "sr": "Neispravan period: 'date_from' je posle 'date_to'",
+    "hr": "Neispravno razdoblje: 'date_from' je nakon 'date_to'",
+    "bs": "Neispravan period: 'date_from' je nakon 'date_to'",
+    "hu": "Érvénytelen időszak: a 'date_from' későbbi, mint a 'date_to'"
+  },
+  "Suche auf diesem Server fehlgeschlagen": {
+    "en": "The search on this server failed",
+    "sr": "Pretraga na ovom serveru nije uspela",
+    "hr": "Pretraživanje na ovom poslužitelju nije uspjelo",
+    "bs": "Pretraga na ovom serveru nije uspjela",
+    "hu": "A keresés ezen a szerveren sikertelen"
+  },
+  "Aufbewahrung gespeichert": {
+    "en": "Retention saved",
+    "sr": "Period čuvanja je sačuvan",
+    "hr": "Postavka čuvanja je spremljena",
+    "bs": "Postavka čuvanja je sačuvana",
+    "hu": "Megőrzés mentve"
+  },
+  "retention_days muss 0 (unbegrenzt) oder zwischen {min} und {max} liegen": {
+    "de": "retention_days muss 0 (unbegrenzt) sein oder zwischen {min} und {max} liegen",
+    "en": "retention_days must be 0 (unlimited) or between {min} and {max}",
+    "sr": "retention_days mora biti 0 (neograničeno) ili između {min} i {max}",
+    "hr": "retention_days mora biti 0 (neograničeno) ili između {min} i {max}",
+    "bs": "retention_days mora biti 0 (neograničeno) ili između {min} i {max}",
+    "hu": "A retention_days értéke 0 (korlátlan), vagy {min} és {max} közötti lehet"
+  }
+}

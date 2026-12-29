@@ -19,6 +19,8 @@ import dns.name
 import dns.rdatatype
 import dns.zone
 
+from app.i18n import M
+
 logger = logging.getLogger(__name__)
 
 RecordKey = Tuple[str, str, str]  # name, type, content normalized
@@ -49,8 +51,8 @@ class LogicalLine:
 
 
 _DISABLED_MARKER_RE = re.compile(r"^\s*;@disabled\s+(.*)$", re.I)
-ERR_PAREN_UNCLOSED = "Klammer nicht geschlossen"
-ERR_PAREN_UNOPENED = "Schließende Klammer ohne öffnende Klammer"
+ERR_PAREN_UNCLOSED = M("Klammer nicht geschlossen")
+ERR_PAREN_UNOPENED = M("Schließende Klammer ohne öffnende Klammer")
 
 
 def split_logical_lines(content: str, *, disabled_marker: bool = False) -> List[LogicalLine]:

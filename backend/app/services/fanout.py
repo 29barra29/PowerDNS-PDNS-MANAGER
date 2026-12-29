@@ -30,8 +30,15 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.i18n import M, Msg, N
 from app.models.models import ServerConfig
-from app.services.pdns_client import CODE_RECORD_UNREADABLE, PowerDNSAPIError, PowerDNSClient, pdns_manager
+from app.services.pdns_client import (
+    CODE_RECORD_UNREADABLE,
+    REASON_UNKNOWN,
+    PowerDNSAPIError,
+    PowerDNSClient,
+    pdns_manager,
+)
 from app.services.rrsets import (
     ValueIndex,
     find_value,
@@ -48,8 +55,9 @@ STATUS_DELETED = "deleted"
 STATUS_ZONE_MISSING = "skipped (zone not present)"
 STATUS_NO_MATCH = "skipped (no matching content)"
 STATUS_NO_CHANGES = "skipped (no changes needed)"
-STATUS_UNCLEAR = "error: unklar – bitte Zone neu laden"
+STATUS_UNCLEAR = M("error: unklar – bitte Zone neu laden")
 INFO_READ_ONLY = "read-only"
+INFO_NOT_LOADED = "not loaded"
 SUCCESS_STATUSES = frozenset({STATUS_SAVED, STATUS_DELETED})
 
 # Nachpruefung nach Transportfehler/Timeout am Primary [D3]
@@ -65,12 +73,32 @@ Targets = list[tuple[str, PowerDNSClient]]
 
 def error_status(exc: PowerDNSAPIError) -> str:
     """Statustext ``error: ...`` mit lesbarem Grund (nie der rohe JSON-Body)."""
-    return f"error: {exc.user_message}"
+    return error_text_status(exc.user_message)
+
+
+def error_text_status(text: Any) -> str:
+    """``error: <text>``; der Praefix ist in jeder Sprache gleich, die Oberflaeche wertet ihn aus."""
+    return N("error: {text}", text=text)
+
+
+def status_reason(status: str) -> str:
+    """Text hinter ``error: `` (bleibt uebersetzbar)."""
+    if isinstance(status, Msg) and status.template == "error: {text}":
+        return status.params["text"]
+    return status.removeprefix("error: ")
 
 
 def not_loaded_info(reason: str) -> str:
     """``info``-Text fuer einen konfigurierten, aber nicht geladenen Server."""
-    return f"not loaded: {reason or 'unknown'}"
+    return N("{info}: {reason}", info=INFO_NOT_LOADED, reason=reason or REASON_UNKNOWN)
+
+
+def not_loaded_reason(info: str) -> Optional[str]:
+    """Grund aus :func:`not_loaded_info`; ``None`` = ein anderer Hinweis."""
+    if isinstance(info, Msg) and info.params.get("info") == INFO_NOT_LOADED:
+        return info.params["reason"]
+    prefix, _, reason = info.partition(":")
+    return (reason.strip() or REASON_UNKNOWN) if prefix == INFO_NOT_LOADED else None
 
 
 # =============================================================================
@@ -179,7 +207,7 @@ async def writable_targets_for_zone(db: AsyncSession, zone_id: str, primary: str
             continue
         if not _is_writable(name):
             continue
-        info[name] = not_loaded_info(unloaded.get(name, "unknown"))
+        info[name] = not_loaded_info(unloaded.get(name, REASON_UNKNOWN))
 
     return (targets, info)
 
@@ -205,12 +233,18 @@ zone_not_found = zone_not_found_for
 def read_only_error(server_name: str) -> HTTPException:
     return HTTPException(
         status_code=403,
-        detail=(
-            f"Server '{server_name}' ist auf 'Speichern: Nein' gesetzt. "
+        detail=M(
+            "Server '{server}' ist auf 'Speichern: Nein' gesetzt. "
             "Wechsle in der Zonenliste auf einen Server mit aktivem Speichern, "
-            "oder aktiviere 'Speichern' für diesen Server in den Einstellungen → DNS-Server."
+            "oder aktiviere 'Speichern' für diesen Server in den Einstellungen → DNS-Server.",
+            server=server_name,
         ),
     )
+
+
+def skipped_status(hint: str) -> str:
+    """``skipped (<hinweis>)`` zu einem ``info``-Eintrag."""
+    return N("skipped ({hint})", hint=hint)
 
 
 def summarize_results(results: dict[str, str], info: dict[str, str]) -> dict:
@@ -219,7 +253,7 @@ def summarize_results(results: dict[str, str], info: dict[str, str]) -> dict:
     out.update(results)
     for k, v in info.items():
         if k not in out:
-            out[k] = f"skipped ({v})"
+            out[k] = skipped_status(v)
     return out
 
 
@@ -463,7 +497,7 @@ async def _apply_one(
             if is_primary:
                 raise
             logger.warning("[%s] Fan-out-Builder fehlgeschlagen: %s", name, exc)
-            res.results[name] = f"error: {exc}"
+            res.results[name] = error_text_status(exc)
             return
         if payload is None:
             _fail(STATUS_NO_MATCH)

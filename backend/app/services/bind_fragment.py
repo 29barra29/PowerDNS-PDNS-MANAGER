@@ -24,6 +24,7 @@ import dns.exception
 import dns.name
 import dns.ttl
 
+from app.i18n import M, N
 from app.schemas.dns import ALLOWED_RECORD_TYPES
 from app.services.pdns_content import to_pdns_content
 from app.services.rrsets import DNSSEC_AUTO_TYPES, canonical_content, content_key, norm_name
@@ -39,41 +40,41 @@ _TOKEN_RE = re.compile(r"\S+")
 
 # ---------------------------------------------------------------------------------------------- Problem-Codes
 ISSUE_MESSAGES: dict[str, str] = {
-    "parse_error": "Zeile {line}: {message}",
-    "directive_unsupported": "Zeile {line}: {directive} wird nicht unterstützt.",
-    "class_unsupported": "Zeile {line}: Nur die Klasse IN ist erlaubt.",
-    "type_unknown": "Record-Typ {type} ist hier nicht erlaubt.",
-    "soa_forbidden": ("SOA kann im Bulk-Editor nicht geändert oder gelöscht werden – bitte den Einzeleditor "
-                      "verwenden."),
-    "dnssec_skipped": "Zeile {line}: {type} wird von PowerDNS selbst erzeugt und wurde ignoriert.",
-    "outside_zone": "{name} liegt nicht in der Zone {zone}.",
-    "ttl_range": "TTL {ttl} ist ungültig (erlaubt 60–604800).",
-    "owner_missing": "Zeile {line}: Die Zeile beginnt mit Leerraum, aber davor steht kein Name.",
-    "too_many_lines": "Der Text ist zu lang (maximal {max} Zeilen).",
-    "empty_input": "Keine Record-Zeilen gefunden.",
-    "ttl_conflict": "{name} {type}: unterschiedliche TTLs im Text, verwendet wird {ttl}.",
-    "duplicate_value": "{name} {type}: Wert {content} steht doppelt im Text.",
-    "value_missing": "{name} {type}: Wert {content} ist nicht (mehr) vorhanden. Bitte Zone neu laden.",
-    "rrset_missing": "{name} {type} ist nicht (mehr) vorhanden.",
-    "cname_conflict": "{name}: Ein CNAME darf nicht neben anderen Record-Typen stehen.",
-    "cname_multi": "{name}: Ein CNAME darf nur einen Wert haben.",
-    "apex_cname": "Am Zonen-Apex ist kein CNAME erlaubt.",
-    "apex_ns_delete": "Die NS-Records am Zonen-Apex dürfen nicht vollständig gelöscht werden.",
-    "lua_forbidden": "{message}",
-    "too_many_changes": "Zu viele Änderungen in einer Anfrage (maximal {max} RRsets). Bitte aufteilen.",
-    "dnskey_managed": ("{type} wird bei aktivem DNSSEC von PowerDNS verwaltet – manuelle Änderungen können die "
-                       "Signatur brechen."),
-    "lua_updates_disabled": ("PowerDNS auf Server '{server}' lehnt Änderungen an LUA-Records ab "
-                             "(enable-lua-record-updates=no in der pdns.conf, ab PowerDNS 5.1)."),
-    "name_escape_unsupported": ("{name} {type}: PowerDNS auf Server '{server}' (ab Version 5.1) würde die Maskierung in "
-                                "'{value}' beim Speichern entfernen und den Namen damit verändern."),
-    "scope_invalid": "{name} {type} aus dem geladenen Bereich ist ungültig und wurde ignoriert.",
+    "parse_error": M("Zeile {line}: {message}"),
+    "directive_unsupported": M("Zeile {line}: {directive} wird nicht unterstützt."),
+    "class_unsupported": M("Zeile {line}: Nur die Klasse IN ist erlaubt."),
+    "type_unknown": M("Record-Typ {type} ist hier nicht erlaubt."),
+    "soa_forbidden": M("SOA kann im Bulk-Editor nicht geändert oder gelöscht werden – bitte den Einzeleditor "
+                       "verwenden."),
+    "dnssec_skipped": M("Zeile {line}: {type} wird von PowerDNS selbst erzeugt und wurde ignoriert."),
+    "outside_zone": M("{name} liegt nicht in der Zone {zone}."),
+    "ttl_range": M("TTL {ttl} ist ungültig (erlaubt 60–604800)."),
+    "owner_missing": M("Zeile {line}: Die Zeile beginnt mit Leerraum, aber davor steht kein Name."),
+    "too_many_lines": M("Der Text ist zu lang (maximal {max} Zeilen)."),
+    "empty_input": M("Keine Record-Zeilen gefunden."),
+    "ttl_conflict": M("{name} {type}: unterschiedliche TTLs im Text, verwendet wird {ttl}."),
+    "duplicate_value": M("{name} {type}: Wert {content} steht doppelt im Text."),
+    "value_missing": M("{name} {type}: Wert {content} ist nicht (mehr) vorhanden. Bitte Zone neu laden."),
+    "rrset_missing": M("{name} {type} ist nicht (mehr) vorhanden."),
+    "cname_conflict": M("{name}: Ein CNAME darf nicht neben anderen Record-Typen stehen."),
+    "cname_multi": M("{name}: Ein CNAME darf nur einen Wert haben."),
+    "apex_cname": M("Am Zonen-Apex ist kein CNAME erlaubt."),
+    "apex_ns_delete": M("Die NS-Records am Zonen-Apex dürfen nicht vollständig gelöscht werden."),
+    "lua_forbidden": N("{message}"),
+    "too_many_changes": M("Zu viele Änderungen in einer Anfrage (maximal {max} RRsets). Bitte aufteilen."),
+    "dnskey_managed": M("{type} wird bei aktivem DNSSEC von PowerDNS verwaltet – manuelle Änderungen können die "
+                        "Signatur brechen."),
+    "lua_updates_disabled": M("PowerDNS auf Server '{server}' lehnt Änderungen an LUA-Records ab "
+                              "(enable-lua-record-updates=no in der pdns.conf, ab PowerDNS 5.1)."),
+    "name_escape_unsupported": M("{name} {type}: PowerDNS auf Server '{server}' (ab Version 5.1) würde die Maskierung "
+                                 "in '{value}' beim Speichern entfernen und den Namen damit verändern."),
+    "scope_invalid": M("{name} {type} aus dem geladenen Bereich ist ungültig und wurde ignoriert."),
 }
 
 
 def issue(code: str, severity: str = "error", *, line: Optional[int] = None, name: Optional[str] = None,
           type: Optional[str] = None, text: Optional[str] = None, **params: Any) -> dict:  # noqa: A002
-    """Problem-Eintrag im Format ``BulkIssue`` (``message`` = deutscher Text mit eingesetzten Werten).
+    """Problem-Eintrag im Format ``BulkIssue`` (``message`` = Text mit eingesetzten Werten, uebersetzbar).
 
     ``name``/``type`` landen sowohl in den gleichnamigen Feldern als auch in ``params`` (fuer die i18n-Texte).
     ``text`` ersetzt den Text aus ``ISSUE_MESSAGES`` (sonst mit ``params`` formatiert). Ein Parameter
@@ -145,14 +146,14 @@ def _parse_ttl(token: str) -> int:
     try:
         return int(dns.ttl.from_text(token.lower()))
     except (dns.exception.DNSException, ValueError) as exc:
-        raise ValueError(f"TTL '{token}' ist ungültig") from exc
+        raise ValueError(M("TTL '{ttl}' ist ungültig", ttl=token)) from exc
 
 
 def _parse_name(token: str, origin: dns.name.Name) -> dns.name.Name:
     try:
         return dns.name.from_text(token, origin=origin)
     except Exception as exc:  # dns.exception.*, UnicodeError (IDNA)
-        raise ValueError(f"Name '{token}' ist ungültig ({exc})") from exc
+        raise ValueError(M("Name '{name}' ist ungültig ({error})", name=token, error=exc)) from exc
 
 
 def _name_text(n: dns.name.Name) -> str:
@@ -179,7 +180,7 @@ def parse_bind_fragment(zone_name: str, content: str, *, max_lines: int = DEFAUL
     try:
         zone_origin = dns.name.from_text(zone_norm)
     except Exception as exc:  # noqa: BLE001 - Zonenname kommt aus der URL
-        out.issues.append(issue("parse_error", line=1, message=f"Zonenname ungültig: {exc}"))
+        out.issues.append(issue("parse_error", line=1, message=M("Zonenname ungültig: {error}", error=exc)))
         return out
     origin = zone_origin
     default_ttl: Optional[int] = None  # $TTL
@@ -203,12 +204,12 @@ def parse_bind_fragment(zone_name: str, content: str, *, max_lines: int = DEFAUL
         if body.startswith("$"):
             directive = tokens[0].group(0).upper()
             if ll.disabled:
-                perr(line, f"{directive} kann nicht mit ;@disabled deaktiviert werden.")
+                perr(line, M("{directive} kann nicht mit ;@disabled deaktiviert werden.", directive=directive))
                 continue
             arg = tokens[1].group(0) if len(tokens) > 1 else ""
             if directive == "$ORIGIN":
                 if not arg:
-                    perr(line, "$ORIGIN ohne Namen.")
+                    perr(line, M("$ORIGIN ohne Namen."))
                     continue
                 try:
                     new_origin = _parse_name(arg, origin)
@@ -223,7 +224,7 @@ def parse_bind_fragment(zone_name: str, content: str, *, max_lines: int = DEFAUL
                 continue
             if directive == "$TTL":
                 if not arg:
-                    perr(line, "$TTL ohne Wert.")
+                    perr(line, M("$TTL ohne Wert."))
                     continue
                 try:
                     ttl = _parse_ttl(arg)
@@ -289,7 +290,7 @@ def parse_bind_fragment(zone_name: str, content: str, *, max_lines: int = DEFAUL
         if bad:
             continue
         if idx >= len(tokens):
-            perr(line, "Record-Typ fehlt.")
+            perr(line, M("Record-Typ fehlt."))
             continue
         type_match = tokens[idx]
         rtype = type_match.group(0).upper()
@@ -305,7 +306,7 @@ def parse_bind_fragment(zone_name: str, content: str, *, max_lines: int = DEFAUL
             out.issues.append(issue("type_unknown", line=line, name=owner_name, type=rtype))
             continue
         if not rest:
-            perr(line, "Inhalt fehlt.")
+            perr(line, M("Inhalt fehlt."))
             continue
 
         ttl = line_ttl if line_ttl is not None else default_ttl
@@ -317,7 +318,7 @@ def parse_bind_fragment(zone_name: str, content: str, *, max_lines: int = DEFAUL
         try:
             canonical = canonical_content(rtype, rest, origin_text)
         except ValueError as exc:
-            perr(line, f"Inhalt für {rtype} ungültig: {exc}")
+            perr(line, M("Inhalt für {type} ungültig: {error}", type=rtype, error=exc))
             continue
         key = content_key(rtype, canonical, origin_text)
         canonical = to_pdns_content(rtype, canonical)

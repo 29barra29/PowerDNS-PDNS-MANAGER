@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.names import normalize_zone_name
 from app.core.request_context import get_actor_username, get_client_ip_ctx
 from app.core.timeutil import iso_utc, utcnow_naive
+from app.i18n import M, N
 from app.models.models import AuditLog
 
 logger = logging.getLogger(__name__)
@@ -230,7 +231,7 @@ PUBLIC_DETAIL_KEYS = frozenset({
 })
 # Schluessel, die auf keiner Ebene der erlaubten Werte erscheinen duerfen.
 PRIVATE_NESTED_KEYS = frozenset({"client_ip", "ip", "ip_source", "token_prefix"})
-PUBLIC_ERROR_TEXT = "PowerDNS-Fehler"
+PUBLIC_ERROR_TEXT = M("PowerDNS-Fehler")
 # Feste Status-Texte des Fan-outs (keine Rohtexte von PowerDNS)
 _SAFE_ERROR_STATUSES = frozenset({"error: unklar – bitte Zone neu laden"})
 
@@ -248,7 +249,7 @@ def public_error_message(error_message: Optional[str], status_code: Optional[int
     if not error_message:
         return None
     if status_code:
-        return f"{PUBLIC_ERROR_TEXT} (HTTP {status_code})"
+        return N("{text} (HTTP {status})", text=PUBLIC_ERROR_TEXT, status=status_code)
     return PUBLIC_ERROR_TEXT
 
 
@@ -258,7 +259,7 @@ def _public_fanout(fanout: Any) -> Any:
     out = {}
     for server, status in fanout.items():
         if isinstance(status, str) and status.startswith("error") and status not in _SAFE_ERROR_STATUSES:
-            out[server] = f"error: {PUBLIC_ERROR_TEXT}"
+            out[server] = N("error: {text}", text=PUBLIC_ERROR_TEXT)
         else:
             out[server] = status
     return out

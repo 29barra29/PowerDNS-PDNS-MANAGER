@@ -4,6 +4,7 @@ from typing import Optional
 from datetime import datetime
 import re
 
+from app.i18n import M, Text, Tree
 from app.services.lua_records import validate_lua_content
 # DNSSEC-Schemas liegen ab 3.0 in schemas/dnssec.py (F4 5.6); Re-Export fuer bestehende Importe.
 from app.schemas.dnssec import CryptoKeyResponse, DNSSECEnable  # noqa: F401
@@ -18,9 +19,7 @@ ALLOWED_RECORD_TYPES: tuple[str, ...] = (
 )
 
 _GENERIC_TYPE_RE = re.compile(r"TYPE\d+")
-GENERIC_TYPE_ERROR = (
-    "Generische Typangaben (TYPE…) werden nicht unterstützt – bitte den Typnamen verwenden."
-)
+GENERIC_TYPE_ERROR = M("Generische Typangaben (TYPE…) werden nicht unterstützt – bitte den Typnamen verwenden.")
 MANAGE_PTR_DESCRIPTION = "PTR in verwalteter Reverse-Zone mitpflegen (nur A/AAAA); None = Admin-Default"
 
 
@@ -39,7 +38,7 @@ def validate_allowed_type(v: str) -> str:
     """
     v = _reject_generic_type((v or "").strip().upper())
     if v not in ALLOWED_RECORD_TYPES:
-        raise ValueError(f"Unknown record type: {v}")  # Text bleibt (Skript-Kompatibilitaet)
+        raise ValueError(M("Unknown record type: {type}", type=v))  # Text bleibt (Skript-Kompatibilitaet)
     return v
 
 
@@ -93,18 +92,20 @@ class ZoneCreate(BaseModel):
         
         # Must contain at least one dot (e.g. example.com, not just "test")
         if "." not in v:
-            raise ValueError(
-                f"'{v}' ist kein gültiger Domainname. "
-                "Ein Domainname muss mindestens eine TLD haben (z.B. example.com, test.de)"
-            )
+            raise ValueError(M(
+                "'{name}' ist kein gültiger Domainname. "
+                "Ein Domainname muss mindestens eine TLD haben (z.B. example.com, test.de)",
+                name=v,
+            ))
         
         # Check for valid DNS characters
         domain_regex = re.compile(r'^([a-z0-9]([a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$')
         if not domain_regex.match(v):
-            raise ValueError(
-                f"'{v}' enthält ungültige Zeichen oder ist kein gültiger Domainname. "
-                "Erlaubt sind: Buchstaben (a-z), Zahlen (0-9) und Bindestriche (-)"
-            )
+            raise ValueError(M(
+                "'{name}' enthält ungültige Zeichen oder ist kein gültiger Domainname. "
+                "Erlaubt sind: Buchstaben (a-z), Zahlen (0-9) und Bindestriche (-)",
+                name=v,
+            ))
         
         return v + "."
 
@@ -119,7 +120,7 @@ class ZoneCreate(BaseModel):
     def validate_kind(cls, v: str) -> str:
         allowed = ["Native", "Master", "Slave"]
         if v not in allowed:
-            raise ValueError(f"Kind must be one of: {allowed}")
+            raise ValueError(M("Kind must be one of: {allowed}", allowed=allowed))
         return v
 
 
@@ -138,7 +139,7 @@ class ZoneUpdate(BaseModel):
         vv = v.strip().capitalize()
         # Consumer/Producer (Katalogzonen) bewusst nicht ueber das Panel setzbar.
         if vv not in ("Native", "Master", "Slave"):
-            raise ValueError("kind muss Native, Master oder Slave sein")
+            raise ValueError(M("kind muss Native, Master oder Slave sein"))
         return vv
 
 
@@ -337,15 +338,15 @@ class SearchResult(BaseModel):
 
 class MessageResponse(BaseModel):
     """Generic message response."""
-    message: str
-    details: Optional[dict] = None
+    message: Text
+    details: Tree[Optional[dict]] = None
 
 
 class ErrorResponse(BaseModel):
     """Error response."""
-    error: str
+    error: Text
     server: Optional[str] = None
-    details: Optional[str] = None
+    details: Optional[Text] = None
 
 
 # ========================

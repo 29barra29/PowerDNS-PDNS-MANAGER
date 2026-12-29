@@ -52,7 +52,7 @@ from app.i18n import (
 )
 from app.models.models import User
 from app.services import background, metrics_runtime, sso_ldap
-from app.services.pdns_client import PowerDNSAPIError, pdns_manager
+from app.services.pdns_client import PowerDNSAPIError, pdns_http_error, pdns_manager
 
 # Configure logging (optional JSON-Zeilen für Log-Aggregatoren, LOG_FORMAT=json)
 _LOG_LEVEL = getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO)
@@ -432,18 +432,18 @@ install_exception_handlers(app)
 
 @app.exception_handler(PowerDNSAPIError)
 async def pdns_error_handler(request: Request, exc: PowerDNSAPIError):
-    """Handle PowerDNS API errors."""
+    """Fehler, die ein Endpunkt nicht selbst abfaengt. Bekannte Ursachen (``exc.code``) wie dort: Status und Objekt
+    aus ``pdns_http_error``; sonst bei 5xx keine Interna."""
     logger.warning("PowerDNS error for client: server=%s status=%s detail=%s", exc.server, exc.status_code, exc.detail)
-    public_detail = exc.detail
-    if exc.status_code >= 500:
-        public_detail = PDNS_UNREACHABLE_DETAIL
+    status, detail = exc.status_code, exc.detail
+    if exc.code is not None:
+        known = pdns_http_error(exc)
+        status, detail = known.status_code, known.detail
+    elif status >= 500:
+        detail = PDNS_UNREACHABLE_DETAIL
     return LocalizedJSONResponse(
-        status_code=exc.status_code,
-        content={
-            "error": "PowerDNS API Error",
-            "server": exc.server,
-            "detail": public_detail,
-        },
+        status_code=status,
+        content={"error": "PowerDNS API Error", "server": exc.server, "detail": detail},
     )
 
 
