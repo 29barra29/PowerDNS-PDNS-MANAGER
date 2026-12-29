@@ -309,7 +309,8 @@ Die Codes aus `issues` stehen unter [Bulk-Änderungen](#bulk-änderungen), die d
 | 504 | PowerDNS antwortet nicht rechtzeitig (30 Sekunden) |
 
 **Fehler von PowerDNS** kommen immer als lesbarer Text, nie als rohes JSON; meldet PowerDNS mehrere Gründe, stehen bis
-zu fünf davon im Text. Der Status ist der von PowerDNS (meist 422), z. B. mit diesem Text in `detail`:
+zu fünf davon im Text. Der Status ist der von PowerDNS (meist 422), beim falschen API-Key eines Servers 502, z. B. mit
+diesem Text in `detail`:
 
 ```json
 {"detail": "RRset x.example.org. IN A: Name is out of zone"}

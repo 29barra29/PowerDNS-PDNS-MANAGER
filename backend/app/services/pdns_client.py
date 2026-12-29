@@ -711,6 +711,12 @@ class PowerDNSAPIError(Exception):
         super().__init__(f"[{server}] PowerDNS API Error {status_code}: {self.detail}")
 
     @property
+    def http_status(self) -> int:
+        """Status fuer die eigene Antwort. 401/403 von PowerDNS (API-Key) werden 502: 401 hiesse fuer Browser und
+        Skripte, die Anmeldung am Panel sei abgelaufen."""
+        return 502 if self.status_code in (401, 403) else self.status_code or 502
+
+    @property
     def pdns_message(self) -> str:
         """Lesbarer Fehlertext von PowerDNS (je Grund max. 500 Zeichen)."""
         return _join_messages(self.messages, PDNS_MESSAGE_MAX)
@@ -818,10 +824,10 @@ def pdns_http_error(exc: PowerDNSAPIError, **extra: Any) -> HTTPException:
     """PowerDNS-Fehler als HTTP-Antwort: lesbarer Text, bei bekannten Ursachen ein Objekt mit ``code``.
 
     ``lua_updates_disabled`` -> 409, unlesbarer Record -> 422 (bis 5.0 meldet PowerDNS dafuer 500), sonst der Status von
-    PowerDNS (ohne Status 502). ``extra`` ergaenzt das Objekt. Die Adresse des Servers steht nur in Antworten an Admins.
+    PowerDNS (:attr:`PowerDNSAPIError.http_status`). ``extra`` ergaenzt das Objekt. Die Adresse des Servers steht nur in Antworten an Admins.
     """
     code = exc.code
-    status = exc.status_code or 502
+    status = exc.http_status
     if code is None:
         return PdnsHTTPException(status, exc.caller_message, exc.audit_message)
     detail: dict[str, Any] = {"message": exc.caller_message, "code": code, "server": exc.server}
