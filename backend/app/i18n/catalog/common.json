@@ -1,0 +1,135 @@
+{
+  "Not Found": {
+    "source": "en",
+    "de": "Nicht gefunden",
+    "sr": "Nije pronađeno",
+    "hr": "Nije pronađeno",
+    "bs": "Nije pronađeno",
+    "hu": "Nem található"
+  },
+  "Not found": {
+    "source": "en",
+    "de": "Nicht gefunden",
+    "sr": "Nije pronađeno",
+    "hr": "Nije pronađeno",
+    "bs": "Nije pronađeno",
+    "hu": "Nem található"
+  },
+  "Method Not Allowed": {
+    "source": "en",
+    "de": "Methode nicht erlaubt",
+    "sr": "Metoda nije dozvoljena",
+    "hr": "Metoda nije dopuštena",
+    "bs": "Metoda nije dozvoljena",
+    "hu": "A metódus nem engedélyezett"
+  },
+  "There was an error parsing the body": {
+    "source": "en",
+    "de": "Der Inhalt der Anfrage konnte nicht gelesen werden",
+    "en": "The content of the request could not be read",
+    "sr": "Sadržaj zahteva nije moguće pročitati",
+    "hr": "Sadržaj zahtjeva nije moguće pročitati",
+    "bs": "Sadržaj zahtjeva nije moguće pročitati",
+    "hu": "A kérés tartalma nem olvasható"
+  },
+  "Internal Server Error": {
+    "source": "en",
+    "de": "Interner Serverfehler – Details stehen im Server-Log.",
+    "en": "Internal server error – see the server log for details.",
+    "sr": "Interna greška servera – detalji su u logu servera.",
+    "hr": "Interna pogreška poslužitelja – pojedinosti su u zapisniku poslužitelja.",
+    "bs": "Interna greška servera – detalji su u logu servera.",
+    "hu": "Belső szerverhiba – a részletek a szervernaplóban találhatók."
+  },
+  "Cross-Site-Anfrage abgelehnt (CSRF-Schutz)": {
+    "en": "Cross-site request rejected (CSRF protection)",
+    "sr": "Zahtev sa drugog sajta je odbijen (CSRF zaštita)",
+    "hr": "Zahtjev s druge stranice je odbijen (CSRF zaštita)",
+    "bs": "Zahtjev s druge stranice je odbijen (CSRF zaštita)",
+    "hu": "Más webhelyről érkező kérés elutasítva (CSRF-védelem)"
+  },
+  "Verschlüsselung nicht verfügbar – Geheimnis wurde nicht gespeichert. Bitte Server-Log prüfen.": {
+    "en": "Encryption is not available – the secret was not saved. Please check the server log.",
+    "sr": "Šifrovanje nije dostupno – tajna nije sačuvana. Proverite log servera.",
+    "hr": "Šifriranje nije dostupno – tajna nije spremljena. Provjerite zapisnik poslužitelja.",
+    "bs": "Šifrovanje nije dostupno – tajna nije sačuvana. Provjerite log servera.",
+    "hu": "A titkosítás nem érhető el – a titkos adat nem lett elmentve. Ellenőrizd a szervernaplót."
+  },
+  "Die Anfrage enthält ein ungültiges Zeichen (einzelnes UTF-16-Surrogat).": {
+    "en": "The request contains an invalid character (a lone UTF-16 surrogate).",
+    "sr": "Zahtev sadrži neispravan znak (neupareni UTF-16 surogat).",
+    "hr": "Zahtjev sadrži neispravan znak (neupareni UTF-16 surogat).",
+    "bs": "Zahtjev sadrži neispravan znak (neupareni UTF-16 surogat).",
+    "hu": "A kérés érvénytelen karaktert tartalmaz (párosítatlan UTF-16 helyettesítő karakter)."
+  },
+  "Die Anfrage enthält ein ungültiges Zeichen (z. B. ein einzelnes UTF-16-Surrogat), das nicht gespeichert werden kann.": {
+    "en": "The request contains an invalid character (e.g. a lone UTF-16 surrogate) that cannot be stored.",
+    "sr": "Zahtev sadrži neispravan znak (npr. neupareni UTF-16 surogat) koji nije moguće sačuvati.",
+    "hr": "Zahtjev sadrži neispravan znak (npr. neupareni UTF-16 surogat) koji nije moguće spremiti.",
+    "bs": "Zahtjev sadrži neispravan znak (npr. neupareni UTF-16 surogat) koji nije moguće sačuvati.",
+    "hu": "A kérés olyan érvénytelen karaktert tartalmaz (pl. párosítatlan UTF-16 helyettesítő karaktert), amely nem tárolható."
+  },
+  "Interner Fehler: Ein Zeichen konnte nicht kodiert werden (z. B. in einer gespeicherten Einstellung). Details im Server-Log.": {
+    "en": "Internal error: a character could not be encoded (e.g. in a stored setting). See the server log for details.",
+    "sr": "Interna greška: jedan znak nije moguće kodirati (npr. u sačuvanom podešavanju). Detalji su u logu servera.",
+    "hr": "Interna pogreška: jedan znak nije moguće kodirati (npr. u spremljenoj postavci). Pojedinosti su u zapisniku poslužitelja.",
+    "bs": "Interna greška: jedan znak nije moguće kodirati (npr. u sačuvanoj postavci). Detalji su u logu servera.",
+    "hu": "Belső hiba: egy karakter nem kódolható (pl. egy mentett beállításban). A részletek a szervernaplóban találhatók."
+  },
+  "Ungültiger oder fehlender Metrik-Token": {
+    "en": "Invalid or missing metrics token",
+    "sr": "Token za metrike nedostaje ili nije ispravan",
+    "hr": "Token za metrike nedostaje ili nije ispravan",
+    "bs": "Token za metrike nedostaje ili nije ispravan",
+    "hu": "A metrika-token hiányzik vagy érvénytelen"
+  },
+  "Metrik-Konfiguration derzeit nicht lesbar.": {
+    "en": "The metrics configuration cannot be read at the moment.",
+    "sr": "Konfiguraciju metrika trenutno nije moguće pročitati.",
+    "hr": "Konfiguraciju metrika trenutačno nije moguće pročitati.",
+    "bs": "Konfiguraciju metrika trenutno nije moguće pročitati.",
+    "hu": "A metrikák konfigurációja jelenleg nem olvasható."
+  },
+  "PowerDNS-Server ist derzeit nicht erreichbar. Bitte Server-Konfiguration und Erreichbarkeit prüfen.": {
+    "en": "The PowerDNS server is currently unreachable. Please check the server configuration and the connection.",
+    "sr": "PowerDNS server trenutno nije dostupan. Proverite konfiguraciju servera i njegovu dostupnost.",
+    "hr": "PowerDNS poslužitelj trenutačno nije dostupan. Provjerite konfiguraciju poslužitelja i njegovu dostupnost.",
+    "bs": "PowerDNS server trenutno nije dostupan. Provjerite konfiguraciju servera i njegovu dostupnost.",
+    "hu": "A PowerDNS-szerver jelenleg nem érhető el. Ellenőrizd a szerver beállításait és elérhetőségét."
+  },
+  "Benutzer nicht gefunden": {
+    "en": "User not found",
+    "sr": "Korisnik nije pronađen",
+    "hr": "Korisnik nije pronađen",
+    "bs": "Korisnik nije pronađen",
+    "hu": "A felhasználó nem található"
+  },
+  "Kein schreibbarer Server hat die Änderung übernommen": {
+    "en": "No writable server accepted the change",
+    "sr": "Nijedan server sa pravom upisa nije prihvatio izmenu",
+    "hr": "Nijedan poslužitelj s pravom upisa nije prihvatio promjenu",
+    "bs": "Nijedan server s pravom upisa nije prihvatio izmjenu",
+    "hu": "Egyetlen írható szerver sem fogadta el a módosítást"
+  },
+  "Nur Lese-Zugriff auf diese Zone": {
+    "en": "You only have read access to this zone",
+    "sr": "Za ovu zonu imate samo pravo čitanja",
+    "hr": "Za ovu zonu imate samo pravo čitanja",
+    "bs": "Za ovu zonu imate samo pravo čitanja",
+    "hu": "Ehhez a zónához csak olvasási jogod van"
+  },
+  "Zeitüberschreitung": {
+    "en": "Timed out",
+    "sr": "Isteklo vreme",
+    "hr": "Isteklo vrijeme",
+    "bs": "Isteklo vrijeme",
+    "hu": "Időtúllépés"
+  },
+  "unbekannter Fehler": {
+    "en": "unknown error",
+    "sr": "nepoznata greška",
+    "hr": "nepoznata pogreška",
+    "bs": "nepoznata greška",
+    "hu": "ismeretlen hiba"
+  }
+}

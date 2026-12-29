@@ -11,7 +11,7 @@ import {
   Shield,
   Loader2
 } from 'lucide-react';
-import api, { extractErrorMessage } from '../api';
+import api, { extractErrorMessage, uiLanguageHeader } from '../api';
 import LanguageDropdown from '../components/LanguageDropdown';
 
 // Erlaubte Zeichen im Benutzernamen (wie RegisterPublic/Setup im Backend: ^[A-Za-z0-9._-]+$)
@@ -66,7 +66,7 @@ export default function SetupWizard() {
 
   const checkSetupStatus = async () => {
     try {
-      const res = await fetch('/api/v1/setup/status');
+      const res = await fetch('/api/v1/setup/status', { headers: uiLanguageHeader() });
       const data = await res.json();
       setSetupStatus(data);
 
@@ -99,7 +99,7 @@ export default function SetupWizard() {
       // Register first admin
       const res = await fetch('/api/v1/setup/register', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...uiLanguageHeader() },
         credentials: 'include',
         body: JSON.stringify({
           username: userData.username,

@@ -6,7 +6,7 @@
  * `src/api/<ws>.js` mit `export default { methodName() { ... } }`; sie werden unten per
  * import.meta.glob in den Prototyp gemischt (`this` = Client). Vertrag: `src/api/README.md`.
  */
-import i18n from './i18n';
+import i18n, { currentLanguage } from './i18n';
 
 const API_BASE = '/api/v1';
 
@@ -26,6 +26,12 @@ export const AUTH_REDIRECT_EXEMPT_PATHS = Object.freeze([
     '/forgot-password',
     '/reset-password',
 ]);
+
+// Sprache fuer Backend-Meldungen (3.0.2): Das Backend uebersetzt nur, wenn dieser Header mitkommt (sonst Deutsch).
+// Gilt fuer alle Aufrufe ueber den Client; wer selbst fetch benutzt (SetupWizard), haengt ihn mit an.
+export function uiLanguageHeader() {
+    return { 'X-UI-Language': currentLanguage() };
+}
 
 function isExemptPath(pathname) {
     return AUTH_REDIRECT_EXEMPT_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`) || pathname.startsWith(`${p}?`));
@@ -144,6 +150,7 @@ class APIClient {
 
     async logout() {
         try {
+            // Antwort wird nicht angezeigt -> ohne X-UI-Language
             await fetch(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' });
         } catch { /* ignore */ }
         this.clearUser();
@@ -160,7 +167,7 @@ class APIClient {
      * Abbruch per AbortSignal: der AbortError wird unveraendert durchgereicht.
      */
     async requestRaw(method, path, { body, headers, signal, authRedirect = true, credentials = true, fallback } = {}) {
-        const init = { method, headers: headers || {} };
+        const init = { method, headers: { ...uiLanguageHeader(), ...headers } };
         if (credentials) init.credentials = 'include';
         if (signal) init.signal = signal;
         if (body !== undefined && body !== null) init.body = body;

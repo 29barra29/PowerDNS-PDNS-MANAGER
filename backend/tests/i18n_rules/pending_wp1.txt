@@ -1,0 +1,12 @@
+app/core/auth.py
+app/routers/auth.py
+app/routers/settings_sso.py
+app/routers/setup.py
+app/routers/sso.py
+app/schemas/sso.py
+app/services/login_session.py
+app/services/sso_ldap.py
+app/services/sso_oidc.py
+app/services/sso_settings.py
+app/services/user_guard.py
+app/services/webauthn_service.py

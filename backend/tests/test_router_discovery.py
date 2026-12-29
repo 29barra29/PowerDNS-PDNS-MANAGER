@@ -156,8 +156,9 @@ def test_module_without_order_fails():
 # --------------------------------------------------------------------------- Middleware / Handler
 def test_middleware_order_outer_to_inner():
     names = [getattr(m.kwargs.get("dispatch"), "__name__", None) or m.cls.__name__ for m in main.app.user_middleware]
-    assert names[:3] == ["_prometheus_http", "_security_headers", "_csrf_guard"]
-    assert all(n == "CORSMiddleware" for n in names[3:])
+    # UILanguageMiddleware (3.0.2) ganz aussen, damit auch die 403 aus _csrf_guard uebersetzt wird
+    assert names[:4] == ["UILanguageMiddleware", "_prometheus_http", "_security_headers", "_csrf_guard"]
+    assert all(n == "CORSMiddleware" for n in names[4:])
 
 
 def test_exception_handlers_registered():

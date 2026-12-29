@@ -1,0 +1,15 @@
+app/routers/dnssec.py
+app/routers/propagation.py
+app/routers/ptr.py
+app/routers/soa_repair.py
+app/schemas/dnssec.py
+app/schemas/propagation.py
+app/schemas/soa_repair.py
+app/services/dns_selfcheck.py
+app/services/dnssec_logic.py
+app/services/dnssec_parent.py
+app/services/dnssec_parse.py
+app/services/dnssec_service.py
+app/services/propagation.py
+app/services/ptr.py
+app/services/soa_repair.py

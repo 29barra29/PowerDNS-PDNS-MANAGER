@@ -1,0 +1,306 @@
+{
+  "missing": {
+    "de": "Pflichtfeld",
+    "en": "This field is required",
+    "sr": "Ovo polje je obavezno",
+    "hr": "Ovo polje je obavezno",
+    "bs": "Ovo polje je obavezno",
+    "hu": "Kötelező mező"
+  },
+  "extra_forbidden": {
+    "de": "Unbekanntes Feld – nicht erlaubt",
+    "en": "Unknown field – not allowed",
+    "sr": "Nepoznato polje – nije dozvoljeno",
+    "hr": "Nepoznato polje – nije dopušteno",
+    "bs": "Nepoznato polje – nije dozvoljeno",
+    "hu": "Ismeretlen mező – nem megengedett"
+  },
+  "json_invalid": {
+    "de": "Ungültiges JSON",
+    "en": "Invalid JSON",
+    "sr": "Neispravan JSON",
+    "hr": "Neispravan JSON",
+    "bs": "Neispravan JSON",
+    "hu": "Érvénytelen JSON"
+  },
+  "model_type": {
+    "de": "Hier wird ein Objekt erwartet",
+    "en": "An object is expected here",
+    "sr": "Ovde se očekuje objekat",
+    "hr": "Ovdje se očekuje objekt",
+    "bs": "Ovdje se očekuje objekat",
+    "hu": "Itt objektumot kell megadni"
+  },
+  "model_attributes_type": {
+    "de": "Hier wird ein Objekt erwartet",
+    "en": "An object is expected here",
+    "sr": "Ovde se očekuje objekat",
+    "hr": "Ovdje se očekuje objekt",
+    "bs": "Ovdje se očekuje objekat",
+    "hu": "Itt objektumot kell megadni"
+  },
+  "dict_type": {
+    "de": "Hier wird ein Objekt erwartet",
+    "en": "An object is expected here",
+    "sr": "Ovde se očekuje objekat",
+    "hr": "Ovdje se očekuje objekt",
+    "bs": "Ovdje se očekuje objekat",
+    "hu": "Itt objektumot kell megadni"
+  },
+  "list_type": {
+    "de": "Hier wird eine Liste erwartet",
+    "en": "A list is expected here",
+    "sr": "Ovde se očekuje lista",
+    "hr": "Ovdje se očekuje popis",
+    "bs": "Ovdje se očekuje lista",
+    "hu": "Itt listát kell megadni"
+  },
+  "too_short": {
+    "de": "Zu wenige Einträge (mindestens {min_length})",
+    "en": "Too few entries (minimum {min_length})",
+    "sr": "Premalo unosa (najmanje {min_length})",
+    "hr": "Premalo unosa (najmanje {min_length})",
+    "bs": "Premalo unosa (najmanje {min_length})",
+    "hu": "Túl kevés bejegyzés (legalább {min_length})"
+  },
+  "too_long": {
+    "de": "Zu viele Einträge (höchstens {max_length})",
+    "en": "Too many entries (maximum {max_length})",
+    "sr": "Previše unosa (najviše {max_length})",
+    "hr": "Previše unosa (najviše {max_length})",
+    "bs": "Previše unosa (najviše {max_length})",
+    "hu": "Túl sok bejegyzés (legfeljebb {max_length})"
+  },
+  "string_type": {
+    "de": "Hier wird Text erwartet",
+    "en": "Text is expected here",
+    "sr": "Ovde se očekuje tekst",
+    "hr": "Ovdje se očekuje tekst",
+    "bs": "Ovdje se očekuje tekst",
+    "hu": "Itt szöveget kell megadni"
+  },
+  "string_unicode": {
+    "de": "Der Text enthält ungültige Zeichen",
+    "en": "The text contains invalid characters",
+    "sr": "Tekst sadrži neispravne znakove",
+    "hr": "Tekst sadrži neispravne znakove",
+    "bs": "Tekst sadrži neispravne znakove",
+    "hu": "A szöveg érvénytelen karaktereket tartalmaz"
+  },
+  "string_too_short": {
+    "de": "Zu kurz (mindestens {min_length} Zeichen)",
+    "en": "Too short (minimum length: {min_length})",
+    "sr": "Prekratko (minimalna dužina: {min_length})",
+    "hr": "Prekratko (najmanja duljina: {min_length})",
+    "bs": "Prekratko (minimalna dužina: {min_length})",
+    "hu": "Túl rövid (legalább {min_length} karakter)"
+  },
+  "string_too_long": {
+    "de": "Zu lang (höchstens {max_length} Zeichen)",
+    "en": "Too long (maximum length: {max_length})",
+    "sr": "Predugačko (maksimalna dužina: {max_length})",
+    "hr": "Predugačko (najveća duljina: {max_length})",
+    "bs": "Predugačko (maksimalna dužina: {max_length})",
+    "hu": "Túl hosszú (legfeljebb {max_length} karakter)"
+  },
+  "string_pattern_mismatch": {
+    "de": "Ungültiges Format (erlaubtes Muster: {pattern})",
+    "en": "Invalid format (allowed pattern: {pattern})",
+    "sr": "Neispravan format (dozvoljeni obrazac: {pattern})",
+    "hr": "Neispravan format (dopušteni uzorak: {pattern})",
+    "bs": "Neispravan format (dozvoljeni obrazac: {pattern})",
+    "hu": "Érvénytelen formátum (megengedett minta: {pattern})"
+  },
+  "literal_error": {
+    "de": "Ungültiger Wert (erlaubt: {expected})",
+    "en": "Invalid value (allowed: {expected})",
+    "sr": "Neispravna vrednost (dozvoljeno: {expected})",
+    "hr": "Neispravna vrijednost (dopušteno: {expected})",
+    "bs": "Neispravna vrijednost (dozvoljeno: {expected})",
+    "hu": "Érvénytelen érték (megengedett: {expected})"
+  },
+  "enum": {
+    "de": "Ungültiger Wert (erlaubt: {expected})",
+    "en": "Invalid value (allowed: {expected})",
+    "sr": "Neispravna vrednost (dozvoljeno: {expected})",
+    "hr": "Neispravna vrijednost (dopušteno: {expected})",
+    "bs": "Neispravna vrijednost (dozvoljeno: {expected})",
+    "hu": "Érvénytelen érték (megengedett: {expected})"
+  },
+  "bool_type": {
+    "de": "Hier wird Ja oder Nein erwartet (true/false)",
+    "en": "Yes or no is expected here (true/false)",
+    "sr": "Ovde se očekuje da ili ne (true/false)",
+    "hr": "Ovdje se očekuje da ili ne (true/false)",
+    "bs": "Ovdje se očekuje da ili ne (true/false)",
+    "hu": "Itt igen vagy nem értéket kell megadni (true/false)"
+  },
+  "bool_parsing": {
+    "de": "Hier wird Ja oder Nein erwartet (true/false)",
+    "en": "Yes or no is expected here (true/false)",
+    "sr": "Ovde se očekuje da ili ne (true/false)",
+    "hr": "Ovdje se očekuje da ili ne (true/false)",
+    "bs": "Ovdje se očekuje da ili ne (true/false)",
+    "hu": "Itt igen vagy nem értéket kell megadni (true/false)"
+  },
+  "int_type": {
+    "de": "Hier wird eine ganze Zahl erwartet",
+    "en": "A whole number is expected here",
+    "sr": "Ovde se očekuje ceo broj",
+    "hr": "Ovdje se očekuje cijeli broj",
+    "bs": "Ovdje se očekuje cijeli broj",
+    "hu": "Itt egész számot kell megadni"
+  },
+  "int_parsing": {
+    "de": "Hier wird eine ganze Zahl erwartet",
+    "en": "A whole number is expected here",
+    "sr": "Ovde se očekuje ceo broj",
+    "hr": "Ovdje se očekuje cijeli broj",
+    "bs": "Ovdje se očekuje cijeli broj",
+    "hu": "Itt egész számot kell megadni"
+  },
+  "int_from_float": {
+    "de": "Hier wird eine ganze Zahl erwartet",
+    "en": "A whole number is expected here",
+    "sr": "Ovde se očekuje ceo broj",
+    "hr": "Ovdje se očekuje cijeli broj",
+    "bs": "Ovdje se očekuje cijeli broj",
+    "hu": "Itt egész számot kell megadni"
+  },
+  "int_parsing_size": {
+    "de": "Die Zahl ist zu groß",
+    "en": "The number is too large",
+    "sr": "Broj je prevelik",
+    "hr": "Broj je prevelik",
+    "bs": "Broj je prevelik",
+    "hu": "A szám túl nagy"
+  },
+  "float_type": {
+    "de": "Hier wird eine Zahl erwartet",
+    "en": "A number is expected here",
+    "sr": "Ovde se očekuje broj",
+    "hr": "Ovdje se očekuje broj",
+    "bs": "Ovdje se očekuje broj",
+    "hu": "Itt számot kell megadni"
+  },
+  "float_parsing": {
+    "de": "Hier wird eine Zahl erwartet",
+    "en": "A number is expected here",
+    "sr": "Ovde se očekuje broj",
+    "hr": "Ovdje se očekuje broj",
+    "bs": "Ovdje se očekuje broj",
+    "hu": "Itt számot kell megadni"
+  },
+  "finite_number": {
+    "de": "Hier wird eine endliche Zahl erwartet",
+    "en": "A finite number is expected here",
+    "sr": "Ovde se očekuje konačan broj",
+    "hr": "Ovdje se očekuje konačan broj",
+    "bs": "Ovdje se očekuje konačan broj",
+    "hu": "Itt véges számot kell megadni"
+  },
+  "greater_than": {
+    "de": "Der Wert muss größer als {gt} sein",
+    "en": "The value must be greater than {gt}",
+    "sr": "Vrednost mora biti veća od {gt}",
+    "hr": "Vrijednost mora biti veća od {gt}",
+    "bs": "Vrijednost mora biti veća od {gt}",
+    "hu": "Az értéknek nagyobbnak kell lennie, mint {gt}"
+  },
+  "greater_than_equal": {
+    "de": "Der Wert muss mindestens {ge} sein",
+    "en": "The value must be at least {ge}",
+    "sr": "Vrednost mora biti najmanje {ge}",
+    "hr": "Vrijednost mora biti najmanje {ge}",
+    "bs": "Vrijednost mora biti najmanje {ge}",
+    "hu": "Az értéknek legalább {ge} kell lennie"
+  },
+  "less_than": {
+    "de": "Der Wert muss kleiner als {lt} sein",
+    "en": "The value must be less than {lt}",
+    "sr": "Vrednost mora biti manja od {lt}",
+    "hr": "Vrijednost mora biti manja od {lt}",
+    "bs": "Vrijednost mora biti manja od {lt}",
+    "hu": "Az értéknek kisebbnek kell lennie, mint {lt}"
+  },
+  "less_than_equal": {
+    "de": "Der Wert darf höchstens {le} sein",
+    "en": "The value must be at most {le}",
+    "sr": "Vrednost može biti najviše {le}",
+    "hr": "Vrijednost može biti najviše {le}",
+    "bs": "Vrijednost može biti najviše {le}",
+    "hu": "Az érték legfeljebb {le} lehet"
+  },
+  "datetime_type": {
+    "de": "Ungültige Zeitangabe (erwartet: Datum und Uhrzeit, z. B. 2026-01-31T12:00:00Z)",
+    "en": "Invalid date/time (expected: date and time, e.g. 2026-01-31T12:00:00Z)",
+    "sr": "Neispravan datum ili vreme (očekuje se datum i vreme, npr. 2026-01-31T12:00:00Z)",
+    "hr": "Neispravan datum ili vrijeme (očekuje se datum i vrijeme, npr. 2026-01-31T12:00:00Z)",
+    "bs": "Neispravan datum ili vrijeme (očekuje se datum i vrijeme, npr. 2026-01-31T12:00:00Z)",
+    "hu": "Érvénytelen dátum vagy időpont (várt forma: dátum és idő, pl. 2026-01-31T12:00:00Z)"
+  },
+  "datetime_parsing": {
+    "de": "Ungültige Zeitangabe (erwartet: Datum und Uhrzeit, z. B. 2026-01-31T12:00:00Z)",
+    "en": "Invalid date/time (expected: date and time, e.g. 2026-01-31T12:00:00Z)",
+    "sr": "Neispravan datum ili vreme (očekuje se datum i vreme, npr. 2026-01-31T12:00:00Z)",
+    "hr": "Neispravan datum ili vrijeme (očekuje se datum i vrijeme, npr. 2026-01-31T12:00:00Z)",
+    "bs": "Neispravan datum ili vrijeme (očekuje se datum i vrijeme, npr. 2026-01-31T12:00:00Z)",
+    "hu": "Érvénytelen dátum vagy időpont (várt forma: dátum és idő, pl. 2026-01-31T12:00:00Z)"
+  },
+  "datetime_from_date_parsing": {
+    "de": "Ungültige Zeitangabe (erwartet: Datum und Uhrzeit, z. B. 2026-01-31T12:00:00Z)",
+    "en": "Invalid date/time (expected: date and time, e.g. 2026-01-31T12:00:00Z)",
+    "sr": "Neispravan datum ili vreme (očekuje se datum i vreme, npr. 2026-01-31T12:00:00Z)",
+    "hr": "Neispravan datum ili vrijeme (očekuje se datum i vrijeme, npr. 2026-01-31T12:00:00Z)",
+    "bs": "Neispravan datum ili vrijeme (očekuje se datum i vrijeme, npr. 2026-01-31T12:00:00Z)",
+    "hu": "Érvénytelen dátum vagy időpont (várt forma: dátum és idő, pl. 2026-01-31T12:00:00Z)"
+  },
+  "datetime_object_invalid": {
+    "de": "Ungültige Zeitangabe (erwartet: Datum und Uhrzeit, z. B. 2026-01-31T12:00:00Z)",
+    "en": "Invalid date/time (expected: date and time, e.g. 2026-01-31T12:00:00Z)",
+    "sr": "Neispravan datum ili vreme (očekuje se datum i vreme, npr. 2026-01-31T12:00:00Z)",
+    "hr": "Neispravan datum ili vrijeme (očekuje se datum i vrijeme, npr. 2026-01-31T12:00:00Z)",
+    "bs": "Neispravan datum ili vrijeme (očekuje se datum i vrijeme, npr. 2026-01-31T12:00:00Z)",
+    "hu": "Érvénytelen dátum vagy időpont (várt forma: dátum és idő, pl. 2026-01-31T12:00:00Z)"
+  },
+  "date_type": {
+    "de": "Ungültiges Datum (erwartet: JJJJ-MM-TT)",
+    "en": "Invalid date (expected: YYYY-MM-DD)",
+    "sr": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "hr": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "bs": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "hu": "Érvénytelen dátum (várt forma: ÉÉÉÉ-HH-NN)"
+  },
+  "date_parsing": {
+    "de": "Ungültiges Datum (erwartet: JJJJ-MM-TT)",
+    "en": "Invalid date (expected: YYYY-MM-DD)",
+    "sr": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "hr": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "bs": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "hu": "Érvénytelen dátum (várt forma: ÉÉÉÉ-HH-NN)"
+  },
+  "date_from_datetime_parsing": {
+    "de": "Ungültiges Datum (erwartet: JJJJ-MM-TT)",
+    "en": "Invalid date (expected: YYYY-MM-DD)",
+    "sr": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "hr": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "bs": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "hu": "Érvénytelen dátum (várt forma: ÉÉÉÉ-HH-NN)"
+  },
+  "date_from_datetime_inexact": {
+    "de": "Ungültiges Datum (erwartet: JJJJ-MM-TT)",
+    "en": "Invalid date (expected: YYYY-MM-DD)",
+    "sr": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "hr": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "bs": "Neispravan datum (očekuje se: GGGG-MM-DD)",
+    "hu": "Érvénytelen dátum (várt forma: ÉÉÉÉ-HH-NN)"
+  },
+  "value_error.email": {
+    "de": "Ungültige E-Mail-Adresse",
+    "en": "Invalid email address",
+    "sr": "Neispravna e-mail adresa",
+    "hr": "Neispravna adresa e-pošte",
+    "bs": "Neispravna e-mail adresa",
+    "hu": "Érvénytelen e-mail-cím"
+  }
+}

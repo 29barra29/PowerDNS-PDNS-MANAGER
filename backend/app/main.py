@@ -8,7 +8,10 @@ Aufbau (Bauplan A.6, B.13):
 - ``lifespan`` (Reihenfolge verbindlich): Schema/Migration -> Geheimnisse -> Initial-Admin -> Hinweis
   Basis-URL -> PowerDNS-Server laden -> Hinweise (Metrik-Token, DynDNS hinter Proxy) -> Hintergrund-Aufgaben;
   beim Herunterfahren werden die Hintergrund-Aufgaben und der LDAP-Thread-Pool beendet.
-- Middleware von aussen nach innen: ``_prometheus_http``, ``_security_headers``, ``_csrf_guard``, CORS.
+- Middleware von aussen nach innen: ``UILanguageMiddleware``, ``_prometheus_http``, ``_security_headers``,
+  ``_csrf_guard``, CORS.
+- Meldungen: ``M(...)`` aus ``app.i18n`` (Anleitung dort). Deutsch ist der Quelltext und die Antwort ohne
+  ``X-UI-Language``.
 - API-Router per Discovery aus ``app.routers`` (``LEGACY_ROUTER_ORDER`` fuer die 2.4.1-Module, Attribut
   ``ROUTER_ORDER`` fuer neue Module, optional ``root_routers`` ohne Prefix – siehe ``app/routers/__init__.py``).
 - Danach: Static-Mounts, ``/vite.svg``, ``/api/v1/metrics`` (JSON, Admin), ``/metrics`` (Prometheus),
@@ -43,6 +46,10 @@ from app.core.config import settings
 from app.core.database import MIGRATION_ERRORS, SchemaStartupError, _mysql_errno, async_session, engine, init_db
 from app.core.log_redaction import install_access_log_redaction
 from app.core.secret_mask import SecretReentryRequired
+from app.i18n import (
+    HEADER as UI_LANGUAGE_HEADER, LocalizedJSONResponse, M, UILanguageMiddleware, install_exception_handlers,
+    localize_router,
+)
 from app.models.models import User
 from app.services import background, metrics_runtime, sso_ldap
 from app.services.pdns_client import PowerDNSAPIError, pdns_manager
@@ -84,20 +91,23 @@ _REQUEST_COUNT = 0
 
 API_PREFIX = "/api/v1"
 
-SECRETS_UNAVAILABLE_DETAIL = (
+SECRETS_UNAVAILABLE_DETAIL = M(
     "Verschlüsselung nicht verfügbar – Geheimnis wurde nicht gespeichert. Bitte Server-Log prüfen."
 )
 DYNDNS_PROXY_HINT = (
     "DynDNS-Rate-Limits arbeiten auf der direkten Peer-IP – hinter einem Reverse-Proxy TRUST_PROXY_HEADERS setzen"
 )
-INVALID_SURROGATE_DETAIL = "Die Anfrage enthält ein ungültiges Zeichen (einzelnes UTF-16-Surrogat)."
-ENCODING_INTERNAL_DETAIL = (
+INVALID_SURROGATE_DETAIL = M("Die Anfrage enthält ein ungültiges Zeichen (einzelnes UTF-16-Surrogat).")
+ENCODING_INTERNAL_DETAIL = M(
     "Interner Fehler: Ein Zeichen konnte nicht kodiert werden (z. B. in einer gespeicherten Einstellung). "
     "Details im Server-Log."
 )
-UNSTORABLE_CHAR_DETAIL = (
+UNSTORABLE_CHAR_DETAIL = M(
     "Die Anfrage enthält ein ungültiges Zeichen (z. B. ein einzelnes UTF-16-Surrogat), "
     "das nicht gespeichert werden kann."
+)
+PDNS_UNREACHABLE_DETAIL = M(
+    "PowerDNS-Server ist derzeit nicht erreichbar. Bitte Server-Konfiguration und Erreichbarkeit prüfen."
 )
 
 # ========================
@@ -131,8 +141,10 @@ def include_router_modules(target: FastAPI, modules: Iterable[ModuleType]) -> li
     """
     ordered = sorted(modules, key=_router_order)
     for mod in ordered:
+        localize_router(mod.router)
         target.include_router(mod.router, prefix=API_PREFIX)
         for root_router in getattr(mod, "root_routers", None) or []:
+            localize_router(root_router)
             target.include_router(root_router)
     return ordered
 
@@ -304,7 +316,8 @@ app = FastAPI(
 
 # ========================
 # Middleware – Registrierung von innen nach aussen (die zuletzt registrierte ist die aeusserste):
-# CORS (innen) -> _csrf_guard -> _security_headers -> _prometheus_http (aussen, misst auch CSRF-403)
+# CORS (innen) -> _csrf_guard -> _security_headers -> _prometheus_http (misst auch CSRF-403) -> UILanguageMiddleware
+# (aussen, damit auch Antworten der anderen Middlewares uebersetzt werden)
 # ========================
 
 # CORS – nur konfigurierte Origins erlaubt; "*" mit Cookies wäre unsicher (Browser blockt es ohnehin).
@@ -316,7 +329,7 @@ if _cors_origins:
         allow_origins=_cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "Accept"],
+        allow_headers=["Authorization", "Content-Type", "Accept", UI_LANGUAGE_HEADER],
     )
 
 
@@ -353,9 +366,9 @@ async def _csrf_guard(request: Request, call_next):
     if request.method not in _CSRF_SAFE_METHODS and request.url.path.startswith("/api/"):
         auth = (request.headers.get("authorization") or "").lower()
         if not auth.startswith("bearer ") and not _is_same_site_request(request):
-            return JSONResponse(
+            return LocalizedJSONResponse(
                 status_code=403,
-                content={"detail": "Cross-Site-Anfrage abgelehnt (CSRF-Schutz)"},
+                content={"detail": M("Cross-Site-Anfrage abgelehnt (CSRF-Schutz)")},
             )
     return await call_next(request)
 
@@ -391,7 +404,7 @@ async def _security_headers(request: Request, call_next):
     return response
 
 
-# Prometheus-HTTP-Metriken (F13 5.4): aeusserste Middleware, misst alle Antworten inkl. CSRF-403 und 500.
+# Prometheus-HTTP-Metriken (F13 5.4): misst alle Antworten inkl. CSRF-403 und 500.
 # Label ist die Routen-Vorlage (nie der konkrete Pfad mit Zonennamen).
 @app.middleware("http")
 async def _prometheus_http(request: Request, call_next):
@@ -406,17 +419,25 @@ async def _prometheus_http(request: Request, call_next):
                           status_code, time.perf_counter() - start)
 
 
+# Sprache der Antwort (X-UI-Language, 3.0.2). Muss als letzte registriert werden (= aeusserste).
+app.add_middleware(UILanguageMiddleware)
+
+
 # ========================
 # Exception handlers
 # ========================
+# HTTPException, 422 und unbehandelte Fehler; ohne X-UI-Language wie die Standard-Handler von FastAPI/Starlette
+install_exception_handlers(app)
+
+
 @app.exception_handler(PowerDNSAPIError)
 async def pdns_error_handler(request: Request, exc: PowerDNSAPIError):
     """Handle PowerDNS API errors."""
     logger.warning("PowerDNS error for client: server=%s status=%s detail=%s", exc.server, exc.status_code, exc.detail)
     public_detail = exc.detail
     if exc.status_code >= 500:
-        public_detail = "PowerDNS-Server ist derzeit nicht erreichbar. Bitte Server-Konfiguration und Erreichbarkeit prüfen."
-    return JSONResponse(
+        public_detail = PDNS_UNREACHABLE_DETAIL
+    return LocalizedJSONResponse(
         status_code=exc.status_code,
         content={
             "error": "PowerDNS API Error",
@@ -429,7 +450,7 @@ async def pdns_error_handler(request: Request, exc: PowerDNSAPIError):
 @app.exception_handler(ValueError)
 async def value_error_handler(request: Request, exc: ValueError):
     """Handle value errors (e.g., unknown server name)."""
-    return JSONResponse(
+    return LocalizedJSONResponse(
         status_code=400,
         content={"error": str(exc)},
     )
@@ -479,12 +500,12 @@ async def unicode_encode_error_handler(request: Request, exc: UnicodeEncodeError
     if _is_surrogate_error(exc):
         logger.info("Anfrage mit einzelnem UTF-16-Surrogat abgelehnt: %s %s (in %s)",
                     request.method, request.url.path, origin)
-        return JSONResponse(status_code=400, content={"detail": INVALID_SURROGATE_DETAIL})
+        return LocalizedJSONResponse(status_code=400, content={"detail": INVALID_SURROGATE_DETAIL})
     logger.error(
         "Zeichen nicht kodierbar bei %s %s: %s (Codec %s, Grund: %s, Position %s-%s) in %s",
         request.method, request.url.path, type(exc).__name__, exc.encoding, exc.reason, exc.start, exc.end, origin,
     )
-    return JSONResponse(status_code=500, content={"detail": ENCODING_INTERNAL_DETAIL})
+    return LocalizedJSONResponse(status_code=500, content={"detail": ENCODING_INTERNAL_DETAIL})
 
 
 @app.exception_handler(DataError)
@@ -499,7 +520,7 @@ async def db_data_error_handler(request: Request, exc: DataError):
     if _mysql_errno(exc) == 1366 and "Incorrect string value" in str(getattr(exc, "orig", exc)):
         logger.info("Anfrage mit ungueltigem Zeichen von der Datenbank abgelehnt: %s %s",
                     request.method, request.url.path)
-        return JSONResponse(status_code=400, content={"detail": UNSTORABLE_CHAR_DETAIL})
+        return LocalizedJSONResponse(status_code=400, content={"detail": UNSTORABLE_CHAR_DETAIL})
     raise exc
 
 
@@ -507,7 +528,7 @@ async def db_data_error_handler(request: Request, exc: DataError):
 async def secrets_unavailable_handler(request: Request, exc: Exception):
     """Schreibzugriff auf ein Geheimnis ohne verfuegbaren Schluessel (F5 3.3) -> 503, nie Klartext speichern."""
     logger.error("Schreibzugriff auf Geheimnis ohne verfuegbaren Schluessel: %s", exc)
-    return JSONResponse(status_code=503, content={"detail": SECRETS_UNAVAILABLE_DETAIL})
+    return LocalizedJSONResponse(status_code=503, content={"detail": SECRETS_UNAVAILABLE_DETAIL})
 
 
 @app.exception_handler(SecretReentryRequired)
@@ -517,7 +538,7 @@ async def secret_reentry_handler(request: Request, exc: SecretReentryRequired):
     Spezifischer als der ValueError-Handler (Starlette waehlt den Handler entlang der MRO). Nur Feldnamen,
     nie Werte.
     """
-    return JSONResponse(
+    return LocalizedJSONResponse(
         status_code=400,
         content={"detail": str(exc), "code": "secret_reentry_required", "fields": list(exc.changed_fields)},
     )
@@ -533,6 +554,7 @@ ROUTER_MODULES = include_router_modules(app, _iter_router_modules())
 # Static files & Frontend (React SPA)
 # ========================
 STATIC_DIR = Path(__file__).parent / "static_new"
+NOT_FOUND = M("Not found")
 
 
 class _NoDotfiles(StaticFiles):
@@ -565,7 +587,7 @@ async def vite_icon():
     icon = STATIC_DIR / "vite.svg"
     if icon.exists():
         return FileResponse(str(icon), media_type="image/svg+xml")
-    return JSONResponse(status_code=404, content={"error": "Not found"})
+    return LocalizedJSONResponse(status_code=404, content={"error": NOT_FOUND})
 
 
 @app.get(f"{API_PREFIX}/metrics", tags=["Health"])
@@ -581,8 +603,8 @@ async def app_metrics(
     }
 
 
-METRICS_TOKEN_INVALID_DETAIL = "Ungültiger oder fehlender Metrik-Token"
-METRICS_CONFIG_UNAVAILABLE_DETAIL = "Metrik-Konfiguration derzeit nicht lesbar."
+METRICS_TOKEN_INVALID_DETAIL = M("Ungültiger oder fehlender Metrik-Token")
+METRICS_CONFIG_UNAVAILABLE_DETAIL = M("Metrik-Konfiguration derzeit nicht lesbar.")
 
 
 @app.get("/metrics", include_in_schema=False)
@@ -593,13 +615,13 @@ async def prometheus_metrics(request: Request):
     try:
         cfg = await metrics_runtime.get_metrics_config()
     except metrics_runtime.ConfigUnavailable:
-        return JSONResponse(status_code=503, content={"detail": METRICS_CONFIG_UNAVAILABLE_DETAIL})
+        return LocalizedJSONResponse(status_code=503, content={"detail": METRICS_CONFIG_UNAVAILABLE_DETAIL})
     if not cfg.effective_enabled:
-        return JSONResponse(status_code=404, content={"error": "Not found"})
+        return LocalizedJSONResponse(status_code=404, content={"error": NOT_FOUND})
     if not metrics_runtime.check_bearer(request.headers.get("authorization"), cfg):
         prom.METRICS_AUTH_FAILURES.inc()
         metrics_runtime.log_auth_failure(get_client_ip(request) or "unknown")
-        return JSONResponse(
+        return LocalizedJSONResponse(
             status_code=401,
             content={"detail": METRICS_TOKEN_INVALID_DETAIL},
             headers={"WWW-Authenticate": 'Bearer realm="pdns-manager-metrics"'},
@@ -724,7 +746,7 @@ async def spa_catch_all(path: str):
     """Serve the React SPA for all frontend routes."""
     # Don't intercept API, docs, or static paths
     if path.startswith(("api/", "docs", "redoc", "openapi", "assets/", "uploads/")):
-        return JSONResponse(status_code=404, content={"error": "Not found"})
+        return LocalizedJSONResponse(status_code=404, content={"error": NOT_FOUND})
 
     index_file = STATIC_DIR / "index.html"
     if index_file.exists():

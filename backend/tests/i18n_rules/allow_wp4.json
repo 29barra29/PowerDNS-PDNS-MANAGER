@@ -1,0 +1,51 @@
+{
+  "app/routers/dyndns.py": {
+    "Basic realm=\"PDNS Manager DynDNS\", charset=\"UTF-8\"": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "Basic realm=\"PDNS Manager DynDNS\", charset=\"UTF-8\", Bearer": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "zu gross": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "kein Objekt": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+  },
+  "app/routers/settings.py": {
+    "PowerDNS Admin Panel": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "Created by GemTec Games • Barra": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "api key unreadable": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "api key empty": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "API-Key nicht entschluesselbar": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "SMTP-Test fehlgeschlagen": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "PDNS Manager": "Produktname"
+  },
+  "app/schemas/dyndns.py": {
+    "DynDnsChange.reason": "Maschinen-Code, kein Text"
+  },
+  "app/schemas/webhooks.py": {
+    "DeliveryOut.last_error": "gespeicherter Zustellfehler, bleibt deutsch (Seite zeigt last_error_code)"
+  },
+  "app/services/captcha.py": {
+    " (%d gleiche Meldungen in der letzten Minute unterdrueckt)": "Log-Text fuer den Betreiber",
+    "Captcha-Anbieter %s nicht erreichbar (provider=%s): %s – Namensaufloesung gescheitert. %s": "Log-Text fuer den Betreiber",
+    "Captcha-Anbieter %s nicht erreichbar (provider=%s): %s – Netzwerk, Firewall bzw. Proxy des Servers pruefen (Hinweise: INSTALL.md, Troubleshooting \"DNS im Container\").": "Log-Text fuer den Betreiber",
+    "Captcha-Verify Timeout (provider=%s, host=%s, %s) – %s": "Log-Text fuer den Betreiber",
+    "Netzwerk/DNS des Servers pruefen": "Log-Text fuer den Betreiber",
+    "Captcha-Verify Fehler (provider=%s, host=%s): %s: %s": "Log-Text fuer den Betreiber",
+    "Captcha-Anbieter %s antwortet mit HTTP %s (provider=%s)": "Log-Text fuer den Betreiber",
+    "Captcha-Anbieter %s liefert keine gueltige JSON-Antwort (provider=%s, HTTP %s, %s)": "Log-Text fuer den Betreiber"
+  },
+  "app/services/dyndns.py": {
+    "DynDNS-Anmeldung fehlgeschlagen": "steht nur im Audit-Eintrag, bleibt deutsch"
+  },
+  "app/services/email_service.py": {
+    "PDNS Manager": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+  },
+  "app/services/panel_token.py": {
+    "permission muss manage oder read sein": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+  },
+  "app/services/webhook_outbox.py": {
+    "Test-Zustellung aus PDNS Manager": "Text in der Webhook-Nutzlast (extern)"
+  },
+  "app/services/webhook_sender.py": {
+    "application/json; charset=utf-8": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+  },
+  "app/services/webhook_service.py": {
+    "sha256={hmac.new((secret or '').encode('utf-8'), raw, hashlib.sha256).hexdigest()}": "technischer Wert (Dateiname, Kennung, Signatur)"
+  }
+}
