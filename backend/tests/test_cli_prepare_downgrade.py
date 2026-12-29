@@ -347,7 +347,8 @@ def test_prepare_downgrade_without_key(run_cli, tmp_path, capsys):
     run_cli.cfg["cfg"] = secret_store.KeyConfig(env_primary="", env_previous=(), file_path=tmp_path / "fehlt",
                                                 file_explicit=False)
     assert run_cli(eng, "prepare-downgrade", "--yes") == cli.EXIT_ERROR
-    assert "Kein Schluessel verfuegbar" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "Kein Schlüssel verfügbar" in err and "no key available" in err
     assert _v(eng, "SELECT is_active FROM panel_tokens WHERE id = 2") == 1
 
 

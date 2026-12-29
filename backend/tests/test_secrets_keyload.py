@@ -21,6 +21,7 @@ from app.core import secrets as secret_store
 from app.core.secrets import (
     DEFAULT_KEY_FILE,
     DOCS_URL,
+    DOCS_URL_EN,
     PREFIX,
     FileKeyState,
     KeyConfig,
@@ -107,8 +108,11 @@ def test_env_key_invalid_aborts_without_leaking_value(bad):
     assert f"gesetzt: {len(bad.strip())} Zeichen" in joined
     if bad:
         assert bad not in joined
-    assert exc.log_lines()[0].startswith("==== PDNS Manager: Start abgebrochen")
-    assert exc.log_lines()[-1] == f"Doku: {DOCS_URL}"
+    # deutscher Block mit Doku-Link, darunter der englische mit eigenem Link
+    log = exc.log_lines()
+    assert log[0] == "==== PDNS Manager: Start abgebrochen – Schlüssel ungültig (KEY_INVALID) ===="
+    assert log[2:4] == [f"Doku: {DOCS_URL}", "==== PDNS Manager: Start aborted – invalid key (KEY_INVALID) ===="]
+    assert log[-1] == f"Docs: {DOCS_URL_EN}" and f"set: {len(bad.strip())} characters" in log[4]
 
 
 def test_previous_invalid_aborts():
@@ -117,7 +121,8 @@ def test_previous_invalid_aborts():
         _decide(cfg, FileKeyState("missing", None, None, True), 0)
     assert ei.value.code == "KEY_INVALID"
     assert "SECRET_ENCRYPTION_KEY_PREVIOUS (Eintrag 1)" in "\n".join(ei.value.lines)
-    assert "kaputt" not in "\n".join(ei.value.lines)
+    assert "SECRET_ENCRYPTION_KEY_PREVIOUS (entry 1)" in "\n".join(ei.value.lines_en)
+    assert "kaputt" not in "\n".join(ei.value.log_lines())
 
 
 # --- Schluesseldatei ----------------------------------------------------------------------------
@@ -282,7 +287,8 @@ def test_decision_matrix(env_primary, env_previous, explicit, file_state, real_e
         text_all = "\n".join(ei.value.log_lines())
         assert KEY_A not in text_all and KEY_B not in text_all and KEY_C not in text_all
         if real_encrypted and expected[1] in ("KEY_MISSING", "KEY_FILE_INVALID"):
-            assert f"{real_encrypted} verschluesselte Werte" in text_all
+            assert f"{real_encrypted} verschlüsselte Werte" in text_all
+            assert f"{real_encrypted} encrypted values" in text_all
         return
     action, source, decrypt_only, issues, reason, previous_keys = expected
     d = _decide(cfg, file_state, real_encrypted)
@@ -425,7 +431,7 @@ def test_init_secrets_sync_key_missing_aborts(tmp_path):
     with pytest.raises(SecretsStartupError) as ei:
         _run(eng, KeyConfig("", (), key_file, False))
     assert ei.value.code == "KEY_MISSING"
-    assert "11 verschluesselte Werte" in "\n".join(ei.value.lines)
+    assert "11 verschlüsselte Werte" in "\n".join(ei.value.lines)
     assert "reset-unreadable" in "\n".join(ei.value.lines)
     assert not key_file.exists() and list(tmp_path.iterdir()) == []
     assert _dump(eng) == before
@@ -625,6 +631,9 @@ def test_column_width_check_on_mariadb():
     assert "users.totp_secret: Ist VARCHAR(64), Soll VARCHAR(512) oder TEXT" in lines
     assert "webhooks.url: Ist fehlt" in lines
     assert "webhooks.secret" not in lines and "totp_pending_secret" not in lines
+    lines_en = "\n".join(ei.value.lines_en)
+    assert "users.totp_secret: is VARCHAR(64), must be VARCHAR(512) or TEXT" in lines_en
+    assert "webhooks.url: is missing" in lines_en
 
 
 # --- init_secrets (async) ---------------------------------------------------------------------

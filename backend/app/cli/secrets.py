@@ -29,6 +29,9 @@ Kommandos:
     die Migrationen wieder: unter 2.4.x geloeschte Tokens werden als widerrufen markiert) und Audit
     ``DOWNGRADE_PREPARED``. Exit-Codes wie ``decrypt-all``.
 
+Ausgaben stehen erst deutsch, darunter englisch; Tabellen haben zweisprachige Beschriftungen. Maschinenlesbar und
+unveraendert: ``generate-key``, ``key-info`` und ``status --json``.
+
 Grundregeln: nie Werte, Chiffretexte oder Schluessel ausgeben (nur Feld-IDs, Namen, Anzahlen, Fingerprint);
 schreibende Kommandos nur bei gestopptem Backend und in EINER Transaktion; Audit-Eintraege ohne Nutzer.
 Die Kernlogik ist synchron (``Connection``) und damit ohne MariaDB testbar.
@@ -58,19 +61,27 @@ EXIT_ERROR = 1
 EXIT_UNREADABLE = 2
 EXIT_NOTHING_TO_DO = 3
 
-STOP_HINT = "Backend vorher stoppen: docker compose stop backend"
+STOP_CMD = "docker compose stop backend"
 F14_MARKER = "migration_f14_panel_token_scope_v1"
 AUDIT_BACKFILL_MARKER = "audit_zone_backfill_v1"
 # Beim erneuten Upgrade sollen diese Datenmigrationen wieder laufen (beide sind idempotent):
 # F14 markiert unter 2.4.x geloeschte Tokens als widerrufen, der Audit-Backfill ergaenzt zone_name.
 DOWNGRADE_MARKERS = (F14_MARKER, AUDIT_BACKFILL_MARKER)
 
-FIELD_LABELS = {
-    "server_configs.api_key": "PowerDNS-API-Key",
-    "webhooks.secret": "Webhook-Secret",
-    "webhooks.url": "Webhook-URL",
-    "users.totp_secret": "2FA-Geheimnis",
-    "users.totp_pending_secret": "2FA-Geheimnis (Einrichtung offen)",
+# (deutsch, englisch)
+Pair = tuple[str, str]
+
+NO_3X_START: Pair = (
+    "WICHTIG: Backend jetzt NICHT mehr mit 3.x starten, sonst wird erneut verschlüsselt.",
+    "IMPORTANT: Do NOT start the backend with 3.x now, otherwise the values are encrypted again.",
+)
+
+FIELD_LABELS: dict[str, Pair] = {
+    "server_configs.api_key": ("PowerDNS-API-Key", "PowerDNS API key"),
+    "webhooks.secret": ("Webhook-Secret", "Webhook secret"),
+    "webhooks.url": ("Webhook-URL", "Webhook URL"),
+    "users.totp_secret": ("2FA-Geheimnis", "2FA secret"),
+    "users.totp_pending_secret": ("2FA-Geheimnis (Einrichtung offen)", "2FA secret (setup pending)"),
 }
 
 
@@ -82,11 +93,37 @@ def _err(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
+def _say(pairs: Sequence[Pair], *, write: Callable[[str], None] = _out) -> None:
+    """Gibt erst alle deutschen Zeilen aus, darunter dieselben auf Englisch."""
+    for lang in (0, 1):
+        for pair in pairs:
+            write(pair[lang])
+
+
+def _error(de: str, en: str) -> None:
+    _say([(f"FEHLER: {de}", f"ERROR: {en}")], write=_err)
+
+
+def _hint_stop_backend() -> None:
+    _say([(f"Hinweis: Backend vorher stoppen: {STOP_CMD}", f"Note: stop the backend first: {STOP_CMD}")], write=_err)
+
+
+def _say_dry_run() -> None:
+    _say([
+        (f"Trockenlauf – nichts geändert. Ausführen mit --yes (Backend vorher stoppen: {STOP_CMD}).",
+         f"Dry run – nothing was changed. Run it with --yes (stop the backend first: {STOP_CMD})."),
+    ])
+
+
 class _CliAbort(RuntimeError):
     """Eigener Abbruchgrund; der Text stammt aus der CLI selbst und darf ausgegeben werden."""
 
+    def __init__(self, de: str, en: Optional[str] = None):
+        super().__init__(de)
+        self.en = en or de
 
-def _safe_exc(exc: BaseException) -> str:
+
+def _safe_exc(exc: BaseException, *, en: bool = False) -> str:
     """Fehlerbeschreibung ohne Werte (L7): nur Typnamen, bei DB-Fehlern zusaetzlich Treiberklasse und Fehlernummer.
 
     ``str(exc)`` einer SQLAlchemy-Ausnahme enthaelt das SQL samt gebundenen Parametern – beim Entschluesseln
@@ -94,7 +131,7 @@ def _safe_exc(exc: BaseException) -> str:
     wird nie der Text einer fremden Ausnahme ausgegeben, nur der eigener ``_CliAbort``-Abbrueche.
     """
     if isinstance(exc, _CliAbort):
-        return str(exc)
+        return exc.en if en else str(exc)
     text = type(exc).__name__
     orig = getattr(exc, "orig", None)
     if orig is not None:
@@ -105,14 +142,14 @@ def _safe_exc(exc: BaseException) -> str:
     return text
 
 
-def _label(item: StoredSecret) -> str:
+def _label(item: StoredSecret) -> Pair:
     if item.kind == "setting":
-        return f"Einstellung {item.name}"
-    base = FIELD_LABELS.get(item.field, item.field)
-    who = item.name or f"ID {item.row_id}"
+        return f"Einstellung {item.name}", f"Setting {item.name}"
+    base_de, base_en = FIELD_LABELS.get(item.field, (item.field, item.field))
+    who_de = who_en = item.name or f"ID {item.row_id}"
     if item.kind == "webhook" and item.owner:
-        who = f"{who} (Besitzer {item.owner})"
-    return f"{base}: {who}"
+        who_de, who_en = f"{who_de} (Besitzer {item.owner})", f"{who_en} (owner {item.owner})"
+    return f"{base_de}: {who_de}", f"{base_en}: {who_en}"
 
 
 def _utcnow_naive() -> datetime:
@@ -133,29 +170,36 @@ class CliKeys:
     file_path: Path
     file_explicit: bool
     file_status: str                    # read_key_file: missing | ok | unreadable | invalid
-    problems: list[str] = field(default_factory=list)
+    problems: list[Pair] = field(default_factory=list)
     key_list: list[bytes] = field(default_factory=list)   # dieselben Schluessel wie in box (nie ausgeben)
 
 
 def resolve_keys(cfg: Optional[secret_store.KeyConfig] = None) -> CliKeys:
     """Laedt Env-/Dateischluessel. Wirft nie; Probleme stehen in ``problems`` (ohne Werte)."""
     cfg = cfg or secret_store.KeyConfig.from_settings()
-    problems: list[str] = []
+    problems: list[Pair] = []
     env_key: Optional[bytes] = None
     if cfg.env_primary:
         try:
             env_key = secret_store.parse_key(cfg.env_primary, source_name="SECRET_ENCRYPTION_KEY")
         except secret_store.SecretsStartupError as exc:
-            problems.extend(exc.lines)
+            problems.extend(zip(exc.lines, exc.lines_en))
     previous: list[bytes] = []
     for idx, raw in enumerate(cfg.env_previous, start=1):
         try:
-            previous.append(secret_store.parse_key(raw, source_name=f"SECRET_ENCRYPTION_KEY_PREVIOUS (Eintrag {idx})"))
+            previous.append(secret_store.parse_key(
+                raw, source_name=f"SECRET_ENCRYPTION_KEY_PREVIOUS (Eintrag {idx})",
+                source_name_en=f"SECRET_ENCRYPTION_KEY_PREVIOUS (entry {idx})"))
         except secret_store.SecretsStartupError as exc:
-            problems.extend(exc.lines)
+            problems.extend(zip(exc.lines, exc.lines_en))
     file_state = secret_store.read_key_file(cfg.file_path)
     if file_state.status in ("unreadable", "invalid"):
-        problems.append(f"Schluesseldatei {cfg.file_path}: {file_state.status} ({file_state.error})")
+        state_de = "nicht lesbar" if file_state.status == "unreadable" else "ungültig"
+        state_en = "not readable" if file_state.status == "unreadable" else "invalid"
+        problems.append((
+            f"Schlüsseldatei {cfg.file_path} ist {state_de} ({file_state.error})",
+            f"Key file {cfg.file_path} is {state_en} ({file_state.error_en or file_state.error})",
+        ))
 
     keys: list[bytes] = []
     source = "none"
@@ -504,40 +548,46 @@ async def _run_sync(fn: Callable, *args, write: bool = False, **kwargs):
 
 
 def _print_problems(keys: CliKeys) -> None:
-    for line in keys.problems:
-        _err(f"WARNUNG: {line}")
+    _say([(f"WARNUNG: {de}", f"WARNING: {en}") for de, en in keys.problems], write=_err)
+
+
+def _error_db(exc: BaseException, hint: Pair = ("", "")) -> None:
+    _error(f"Datenbank nicht lesbar ({_safe_exc(exc)}).{hint[0]}",
+           f"cannot read the database ({_safe_exc(exc, en=True)}).{hint[1]}")
 
 
 async def cmd_status(args: argparse.Namespace) -> int:
     try:
         values = await _run_sync(secret_store.scan_values)
     except Exception as exc:  # noqa: BLE001 - DB nicht erreichbar o. ae.
-        _err(f"FEHLER: Datenbank nicht lesbar ({_safe_exc(exc)}). DATABASE_URL und DB-Container pruefen.")
+        _error_db(exc, (" DATABASE_URL und DB-Container prüfen.", " Check DATABASE_URL and the DB container."))
         return EXIT_ERROR
     data = secret_store.build_status(values)
     if args.json:
         _out(json.dumps(data, indent=2, ensure_ascii=False))
         return EXIT_OK
-    _out(f"Modus:            {data['mode']}" + (f" ({data['fallback_reason']})" if data["fallback_reason"] else ""))
-    _out(f"Schluesselquelle: {data['key_source'] or '-'}")
-    _out(f"Schluesseldatei:  {data['key_file']} ({'vorhanden' if data['key_file_exists'] else 'fehlt'})")
-    _out(f"Fingerprint:      {data['key_fingerprint'] or '-'}")
-    _out(f"Zusatzschluessel: {data['decrypt_only_keys']}")
-    _out(f"Zustand:          {data['health']}")
+    exists = "vorhanden / present" if data["key_file_exists"] else "fehlt / missing"
+    _out(f"{'Modus / mode:':32} {data['mode']}" + (f" ({data['fallback_reason']})" if data["fallback_reason"] else ""))
+    _out(f"{'Schlüsselquelle / key source:':32} {data['key_source'] or '-'}")
+    _out(f"{'Schlüsseldatei / key file:':32} {data['key_file']} ({exists})")
+    _out(f"{'Fingerprint:':32} {data['key_fingerprint'] or '-'}")
+    _out(f"{'Zusatzschlüssel / extra keys:':32} {data['decrypt_only_keys']}")
+    _out(f"{'Zustand / health:':32} {data['health']}")
     _out("")
-    _out(f"{'Feld':40} {'verschl.':>8} {'alt':>5} {'Klartext':>9} {'unlesbar':>9} {'leer':>6}")
+    _out(f"{'Feld':34} {'verschl.':>10} {'alt':>8} {'Klartext':>10} {'unlesbar':>11} {'leer':>6}")
+    _out(f"{'field':34} {'encrypted':>10} {'old key':>8} {'plaintext':>10} {'unreadable':>11} {'empty':>6}")
     for col in data["columns"]:
-        _out(f"{col['id']:40} {col['encrypted']:>8} {col['encrypted_old']:>5} {col['plaintext']:>9} "
-             f"{col['unreadable']:>9} {col['empty']:>6}")
+        _out(f"{col['id']:34} {col['encrypted']:>10} {col['encrypted_old']:>8} {col['plaintext']:>10} "
+             f"{col['unreadable']:>11} {col['empty']:>6}")
     if data["unreadable"]:
         _out("")
-        _out("Nicht lesbar:")
+        _out("Nicht lesbar / unreadable:")
         for item in data["unreadable"]:
-            owner = f", Besitzer {item['owner']}" if item.get("owner") else ""
+            owner = f", Besitzer / owner: {item['owner']}" if item.get("owner") else ""
             _out(f"  - {item['field']}: {item.get('name') or '-'} (ID {item.get('id') or '-'}{owner})")
     if data["issues"]:
         _out("")
-        _out("Hinweise: " + ", ".join(data["issues"]))
+        _out("Hinweise / notes: " + ", ".join(data["issues"]))
     return EXIT_OK
 
 
@@ -566,20 +616,27 @@ def cmd_key_info(args: argparse.Namespace) -> int:
     return EXIT_ERROR if keys.source == "invalid" else EXIT_OK
 
 
-def _print_reset_plan(plan: ResetPlan) -> None:
-    _out(f"Nicht lesbare Werte: {len(plan.items)}")
+def _reset_plan_lines(plan: ResetPlan) -> list[Pair]:
+    lines: list[Pair] = [(f"Nicht lesbare Werte: {len(plan.items)}", f"Unreadable values: {len(plan.items)}")]
     for v in plan.servers:
-        _out(f"  - Server {v.name}: API-Key wird geleert (Server bleibt ungeladen, bis der Key neu eingetragen ist)")
+        lines.append((
+            f"  - Server {v.name}: API-Key wird geleert (Server bleibt ungeladen, bis der Key neu eingetragen ist)",
+            f"  - Server {v.name}: API key is cleared (the server stays unloaded until the key is entered again)"))
     for v in plan.webhook_secrets:
-        _out(f"  - Webhook {v.name} (Besitzer {v.owner or '-'}): neues Secret, Webhook wird deaktiviert")
+        lines.append((f"  - Webhook {v.name} (Besitzer {v.owner or '-'}): neues Secret, Webhook wird deaktiviert",
+                      f"  - Webhook {v.name} (owner {v.owner or '-'}): new secret, webhook is disabled"))
     for v in plan.webhook_urls:
-        _out(f"  - Webhook {v.name} (Besitzer {v.owner or '-'}): Ziel-URL wird geleert, Webhook wird deaktiviert")
+        lines.append((f"  - Webhook {v.name} (Besitzer {v.owner or '-'}): Ziel-URL wird geleert, Webhook wird deaktiviert",
+                      f"  - Webhook {v.name} (owner {v.owner or '-'}): target URL is cleared, webhook is disabled"))
     for v in plan.settings:
-        _out(f"  - Einstellung {v.name}: wird geleert")
+        lines.append((f"  - Einstellung {v.name}: wird geleert", f"  - Setting {v.name}: is cleared"))
     for v in plan.totp:
-        _out(f"  - Benutzer {v.name}: 2FA (TOTP) wird deaktiviert")
+        lines.append((f"  - Benutzer {v.name}: 2FA (TOTP) wird deaktiviert",
+                      f"  - User {v.name}: 2FA (TOTP) is disabled"))
     for v in plan.totp_pending:
-        _out(f"  - Benutzer {v.name}: offene 2FA-Einrichtung wird verworfen")
+        lines.append((f"  - Benutzer {v.name}: offene 2FA-Einrichtung wird verworfen",
+                      f"  - User {v.name}: pending 2FA setup is discarded"))
+    return lines
 
 
 async def cmd_reset_unreadable(args: argparse.Namespace) -> int:
@@ -587,41 +644,50 @@ async def cmd_reset_unreadable(args: argparse.Namespace) -> int:
     keys = resolve_keys(cfg)
     _print_problems(keys)
     if keys.source == "invalid":
-        _err("FEHLER: SECRET_ENCRYPTION_KEY ist ungueltig – erst korrigieren oder entfernen.")
+        _error("SECRET_ENCRYPTION_KEY ist ungültig – erst korrigieren oder entfernen.",
+               "SECRET_ENCRYPTION_KEY is invalid – correct or remove it first.")
         return EXIT_ERROR
     try:
         values = await _run_sync(secret_store.scan_values)
     except Exception as exc:  # noqa: BLE001
-        _err(f"FEHLER: Datenbank nicht lesbar ({_safe_exc(exc)}).")
+        _error_db(exc)
         return EXIT_ERROR
     plan = plan_reset(values, keys.box)
     if plan.empty:
-        _out("Keine nicht lesbaren Werte gefunden – nichts zu tun.")
+        _say([("Keine nicht lesbaren Werte gefunden – nichts zu tun.", "No unreadable values found – nothing to do.")])
         return EXIT_NOTHING_TO_DO
 
     generate = keys.source == "none"
     if generate:
         if cfg.file_explicit:
-            _err(f"FEHLER: SECRET_ENCRYPTION_KEY_FILE={cfg.file_path} ist gesetzt, die Datei fehlt oder ist ungueltig. "
-                 "Bei explizitem Pfad wird kein Schluessel erzeugt – Datei bereitstellen oder "
-                 "SECRET_ENCRYPTION_KEY setzen.")
+            _error(f"SECRET_ENCRYPTION_KEY_FILE={cfg.file_path} ist gesetzt, die Datei fehlt oder ist ungültig. "
+                   "Bei explizitem Pfad wird kein Schlüssel erzeugt – Datei bereitstellen oder "
+                   "SECRET_ENCRYPTION_KEY setzen.",
+                   f"SECRET_ENCRYPTION_KEY_FILE={cfg.file_path} is set, but the file is missing or invalid. With an "
+                   "explicit path no key is generated – provide the file or set SECRET_ENCRYPTION_KEY.")
             return EXIT_ERROR
         if keys.file_status == "unreadable":
-            _err(f"FEHLER: {cfg.file_path} ist nicht lesbar. Rechte korrigieren: docker compose run --rm --no-deps "
-                 "--name pdnsmgr-chown -u root backend chown -R 1001:1001 /app/data")
+            chown = ("docker compose run --rm --no-deps --name pdnsmgr-chown -u root backend "
+                     "chown -R 1001:1001 /app/data")
+            _error(f"{cfg.file_path} ist nicht lesbar. Rechte korrigieren: {chown}",
+                   f"{cfg.file_path} is not readable. Fix the permissions: {chown}")
             return EXIT_ERROR
 
-    _print_reset_plan(plan)
+    lines = _reset_plan_lines(plan)
     if generate:
-        _out(f"Es gibt keinen verwendbaren Schluessel: ein neuer wird erzeugt ({cfg.file_path}).")
+        lines.append((f"Es gibt keinen verwendbaren Schlüssel: ein neuer wird erzeugt ({cfg.file_path}).",
+                      f"There is no usable key: a new one is generated ({cfg.file_path})."))
     else:
-        _out(f"Schluessel: Quelle {keys.source}, Fingerprint {keys.box.fingerprint if keys.box else '-'}")
+        fingerprint = keys.box.fingerprint if keys.box else "-"
+        lines.append((f"Schlüssel: Quelle {keys.source}, Fingerprint {fingerprint}",
+                      f"Key: source {keys.source}, fingerprint {fingerprint}"))
+    _say(lines)
     if not args.yes:
         _out("")
-        _out("Trockenlauf – nichts geaendert. Ausfuehren mit --yes (" + STOP_HINT + ").")
+        _say_dry_run()
         return EXIT_OK
 
-    _err(f"Hinweis: {STOP_HINT}")
+    _hint_stop_backend()
     key_generated = False
     box = keys.box
     if generate:
@@ -630,10 +696,11 @@ async def cmd_reset_unreadable(args: argparse.Namespace) -> int:
                 target = cfg.file_path.with_name(
                     f"{cfg.file_path.name}.invalid-{_utcnow_naive().strftime('%Y%m%d%H%M%S')}")
                 cfg.file_path.rename(target)
-                _out(f"Ungueltige Schluesseldatei umbenannt: {target}")
+                _say([(f"Ungültige Schlüsseldatei umbenannt: {target}", f"Invalid key file renamed: {target}")])
             new_key = secret_store.write_new_key_file(cfg.file_path)
         except OSError as exc:
-            _err(f"FEHLER: Schluesseldatei {cfg.file_path} konnte nicht geschrieben werden: {exc}")
+            _error(f"Schlüsseldatei {cfg.file_path} konnte nicht geschrieben werden: {exc}",
+                   f"key file {cfg.file_path} could not be written: {exc}")
             return EXIT_ERROR
         box = SecretBox(new_key, keys.key_list)  # bisherige Schluessel (z. B. PREVIOUS) nur zum Entschluesseln
         key_generated = True
@@ -644,92 +711,130 @@ async def cmd_reset_unreadable(args: argparse.Namespace) -> int:
     try:
         result = await _run_sync(apply_reset, plan, box, new_webhook_secret=generate_webhook_secret, write=True)
     except Exception as exc:  # noqa: BLE001
-        _err(f"FEHLER: Zuruecksetzen fehlgeschlagen ({_safe_exc(exc)}) – Transaktion zurueckgerollt, nichts geaendert.")
+        _error(f"Zurücksetzen fehlgeschlagen ({_safe_exc(exc)}) – Transaktion zurückgerollt, nichts geändert.",
+               f"reset failed ({_safe_exc(exc, en=True)}) – transaction rolled back, nothing was changed.")
         return EXIT_ERROR
 
     details = {k: result[k] for k in ("servers", "webhooks", "settings", "users_2fa_reset")}
     details.update({"key_generated": key_generated, "key_fingerprint": box.fingerprint})
     await _write_audit("SECRETS_RESET_UNREADABLE", details)
     _out("")
-    _out(f"Erledigt: {len(plan.items)} Werte zurueckgesetzt"
-         + (f", neuer Schluessel (Fingerprint {box.fingerprint})." if key_generated else "."))
+    count = len(plan.items)
     if key_generated:
-        _out("WICHTIG: Den neuen Schluessel getrennt vom DB-Backup sichern (./update.sh legt eine Kopie an).")
-    _out("Naechste Schritte: docker compose up -d; danach API-Keys/SMTP/Captcha im Panel neu eintragen, "
-         "Webhook-Besitzer rotieren das Secret und aktivieren den Webhook, betroffene Benutzer richten 2FA neu ein.")
+        done: list[Pair] = [
+            (f"Erledigt: {count} Werte zurückgesetzt, neuer Schlüssel (Fingerprint {box.fingerprint}).",
+             f"Done: {count} values reset, new key (fingerprint {box.fingerprint})."),
+            ("WICHTIG: Den neuen Schlüssel getrennt vom DB-Backup sichern (./update.sh legt eine Kopie an).",
+             "IMPORTANT: Back up the new key separately from the DB backup (./update.sh creates a copy)."),
+        ]
+    else:
+        done = [(f"Erledigt: {count} Werte zurückgesetzt.", f"Done: {count} values reset.")]
+    done.append((
+        "Nächste Schritte: docker compose up -d; danach API-Keys/SMTP/Captcha im Panel neu eintragen, "
+        "Webhook-Besitzer erneuern das Secret und aktivieren den Webhook, betroffene Benutzer richten 2FA neu ein.",
+        "Next steps: docker compose up -d; then enter API keys/SMTP/captcha again in the panel, webhook owners rotate "
+        "the secret and enable the webhook, affected users set up 2FA again.",
+    ))
+    _say(done)
     return EXIT_OK
 
 
-def _print_decrypt_plan(plan: DecryptPlan) -> None:
+def _decrypt_plan_lines(plan: DecryptPlan) -> list[Pair]:
     counts = plan.counts
-    _out(f"Zu entschluesseln: {sum(counts.values())} Werte")
+    total = sum(counts.values())
+    lines: list[Pair] = [(f"Zu entschlüsseln: {total} Werte", f"To be decrypted: {total} values")]
     for fid in sorted(counts):
-        _out(f"  - {fid}: {counts[fid]}")
+        lines.append((f"  - {fid}: {counts[fid]}",) * 2)
     if plan.unreadable:
-        _out(f"Nicht lesbar (bleiben verschluesselt): {len(plan.unreadable)}")
+        lines.append((f"Nicht lesbar (bleiben verschlüsselt): {len(plan.unreadable)}",
+                      f"Unreadable (stay encrypted): {len(plan.unreadable)}"))
         for v in plan.unreadable:
-            _out(f"  - {_label(v)}")
+            de, en = _label(v)
+            lines.append((f"  - {de}", f"  - {en}"))
+    return lines
 
 
 def _check_decrypt_preconditions(keys: CliKeys, plan: DecryptPlan, force: bool) -> Optional[int]:
     if keys.source == "invalid":
-        _err("FEHLER: SECRET_ENCRYPTION_KEY ist ungueltig – erst korrigieren.")
+        _error("SECRET_ENCRYPTION_KEY ist ungültig – erst korrigieren.",
+               "SECRET_ENCRYPTION_KEY is invalid – correct it first.")
         return EXIT_ERROR
     if keys.box is None and (plan.readable or plan.unreadable):
-        _err("FEHLER: Kein Schluessel verfuegbar (weder SECRET_ENCRYPTION_KEY noch eine gueltige Schluesseldatei). "
-             "Ohne Schluessel lassen sich die Werte nicht entschluesseln.")
+        _error("Kein Schlüssel verfügbar (weder SECRET_ENCRYPTION_KEY noch eine gültige Schlüsseldatei). "
+               "Ohne Schlüssel lassen sich die Werte nicht entschlüsseln.",
+               "no key available (neither SECRET_ENCRYPTION_KEY nor a valid key file). "
+               "The values cannot be decrypted without a key.")
         return EXIT_ERROR
     if plan.unreadable and not force:
-        _err(f"FEHLER: {len(plan.unreadable)} Werte sind nicht lesbar. Mit --force werden nur die lesbaren "
-             "entschluesselt (die anderen funktionieren danach auch unter 2.4.x nicht).")
+        count = len(plan.unreadable)
+        _error(f"{count} Werte sind nicht lesbar. Mit --force werden nur die lesbaren entschlüsselt "
+               "(die anderen funktionieren danach auch unter 2.4.x nicht).",
+               f"{count} values are unreadable. With --force only the readable ones are decrypted "
+               "(the others will not work under 2.4.x either).")
         return EXIT_UNREADABLE
     return None
 
 
 async def cmd_decrypt_all(args: argparse.Namespace) -> int:
-    _err("Hinweis: Fuer einen Downgrade auf 2.4.x 'prepare-downgrade' verwenden (entschluesselt UND haertet "
-         "die Panel-Tokens, sonst haetten eingeschraenkte Tokens unter 2.4.x wieder Vollzugriff).")
+    _say([("Hinweis: Für einen Downgrade auf 2.4.x 'prepare-downgrade' verwenden (entschlüsselt UND härtet "
+           "die Panel-Tokens, sonst hätten eingeschränkte Tokens unter 2.4.x wieder Vollzugriff).",
+           "Note: use 'prepare-downgrade' for a downgrade to 2.4.x (it decrypts AND hardens the panel tokens; "
+           "otherwise restricted tokens would have full access again under 2.4.x).")], write=_err)
     keys = resolve_keys()
     _print_problems(keys)
     try:
         values = await _run_sync(secret_store.scan_values)
     except Exception as exc:  # noqa: BLE001
-        _err(f"FEHLER: Datenbank nicht lesbar ({_safe_exc(exc)}).")
+        _error_db(exc)
         return EXIT_ERROR
     plan = plan_decrypt(values, keys.box)
     rc = _check_decrypt_preconditions(keys, plan, args.force)
     if rc is not None:
         if rc == EXIT_UNREADABLE:
-            _print_decrypt_plan(plan)
+            _say(_decrypt_plan_lines(plan))
         return rc
-    _print_decrypt_plan(plan)
+    _say(_decrypt_plan_lines(plan))
     if not args.yes:
         _out("")
-        _out("Trockenlauf – nichts geaendert. Ausfuehren mit --yes (" + STOP_HINT + ").")
+        _say_dry_run()
         return EXIT_OK
-    _err(f"Hinweis: {STOP_HINT}")
+    _hint_stop_backend()
     if not plan.readable:
-        _out("Keine verschluesselten Werte vorhanden – nichts zu tun.")
+        _say([("Keine verschlüsselten Werte vorhanden – nichts zu tun.", "No encrypted values found – nothing to do.")])
         return EXIT_OK
     try:
         decrypted = await _run_sync(apply_decrypt, plan, keys.box, write=True)
     except Exception as exc:  # noqa: BLE001
-        _err(f"FEHLER: Entschluesseln fehlgeschlagen ({_safe_exc(exc)}) – Transaktion zurueckgerollt.")
+        _error(f"Entschlüsseln fehlgeschlagen ({_safe_exc(exc)}) – Transaktion zurückgerollt, nichts geändert.",
+               f"decryption failed ({_safe_exc(exc, en=True)}) – transaction rolled back, nothing was changed.")
         return EXIT_ERROR
     await _write_audit("SECRETS_DECRYPT_ALL", {"decrypted": decrypted, "skipped_unreadable": len(plan.unreadable)})
-    _out(f"Erledigt: {sum(decrypted.values())} Werte liegen jetzt im Klartext in der Datenbank.")
-    _out("WICHTIG: Backend jetzt NICHT mehr mit 3.x starten, sonst wird erneut verschluesselt.")
+    total = sum(decrypted.values())
+    _say([
+        (f"Erledigt: {total} Werte liegen jetzt im Klartext in der Datenbank.",
+         f"Done: {total} values are now stored as plaintext in the database."),
+        NO_3X_START,
+    ])
     return EXIT_OK
 
 
-def _print_downgrade_plan(plan: DowngradePlan) -> None:
-    _print_decrypt_plan(plan.decrypt)
-    _out(f"Panel-Tokens, die deaktiviert werden (2.4.x kennt ihre Einschraenkungen nicht): {len(plan.tokens)}")
+def _downgrade_plan_lines(plan: DowngradePlan) -> list[Pair]:
+    count = len(plan.tokens)
+    lines = _decrypt_plan_lines(plan.decrypt)
+    lines.append((f"Panel-Tokens, die deaktiviert werden (2.4.x kennt ihre Einschränkungen nicht): {count}",
+                  f"Panel tokens that will be disabled (2.4.x does not know their restrictions): {count}"))
     for a in plan.tokens:
-        _out(f"  - Token {a.name} (ID {a.token_id}, Besitzer {a.owner or '-'}): {', '.join(a.reasons)}")
-    _out("Migrations-Marker, die geloescht werden: " + (", ".join(plan.markers) or "keine"))
+        reasons = ", ".join(a.reasons)
+        lines.append((f"  - Token {a.name} (ID {a.token_id}, Besitzer {a.owner or '-'}): {reasons}",
+                      f"  - Token {a.name} (ID {a.token_id}, owner {a.owner or '-'}): {reasons}"))
+    markers = ", ".join(plan.markers)
+    lines.append((f"Migrations-Marker, die gelöscht werden: {markers or 'keine'}",
+                  f"Migration markers that will be deleted: {markers or 'none'}"))
     if plan.external_accounts:
-        _out(f"Hinweis: {plan.external_accounts} externe Konten (SSO) koennen sich unter 2.4.x nicht anmelden.")
+        lines.append((
+            f"Hinweis: {plan.external_accounts} externe Konten (SSO) können sich unter 2.4.x nicht anmelden.",
+            f"Note: {plan.external_accounts} external accounts (SSO) cannot sign in under 2.4.x."))
+    return lines
 
 
 async def cmd_prepare_downgrade(args: argparse.Namespace) -> int:
@@ -738,42 +843,49 @@ async def cmd_prepare_downgrade(args: argparse.Namespace) -> int:
     try:
         plan = await _run_sync(plan_prepare_downgrade, keys.box)
     except Exception as exc:  # noqa: BLE001
-        _err(f"FEHLER: Datenbank nicht lesbar ({_safe_exc(exc)}).")
+        _error_db(exc)
         return EXIT_ERROR
     rc = _check_decrypt_preconditions(keys, plan.decrypt, args.force)
     if rc is not None:
         if rc == EXIT_UNREADABLE:
-            _print_decrypt_plan(plan.decrypt)
+            _say(_decrypt_plan_lines(plan.decrypt))
         return rc
-    _print_downgrade_plan(plan)
+    _say(_downgrade_plan_lines(plan))
     if not args.yes:
         _out("")
-        _out("Trockenlauf – nichts geaendert. Ausfuehren mit --yes (" + STOP_HINT + ").")
+        _say_dry_run()
         return EXIT_OK
-    _err(f"Hinweis: {STOP_HINT}")
+    _hint_stop_backend()
     try:
         # Neu planen innerhalb der schreibenden Transaktion (Stand zwischen Trockenlauf und Ausfuehrung)
         def _apply(conn):
             fresh = plan_prepare_downgrade(conn, keys.box)
             if fresh.decrypt.unreadable and not args.force:
-                raise _CliAbort("nicht lesbare Werte")
+                raise _CliAbort("nicht lesbare Werte", "unreadable values")
             return apply_prepare_downgrade(conn, fresh, keys.box)
 
         result = await _run_sync(_apply, write=True)
     except Exception as exc:  # noqa: BLE001
         # Nie str(exc) einer DB-Ausnahme: sie enthielte die entschluesselten Werte als SQL-Parameter (L7).
-        _err(f"FEHLER: Vorbereitung fehlgeschlagen ({_safe_exc(exc)}) – Transaktion zurueckgerollt, "
-             "nichts geaendert.")
+        _error(f"Vorbereitung fehlgeschlagen ({_safe_exc(exc)}) – Transaktion zurückgerollt, nichts geändert.",
+               f"preparation failed ({_safe_exc(exc, en=True)}) – transaction rolled back, nothing was changed.")
         return EXIT_ERROR
     await _write_audit("DOWNGRADE_PREPARED", result)
     _out("")
-    _out(f"Erledigt: {sum(result['decrypted'].values())} Werte entschluesselt, "
-         f"{result['tokens_deactivated']} Panel-Tokens deaktiviert, Marker geloescht: "
-         f"{', '.join(result['markers_removed']) or 'keine'}.")
-    _out("WICHTIG: Backend jetzt NICHT mehr mit 3.x starten, sonst wird erneut verschluesselt.")
-    _out("Naechste Schritte: git checkout v2.4.1 (bzw. die gewuenschte 2.4.x-Version), "
-         "docker compose build backend, docker compose up -d.")
-    _out("Die Schluesseldatei bleibt erhalten; ein spaeteres Upgrade auf 3.x verschluesselt wieder.")
+    total, tokens = sum(result["decrypted"].values()), result["tokens_deactivated"]
+    markers = ", ".join(result["markers_removed"])
+    _say([
+        (f"Erledigt: {total} Werte entschlüsselt, {tokens} Panel-Tokens deaktiviert, "
+         f"Marker gelöscht: {markers or 'keine'}.",
+         f"Done: {total} values decrypted, {tokens} panel tokens disabled, markers deleted: {markers or 'none'}."),
+        NO_3X_START,
+        ("Nächste Schritte: git checkout v2.4.1 (bzw. die gewünschte 2.4.x-Version), "
+         "docker compose build backend, docker compose up -d.",
+         "Next steps: git checkout v2.4.1 (or the 2.4.x version you want), "
+         "docker compose build backend, docker compose up -d."),
+        ("Die Schlüsseldatei bleibt erhalten; ein späteres Upgrade auf 3.x verschlüsselt wieder.",
+         "The key file is kept; a later upgrade to 3.x encrypts the values again."),
+    ])
     return EXIT_OK
 
 
@@ -785,22 +897,33 @@ async def cmd_prepare_downgrade(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="python -m app.cli.secrets",
-        description="Gespeicherte Geheimnisse verwalten (Status, Recovery, Downgrade-Vorbereitung).",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Gespeicherte Geheimnisse verwalten (Status, Wiederherstellung, Downgrade-Vorbereitung).\n"
+                    "Manage stored secrets (status, recovery, preparing a downgrade).",
     )
     sub = p.add_subparsers(dest="command", required=True)
-    s = sub.add_parser("status", help="Status der Verschluesselung (wie Einstellungen -> Sicherheit)")
-    s.add_argument("--json", action="store_true", help="Ausgabe als JSON (Struktur wie die API)")
-    sub.add_parser("generate-key", help="Neuen Schluessel ausgeben (fuer SECRET_ENCRYPTION_KEY)")
-    sub.add_parser("key-info", help="Schluesselquelle, Pfad und Fingerprint ohne DB (fuer update.sh)")
-    r = sub.add_parser("reset-unreadable", help="Nicht lesbare Werte zuruecksetzen (Schluessel verloren)")
-    r.add_argument("--yes", action="store_true", help="wirklich ausfuehren (sonst Trockenlauf)")
+    s = sub.add_parser("status", help="Status der Verschlüsselung (wie Einstellungen → Sicherheit) / "
+                                      "encryption status (like Settings → Security)")
+    s.add_argument("--json", action="store_true", help="Ausgabe als JSON (Struktur wie die API) / "
+                                                       "output as JSON (same structure as the API)")
+    sub.add_parser("generate-key", help="Neuen Schlüssel ausgeben (für SECRET_ENCRYPTION_KEY) / "
+                                        "print a new key (for SECRET_ENCRYPTION_KEY)")
+    sub.add_parser("key-info", help="Schlüsselquelle, Pfad und Fingerprint ohne DB (für update.sh) / "
+                                    "key source, path and fingerprint without DB (for update.sh)")
+    yes_help = "wirklich ausführen (sonst Trockenlauf) / really run it (default: dry run)"
+    r = sub.add_parser("reset-unreadable", help="Nicht lesbare Werte zurücksetzen (Schlüssel verloren) / "
+                                                "reset unreadable values (key lost)")
+    r.add_argument("--yes", action="store_true", help=yes_help)
     for name, helptext in (
-        ("decrypt-all", "Alle Geheimnisse in Klartext zurueckschreiben (Spezialfall)"),
-        ("prepare-downgrade", "Downgrade auf 2.4.x vorbereiten (entschluesseln, Tokens haerten, Marker loeschen)"),
+        ("decrypt-all", "Alle Geheimnisse in Klartext zurückschreiben (Spezialfall) / "
+                        "write all secrets back as plaintext (special case)"),
+        ("prepare-downgrade", "Downgrade auf 2.4.x vorbereiten (entschlüsseln, Tokens härten, Marker löschen) / "
+                              "prepare a downgrade to 2.4.x (decrypt, harden tokens, delete markers)"),
     ):
         d = sub.add_parser(name, help=helptext)
-        d.add_argument("--yes", action="store_true", help="wirklich ausfuehren (sonst Trockenlauf)")
-        d.add_argument("--force", action="store_true", help="nicht lesbare Werte ueberspringen")
+        d.add_argument("--yes", action="store_true", help=yes_help)
+        d.add_argument("--force", action="store_true",
+                       help="nicht lesbare Werte überspringen / skip unreadable values")
     return p
 
 
@@ -823,7 +946,8 @@ async def main(argv: Optional[Sequence[str]] = None) -> int:
             result = await result
         return int(result)
     except Exception as exc:  # noqa: BLE001 - kein Traceback: er koennte SQL-Parameter (Klartext) enthalten (L7)
-        _err(f"FEHLER: unerwarteter Fehler ({_safe_exc(exc)}) – Details werden bewusst nicht ausgegeben.")
+        _error(f"unerwarteter Fehler ({_safe_exc(exc)}) – Details werden bewusst nicht ausgegeben.",
+               f"unexpected error ({_safe_exc(exc, en=True)}) – details are not shown on purpose.")
         return EXIT_ERROR
     finally:
         if args.command not in ("generate-key", "key-info"):

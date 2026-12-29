@@ -1,0 +1,8 @@
+{
+  "app/core/startup_error.py": {
+    "==== PDNS Manager: Start abgebrochen – {self.title} ({self.code}) ====": "Startabbruch: steht nur im Log, dort immer deutsch und englisch",
+    "Doku: {self.docs_url}": "Startabbruch: steht nur im Log, dort immer deutsch und englisch",
+    "==== PDNS Manager: Start aborted{reason} ({self.code}) ====": "Startabbruch: steht nur im Log, dort immer deutsch und englisch",
+    "Docs: {self.docs_url_en}": "Startabbruch: steht nur im Log, dort immer deutsch und englisch"
+  }
+}
