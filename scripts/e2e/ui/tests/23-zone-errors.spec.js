@@ -2,9 +2,11 @@
 // Eingaben stehen, ein zweiter Versuch gelingt; DNSSEC wird dabei nicht auf einem zweiten Server eingerichtet. Kann
 // PowerDNS einen Record nicht lesen, bietet die Zonenansicht das Loeschen an; "nicht erreichbar" ist uebersetzt.
 // Die Fehlerantworten kommen aus page.route (sie brauchen einen gestoerten Server), Anlegen und Loeschen laufen echt.
+// Ein Test legt den nicht lesbaren Record wirklich in PowerDNS an (ab 5.1 moeglich) und nutzt die echten Antworten.
 const { test, expect } = require('../fixtures/test')
 const { PanelApi, uniqueZone } = require('../fixtures/api')
 const { t, exact } = require('../fixtures/i18n')
+const { PDNS } = require('../fixtures/env')
 const { field, dialog, zonePath, acceptNextConfirm } = require('../fixtures/ui')
 
 const bare = (zone) => zone.replace(/\.$/, '')
@@ -136,6 +138,31 @@ test.describe('Zone nicht lesbar', () => {
     expect(sent).toEqual([{ name, type: 'A', manage_ptr: false }])
     for (const srv of ['ns1', 'ns2']) expect(await adminApi.rrsetContents(srv, zone, name, 'A')).toEqual([])
     await expect(page.getByText('ns1.e2e.test.').first()).toBeVisible()
+  })
+
+  test('echter nicht lesbarer Record: PowerDNS verweigert die Zone, nach dem Loeschen ist sie wieder da', async ({ page, request, adminApi, guard }) => {
+    guard.allow(/status of 422/)
+    const zone = uniqueZone('ui-broken')
+    zones.push(zone)
+    // PowerDNS 5.1 legt die Zone an und meldet erst beim Zuruecklesen 422 – so entsteht der Zustand nach einem Upgrade
+    const made = await request.post(`${PDNS.ns1.url}/api/v1/servers/localhost/zones`, {
+      headers: { 'X-API-Key': PDNS.ns1.key },
+      data: {
+        name: zone, kind: 'Native', nameservers: ['ns1.e2e.test.'],
+        zone: 'gut 300 IN TXT "ok"\nsip 300 IN NAPTR 100 10 "u" "E2U+sip" "!^(.*)$!sip:\\1@e2e.test!" .\n',
+      },
+    })
+    test.skip(made.ok(), 'PowerDNS vor 5.1 gibt die Zone trotzdem aus')
+    await page.goto(zonePath(zone))
+    const banner = page.getByRole('alert')
+    await expect(banner).toContainText(t('zoneDetail.unreadableIntro', { server: 'ns1', record: `sip.${bare(zone)} (NAPTR)` }))
+    const confirm = acceptNextConfirm(page)
+    await banner.getByRole('button', { name: t('zoneDetail.unreadableDeleteButton') }).click()
+    await confirm
+    await expect(page.getByText(t('zoneDetail.recordDeleted', { type: 'NAPTR', name: `sip.${bare(zone)}` }))).toBeVisible()
+    await expect(banner).toHaveCount(0)
+    await expect(page.getByText(`gut.${bare(zone)}`).first()).toBeVisible()
+    expect(await adminApi.rrsetContents('ns1', zone, `gut.${zone}`, 'TXT')).toEqual(['"ok"'])
   })
 
   test('ohne Namen des Eintrags bzw. ohne Schreibrecht gibt es keinen Knopf', async ({ page, adminApi, openAs, guard }) => {

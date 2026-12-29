@@ -44,7 +44,7 @@ Test; Trace ansehen mit `npx playwright show-trace <trace.zip>` auf einem Rechne
 `ui/setup-backend.log`.
 
 Typische Laufzeit auf dem Entwicklungs-Host (2 CPUs, warmer Build-Cache): UI-Smoke allein ca. 6 Minuten
-(81 Tests in 24 Specs, Stand 3.0.2), `run-e2e.sh --ui` gesamt ca. 7 Minuten (Build, Start, 20 API-Check-Module,
+(82 Tests in 24 Specs, Stand 3.0.2), `run-e2e.sh --ui` gesamt ca. 7 Minuten (Build, Start, 20 API-Check-Module,
 UI-Smoke, Abbau). Das Playwright-Image (ca. 3,5 GB entpackt) wird einmal gezogen.
 
 ## Sicherheit und Isolation
