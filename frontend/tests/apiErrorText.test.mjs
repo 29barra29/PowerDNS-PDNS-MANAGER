@@ -26,7 +26,15 @@ test('zone_record_unreadable: mit und ohne Record', () => {
     const base = { message: 'x', code: 'zone_record_unreadable', server: 'ns1' }
     assert.equal(apiErrorText(apiError(502, { ...base, record: 'txt.example.com.' }), t),
         'zoneDetail.recordUnreadable{"server":"ns1","record":"txt.example.com"}')
+    assert.equal(apiErrorText(apiError(422, { ...base, record: 'loc.example.com.', type: 'LOC' }), t),
+        'zoneDetail.recordUnreadable{"server":"ns1","record":"loc.example.com (LOC)"}')
     assert.equal(apiErrorText(apiError(502, { ...base, record: null }), t), 'zoneDetail.zoneUnreadable{"server":"ns1"}')
+})
+
+test('name_escape_unsupported: eigener Text mit Servername', () => {
+    assert.equal(apiErrorText(apiError(422, { message: 'x', code: 'name_escape_unsupported', server: 'ns1' }), t),
+        'zoneDetail.nameEscapeUnsupported{"server":"ns1"}')
+    assert.equal(apiErrorText(apiError(422, { message: 'Grund', code: 'name_escape_unsupported' }), t), 'Grund')
 })
 
 test('zone_import_failed: Grund je Server, bekannte Ursachen uebersetzt', () => {

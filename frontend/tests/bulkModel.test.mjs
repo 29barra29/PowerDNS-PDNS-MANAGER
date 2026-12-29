@@ -220,8 +220,10 @@ test('Vertrag: jeder Problem-Code des Backends hat einen i18n-Text (de/en)', () 
         const keys = new Set()
         const base = JSON.parse(fs.readFileSync(path.join(HERE, `../src/locales/${lang}.json`), 'utf-8'))
         for (const [k, v] of Object.entries(base.bulk?.issue || {})) if (typeof v === 'string') keys.add(`bulk.issue.${k}`)
-        const frag = path.join(HERE, `../src/locales/fragments/f1.${lang}.json`)
-        if (fs.existsSync(frag)) for (const k of Object.keys(JSON.parse(fs.readFileSync(frag, 'utf-8')).set || {})) keys.add(k)
+        // noch nicht eingemischte Fragmente zaehlen mit
+        const fragDir = path.join(HERE, '../src/locales/fragments')
+        const frags = fs.existsSync(fragDir) ? fs.readdirSync(fragDir).filter((f) => f.endsWith(`.${lang}.json`)) : []
+        for (const f of frags) for (const k of Object.keys(JSON.parse(fs.readFileSync(path.join(fragDir, f), 'utf-8')).set || {})) keys.add(k)
         for (const code of [...codes, 'lua_forbidden_disabled']) {
             assert.ok(keys.has(`bulk.issue.${code}`), `${lang}: bulk.issue.${code} fehlt`)
         }

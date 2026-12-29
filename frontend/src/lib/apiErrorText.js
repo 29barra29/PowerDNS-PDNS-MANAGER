@@ -40,6 +40,12 @@ export function resultErrors(results) {
         .map(([server, v]) => ({ server, message: v.slice('error:'.length).trim() }))
 }
 
+/** "www.example.org (LOC)"; den Typ nennt das Backend nur, wenn es ihn ermitteln konnte */
+function unreadableRecord({ record, type }) {
+    const name = String(record).replace(/\.$/, '')
+    return type ? `${name} (${type})` : name
+}
+
 /** Anzeige einer Fehlermeldung (Error aus api.js oder Text). */
 export function apiErrorText(err, t) {
     if (err === null || err === undefined) return ''
@@ -53,8 +59,10 @@ export function apiErrorText(err, t) {
         case 'zone_record_unreadable':
             if (!server) return fallback
             return detail.record
-                ? t('zoneDetail.recordUnreadable', { server, record: String(detail.record).replace(/\.$/, '') })
+                ? t('zoneDetail.recordUnreadable', { server, record: unreadableRecord(detail) })
                 : t('zoneDetail.zoneUnreadable', { server })
+        case 'name_escape_unsupported':
+            return server ? t('zoneDetail.nameEscapeUnsupported', { server }) : fallback
         case 'zone_import_failed': {
             // je Server der Grund; der Text kommt ohne "error:" oder mit
             const results = isObj(detail.results) ? detail.results : {}
