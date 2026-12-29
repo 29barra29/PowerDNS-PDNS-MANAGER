@@ -1421,10 +1421,10 @@
     "hostNonAscii": "Umlaute und Sonderzeichen sind in Hostnamen nur als Punycode möglich. Trage ein: {{suggestion}}",
     "nameEscapeUnsupported": "Nicht gespeichert: Der Wert enthält einen Namen mit \\. oder \\032 (Punkt oder Leerzeichen im Namen). {{server}} (ab PowerDNS 5.1) entfernt den Backslash beim Speichern und würde den Namen damit verändern.",
     "nameNonAscii": "Umlaute und Sonderzeichen sind im Namen nur als Punycode möglich. Trage ein: {{suggestion}}",
-    "recordUnreadable": "{{server}} kann diese Zone nicht ausgeben: Der Record {{record}} enthält einen Wert, den PowerDNS nicht lesen kann. Korrigiere ihn direkt auf dem Server.",
+    "recordUnreadable": "{{server}} kann diese Zone nicht ausgeben: Der Record {{record}} enthält einen Wert, den PowerDNS nicht lesen kann. Bearbeiten lässt er sich im Panel nicht. Lösche ihn mit allen seinen Werten über die API des Panels oder korrigiere ihn direkt auf dem Server.",
     "txtLineBreak": "Ein TXT-Record kann keine Zeilenumbrüche enthalten. Schreib alles in eine Zeile.",
     "txtQuotesUnbalanced": "Das Anführungszeichen am Anfang hat kein passendes Ende. Lass die äußeren Anführungszeichen weg, das Panel ergänzt sie.",
-    "zoneUnreadable": "{{server}} kann diese Zone nicht ausgeben: Ein Record enthält einen Wert, den PowerDNS nicht lesen kann. Korrigiere ihn direkt auf dem Server."
+    "zoneUnreadable": "{{server}} kann diese Zone nicht ausgeben: Ein Record enthält einen Wert, den PowerDNS nicht lesen kann. Bearbeiten lässt er sich im Panel nicht. Lösche ihn mit allen seinen Werten über die API des Panels oder korrigiere ihn direkt auf dem Server."
   },
   "settingsMore": {
     "updatesScriptHint": "Per Git (fetch + neuestes Release-Tag v*, sonst Pull auf main) wird der Code aktualisiert, danach Backend-Image neu bauen und Container starten. Voraussetzung: Ordner mit .git (install.sh oder git clone). Ein nacktes git pull reicht nach Tag-Installation oft nicht – dafür ist update.sh da.",

@@ -1,7 +1,0 @@
-{
-  "set": {
-    "zoneDetail.recordUnreadable": "{{server}} kann diese Zone nicht ausgeben: Der Record {{record}} enthält einen Wert, den PowerDNS nicht lesen kann. Bearbeiten lässt er sich im Panel nicht. Lösche ihn mit allen seinen Werten über die API des Panels oder korrigiere ihn direkt auf dem Server.",
-    "zoneDetail.zoneUnreadable": "{{server}} kann diese Zone nicht ausgeben: Ein Record enthält einen Wert, den PowerDNS nicht lesen kann. Bearbeiten lässt er sich im Panel nicht. Lösche ihn mit allen seinen Werten über die API des Panels oder korrigiere ihn direkt auf dem Server."
-  },
-  "remove": []
-}

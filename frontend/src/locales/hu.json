@@ -1421,10 +1421,10 @@
     "hostNonAscii": "A hosztnévben a különleges karakterek csak Punycode alakban szerepelhetnek. Ezt add meg: {{suggestion}}",
     "nameEscapeUnsupported": "Nincs mentve: az érték olyan nevet tartalmaz, amelyben \\. vagy \\032 (pont vagy szóköz a névben) szerepel. A(z) {{server}} szerver (PowerDNS 5.1-től) mentéskor eltávolítja a fordított perjelet, és ezzel megváltoztatná a nevet.",
     "nameNonAscii": "A névben a különleges karakterek csak Punycode alakban szerepelhetnek. Ezt add meg: {{suggestion}}",
-    "recordUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: a(z) {{record}} rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. Javítsd közvetlenül a szerveren.",
+    "recordUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: a(z) {{record}} rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. A panelben nem szerkeszthető. Töröld az összes értékével együtt a panel API-ján keresztül, vagy javítsd ki közvetlenül a szerveren.",
     "txtLineBreak": "A TXT-rekord nem tartalmazhat sortörést. Írj mindent egy sorba.",
     "txtQuotesUnbalanced": "A nyitó idézőjelnek nincs megfelelő párja. Hagyd el a külső idézőjeleket, a panel hozzáadja őket.",
-    "zoneUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: az egyik rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. Javítsd közvetlenül a szerveren."
+    "zoneUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: az egyik rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. A panelben nem szerkeszthető. Töröld az összes értékével együtt a panel API-ján keresztül, vagy javítsd ki közvetlenül a szerveren."
   },
   "settingsMore": {
     "updatesScriptHint": "Gitet használ (fetch + a legújabb v* kiadási címke, illetve pull a main ágon), újraépíti a backend-lemezképet, és újraindítja a konténereket. Feltétel: .git mappa (install.sh vagy git clone). Címkéről végzett telepítés után a sima git pull gyakran nem csinál semmit – erre való az update.sh.",

@@ -1421,10 +1421,10 @@
     "hostNonAscii": "Host names can only contain special characters as Punycode. Enter: {{suggestion}}",
     "nameEscapeUnsupported": "Not saved: the value contains a name with \\. or \\032 (a dot or space inside the name). {{server}} (PowerDNS 5.1 and later) removes the backslash when saving and would change the name.",
     "nameNonAscii": "The name can only contain special characters as Punycode. Enter: {{suggestion}}",
-    "recordUnreadable": "{{server}} cannot return this zone: the record {{record}} contains a value that PowerDNS cannot read. Correct it directly on the server.",
+    "recordUnreadable": "{{server}} cannot return this zone: the record {{record}} contains a value that PowerDNS cannot read. It cannot be edited in the panel. Delete it with all its values through the panel's API or correct it directly on the server.",
     "txtLineBreak": "A TXT record cannot contain line breaks. Write everything on one line.",
     "txtQuotesUnbalanced": "The opening quotation mark has no matching end. Leave out the outer quotation marks, the panel adds them.",
-    "zoneUnreadable": "{{server}} cannot return this zone: a record contains a value that PowerDNS cannot read. Correct it directly on the server."
+    "zoneUnreadable": "{{server}} cannot return this zone: a record contains a value that PowerDNS cannot read. It cannot be edited in the panel. Delete it with all its values through the panel's API or correct it directly on the server."
   },
   "settingsMore": {
     "updatesScriptHint": "Uses Git (fetch + latest v* release tag, or pull on main), rebuilds the backend image and restarts containers. Requires a .git folder (install.sh or git clone). A plain git pull often does nothing after a tag-based install—that’s what update.sh fixes.",

@@ -1,7 +1,0 @@
-{
-  "set": {
-    "zoneDetail.recordUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: a(z) {{record}} rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. A panelben nem szerkeszthető. Töröld az összes értékével együtt a panel API-ján keresztül, vagy javítsd ki közvetlenül a szerveren.",
-    "zoneDetail.zoneUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: az egyik rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. A panelben nem szerkeszthető. Töröld az összes értékével együtt a panel API-ján keresztül, vagy javítsd ki közvetlenül a szerveren."
-  },
-  "remove": []
-}

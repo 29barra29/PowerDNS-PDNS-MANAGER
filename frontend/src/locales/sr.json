@@ -1431,10 +1431,10 @@
     "hostNonAscii": "Posebni znakovi su u nazivu hosta mogući samo kao Punycode. Unesite: {{suggestion}}",
     "nameEscapeUnsupported": "Nije sačuvano: vrednost sadrži ime sa \\. ili \\032 (tačka ili razmak u imenu). {{server}} (od PowerDNS 5.1) pri čuvanju uklanja obrnutu kosu crtu i time bi promenio ime.",
     "nameNonAscii": "Posebni znakovi su u imenu mogući samo kao Punycode. Unesite: {{suggestion}}",
-    "recordUnreadable": "{{server}} ne može da prikaže ovu zonu: zapis {{record}} sadrži vrednost koju PowerDNS ne može da pročita. Ispravite je direktno na serveru.",
+    "recordUnreadable": "{{server}} ne može da prikaže ovu zonu: zapis {{record}} sadrži vrednost koju PowerDNS ne može da pročita. U panelu se ne može menjati. Obrišite ga sa svim vrednostima preko API-ja panela ili ga ispravite direktno na serveru.",
     "txtLineBreak": "TXT zapis ne može da sadrži prelome reda. Upišite sve u jedan red.",
     "txtQuotesUnbalanced": "Početni navodnik nema odgovarajući završni. Izostavite spoljne navodnike, panel ih dodaje sam.",
-    "zoneUnreadable": "{{server}} ne može da prikaže ovu zonu: jedan zapis sadrži vrednost koju PowerDNS ne može da pročita. Ispravite je direktno na serveru."
+    "zoneUnreadable": "{{server}} ne može da prikaže ovu zonu: jedan zapis sadrži vrednost koju PowerDNS ne može da pročita. U panelu se ne može menjati. Obrišite ga sa svim vrednostima preko API-ja panela ili ga ispravite direktno na serveru."
   },
   "settingsMore": {
     "updatesScriptHint": "Ažurira kod preko Gita (fetch + najnoviji v* release tag, inače pull na main), zatim ponovo gradi backend image i ponovo pokreće kontejnere. Potreban je folder sa .git (install.sh ili git clone). Sam git pull posle instalacije sa taga često nije dovoljan – za to služi update.sh.",
