@@ -43,8 +43,8 @@ Ergebnisse (bei Fehlern bleibt der Arbeitsordner erhalten, Pfad steht am Ende de
 Test; Trace ansehen mit `npx playwright show-trace <trace.zip>` auf einem Rechner mit Browser), `ui/results.json`,
 `ui/setup-backend.log`.
 
-Typische Laufzeit auf dem Entwicklungs-Host (2 CPUs, warmer Build-Cache): UI-Smoke allein ca. 3 Minuten
-(61 Tests in 20 Specs, Stand 3.0.1), `run-e2e.sh --ui` gesamt ca. 4 Minuten (Build, Start, 20 API-Check-Module,
+Typische Laufzeit auf dem Entwicklungs-Host (2 CPUs, warmer Build-Cache): UI-Smoke allein ca. 6 Minuten
+(71 Tests in 22 Specs, Stand 3.0.2), `run-e2e.sh --ui` gesamt ca. 7 Minuten (Build, Start, 20 API-Check-Module,
 UI-Smoke, Abbau). Das Playwright-Image (ca. 3,5 GB entpackt) wird einmal gezogen.
 
 ## Sicherheit und Isolation
@@ -84,7 +84,7 @@ UI-Smoke, Abbau). Das Playwright-Image (ca. 3,5 GB entpackt) wird einmal gezogen
 | `03-zones-records` | Zone anlegen (Fan-out ns1+ns2), Records anlegen/bearbeiten/klonen/loeschen, Fan-out-Hinweis, roter Peer-Fehler-Banner, Fehler im Dialog, Nur-Lese-Nutzer (FE2, F8b) |
 | `04-bulk-editor` | Auswahl/Indeterminate, TTL -> Vorschau -> Anwenden, Text-Editor mit Zeilenfehler, PTR-Pflege mit Erfolgszeile und gelbem Hinweis (F1 9.5, F1-fix2) |
 | `05-history-rollback` | Verlauf per Deep-Link und Zeilen-Aktion, Rollback-Dialog, Rollback ohne/mit Konflikt (force), Lese-Nutzer (F7) |
-| `06-dnssec` | Aktivieren mit Optionen, Peer-Warnung, DS-Assistent (Kopieren), Schluessel, Rollover Schritt 1, Zone mit DNSSEC anlegen (F4-B) |
+| `06-dnssec` | Aktivieren mit Optionen, Peer-Warnung, DS-Assistent (Kopieren), Schluessel, Rollover Schritt 1, Zone mit DNSSEC anlegen (F4-B); Zone und SOA-Serial nach jeder Schluesselaenderung neu geladen (3.0.2) |
 | `07-export-notify` | Export-Download, NOTIFY (Master), gesperrt bei Native und fuer Leser (F2F3) |
 | `08-users` | Anlegen mit Passwortzwang, Sicherheitsdialog (Tokens, 2FA-Reset, Zufallspasswort, Zugaenge widerrufen), externes SSO-Konto (F2F3, F14, F10) |
 | `09-settings` | alle Reiter, Reihenfolge, Deep-Link/URL-Sync, Nicht-Admin, SMTP-Maske, Monitoring-Token (FE1b, F8b, F12F13) |
@@ -94,11 +94,13 @@ UI-Smoke, Abbau). Das Playwright-Image (ca. 3,5 GB entpackt) wird einmal gezogen
 | `13-panel-tokens` | Scope/Lesen, Bearbeiten ohne Aenderung, Pausieren, Widerrufen, abgelaufener Token (F14) |
 | `14-audit-log` | Paginierung, Filter mit URL, Detail-Drawer, CSV mit Filter, Aufbewahrung (F7) |
 | `15-propagation` | Deep-Link, Pruefung mit Record-Vergleich, Zonenwechsel (F12F13-FE) |
-| `16-pending-wave3` | LUA (F15), Secrets-Status (F5-FE), DNSKEY-/Parent-DS-Schritt (F4-C) (seit Wellenende 3 immer aktiv) |
+| `16-pending-wave3` | LUA (F15), LUA-Aenderungen gesperrt wie bei PowerDNS 5.1 ohne `enable-lua-record-updates` (Status und Ablehnung per `page.route`, 3.0.2), Secrets-Status (F5-FE), DNSKEY-/Parent-DS-Schritt (F4-C) (seit Wellenende 3 immer aktiv) |
 | `17-dialogs` | Lage (Abdeckung, klickbare Knoepfe), Fokus, Tab-Falle, ESC, Fokus-Rueckgabe fuer 12 Dialoge; seit 3.0.1 ebenso Benutzer anlegen, Vorlagen, ACME-Token und Zonen zuweisen; fuer Server-, Zonen- und Record-Dialog nur die Lage (W1-NACHARBEIT 5.6) |
 | `18-dashboard-search` | Uebersicht (beide Server online), Suche mit Link in die Zone, Nicht-Admin nur eigene Zonen (F8b) |
-| `19-templates` | Vorlage mit Record anlegen (TTL-Pruefung), in der Zonenanlage verwenden, loeschen (FE1b, F8b) |
+| `19-templates` | Vorlage mit Records anlegen (TTL-Pruefung, Punycode-Hinweis, TXT ohne Anfuehrungszeichen, MX-Ziel ohne Punkt), in der Zonenanlage verwenden, loeschen (FE1b, F8b) |
 | `20-soa-repair` | SOA-Hostmaster-Banner: Reparieren, Fokus auf Erfolgsmeldung bzw. Zonen-Ueberschrift; Wartungskarte „Alle reparieren“ mit Ergebnis je Zone, danach nichts mehr offen (3.0.1) |
+| `21-record-texts` | Umlaute in Tabelle, Filter, Formular und Loeschrueckfrage, gespeichert als `\DDD` (braucht das Backend ab 3.0.2), TXT nach Bytes zerlegt, Punycode-Vorschlag, Fehlerbanner im Bild und mit Fokus, Warnung bei Peer ohne den bisherigen Wert (3.0.2) |
+| `22-zone-import` | Import ohne Nameserver-Eingabe, Zone schon vorhanden, Fehler und Teilerfolg (Dialog und Text bleiben), Server ohne LUA-Aenderungen in der Vorschau (3.0.2) |
 
 ## CI
 
