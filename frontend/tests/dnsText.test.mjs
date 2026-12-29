@@ -99,11 +99,15 @@ test('parseTxtContent: Rundlauf ergibt denselben Wert wie in PowerDNS', () => {
         [`"${'\\195\\188'.repeat(127)}" "${'\\195\\188'.repeat(3)}"`, 'ü'.repeat(130)],
         ['"k\\\\x"', 'k\\\\x'],
         ['"\\"hi\\""', '\\"hi\\"'],
+        ['"\\"hi\\" sagt er"', '\\"hi\\" sagt er'],
+        ['"\\""', '\\"'],
         ['"\\255 roh"', '\\255 roh'],
         ['""', ''],
     ]) {
         assert.equal(parseTxtContent(wire), field, wire)
         assert.equal(encodeUtf8Escapes(buildTxtContent(field)), wire, `Rundlauf ${wire}`)
+        // Ein Wert aus PowerDNS darf die Pruefung im Formular nicht ausloesen, sonst liesse sich nicht einmal die TTL aendern
+        if (field) assert.equal(analyzeTxt(field).problem, null, wire)
     }
     assert.equal(parseTxtContent('ohne Anfuehrungszeichen'), 'ohne Anfuehrungszeichen')
 })

@@ -214,7 +214,9 @@ export function parseTxtContent(content) {
     const joined = decodeUtf8Escapes(strings.join(''))
     const plain = tokenize(joined).map((x) => (x.raw === '\\"' ? '"' : x.raw)).join('')
     const rebuilds = (value) => encodeUtf8Escapes(buildTxtContent(value)) === target
-    if (rebuilds(plain)) return plain
+    // Beginnt der Text selbst mit ", bleibt \" stehen: Die kurze Form saehe aus wie ein Wert mit Anfuehrungszeichen
+    // und die Pruefung (analyzeTxt: quotes) sperrte das Speichern
+    if (!plain.trimStart().startsWith('"') && rebuilds(plain)) return plain
     if (rebuilds(joined)) return joined
     return strings.map((part) => `"${decodeUtf8Escapes(part)}"`).join(' ')
 }
