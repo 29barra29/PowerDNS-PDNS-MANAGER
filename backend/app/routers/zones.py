@@ -671,7 +671,7 @@ async def _lua_import_blockers(zone_name: str, target_servers: list[str]) -> lis
     return out
 
 
-IMPORT_FAILED_MESSAGE = "Die Zone '{zone}' wurde auf keinem Server importiert. {reasons}"
+IMPORT_FAILED_MESSAGE = "Die Zone '{zone}' wurde auf keinem Server importiert. {reasons}."
 _NS_MIXED_TEXT = "nameservers list must not be mixed with zone-level ns"
 
 
@@ -716,7 +716,7 @@ def _import_failed(zone: str, results: dict[str, str], errors: list[PowerDNSAPIE
     statuses = {e.status_code for e in errors}
     same_4xx = (len(errors) == len(results) and len(statuses) == 1 and 400 <= min(statuses) < 500
                 and not statuses & {401, 403})
-    reasons = " ".join(f"{name}: {text.removeprefix('error: ')}" for name, text in results.items())
+    reasons = "; ".join(f"{name}: {text.removeprefix('error: ').rstrip('. ')}" for name, text in results.items())
     return HTTPException(
         status_code=statuses.pop() if same_4xx else 502,
         detail={"message": IMPORT_FAILED_MESSAGE.format(zone=zone, reasons=reasons), "code": "zone_import_failed",
