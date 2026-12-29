@@ -238,7 +238,7 @@
       "totpCodeLabel": "TOTP-Code (6 Ziffern)",
       "totpDisableExternalHint": "Zum Abschalten genügt ein aktueller Code aus der Authenticator-App.",
       "totpUnreadable": "2FA ist aktiv, aber das Geheimnis kann nicht entschlüsselt werden.",
-      "totpUnreadableHint": "Vermutlich wurde der Verschlüsselungsschlüssel des Servers geändert. Abschalten oder neu einrichten ist nur über einen Administrator möglich („2FA zurücksetzen“); bis dahin funktioniert die Anmeldung nur per Passkey."
+      "totpUnreadableHint": "Vermutlich wurde der Verschlüsselungsschlüssel des Servers geändert. Abschalten oder neu einrichten ist nur über einen Administrator möglich („2FA (TOTP) zurücksetzen“); bis dahin funktioniert die Anmeldung nur per Passkey."
     },
     "servers": "DNS-Server",
     "templates": "Vorlagen",
@@ -1392,7 +1392,6 @@
     "notifyOtherServersHint": "Andere Server ({{servers}}) senden kein NOTIFY – bei getrennten Datenbanken dort ggf. separat auslösen.",
     "notifySuccess": "NOTIFY für {{zone}} von {{server}} ausgelöst.",
     "notifyTitle": "Secondaries per DNS NOTIFY über Änderungen informieren (gesendet von {{server}})",
-    "notifyUnsupportedKind": "NOTIFY ist nur für Zonen vom Typ Master, Producer oder Slave (mit secondary-do-renotify) möglich – diese Zone ist vom Typ {{kind}}.",
     "recordHistoryTitle": "Verlauf dieses Eintrags anzeigen",
     "tabHistory": "Verlauf",
     "valueIndexError": "{{label}} (Wert {{n}}): {{error}}",
@@ -1948,7 +1947,7 @@
     "actionEditText": "Als Text bearbeiten",
     "actionEnable": "Aktivieren",
     "actionSetTtl": "TTL setzen…",
-    "applied": "Sammeländerung gespeichert: {{count}} RRsets geändert.",
+    "applied": "Sammeländerung gespeichert. Geänderte RRsets: {{count}}.",
     "apply": "Anwenden ({{count}})",
     "backToEditor": "Zurück zum Editor",
     "blockingTitle": "Diese Probleme verhindern das Anwenden:",

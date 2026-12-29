@@ -238,7 +238,7 @@
       "totpCodeLabel": "TOTP-kód (6 számjegy)",
       "totpDisableExternalHint": "A kikapcsoláshoz elég egy aktuális kód a hitelesítő alkalmazásból.",
       "totpUnreadable": "A 2FA be van kapcsolva, de a titok nem fejthető vissza.",
-      "totpUnreadableHint": "Valószínűleg megváltozott a szerver titkosítási kulcsa. Kikapcsolni vagy újra beállítani csak rendszergazda tudja („2FA visszaállítása”); addig csak passkeyjel lehet bejelentkezni."
+      "totpUnreadableHint": "Valószínűleg megváltozott a szerver titkosítási kulcsa. Kikapcsolni vagy újra beállítani csak rendszergazda tudja („2FA (TOTP) visszaállítása”); addig csak passkeyjel lehet bejelentkezni."
     },
     "servers": "DNS-szerverek",
     "templates": "Sablonok",
@@ -1392,7 +1392,6 @@
     "notifyOtherServersHint": "A többi szerver ({{servers}}) nem küld NOTIFY-t – külön adatbázisok esetén ott szükség szerint külön indítsd el.",
     "notifySuccess": "NOTIFY elküldve a(z) {{zone}} zónához innen: {{server}}.",
     "notifyTitle": "Másodlagos szerverek értesítése a változásokról DNS NOTIFY-jal (küldő: {{server}})",
-    "notifyUnsupportedKind": "NOTIFY csak Master, Producer vagy Slave (secondary-do-renotify beállítással) típusú zónáknál lehetséges – ennek a zónának a típusa: {{kind}}.",
     "recordHistoryTitle": "A rekord előzményeinek megjelenítése",
     "tabHistory": "Előzmények",
     "valueIndexError": "{{label}} ({{n}}. érték): {{error}}",
@@ -2492,7 +2491,7 @@
     "guideTitle": "Beállítás",
     "guideIntro": "A token jelszóként (HTTP Basic Auth) vagy Bearer fejlécként kerül elküldésre – soha nem az URL-ben.",
     "guideFritzTitle": "FRITZ!Box",
-    "guideFritzSteps": "Internet → Engedélyezések → DynDNS → kapcsold be a „DynDNS használata” opciót, válaszd az „Egyéni” szolgáltatót, és töltsd ki:",
+    "guideFritzSteps": "Internet → Permit Access → DynDNS → kapcsold be a „Use DynDNS” opciót, válaszd a „User-defined” szolgáltatót, és töltsd ki:",
     "guideUpdateUrl": "Frissítési URL",
     "guideDomain": "Domainnév",
     "guideUsername": "Felhasználónév",
