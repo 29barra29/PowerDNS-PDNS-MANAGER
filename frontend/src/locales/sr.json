@@ -347,7 +347,7 @@
     "templatesTitle": "Šabloni zona",
     "templatesSubtitle": "Kreirajte šablone sa nameserverima, SOA podešavanjima i podrazumevanim DNS zapisima, koji se automatski primenjuju pri kreiranju novih zona.",
     "defaultTemplate": "Koristi kao podrazumevani šablon (automatski se bira)",
-    "templateRecordsHint": "Ovi zapisi se kreiraju automatski kada kreirate novu zonu sa ovim šablonom. Koristite @ kao čuvar mesta za naziv zone.",
+    "templateRecordsHint": "Ovi zapisi se kreiraju automatski kada kreirate novu zonu sa ovim šablonom. Koristite @ kao čuvar mesta za naziv zone. Ciljevi bez tačke (npr. mail) pripadaju novoj zoni. Navodnike i tačku na kraju dodaje panel.",
     "create": "Kreiraj",
     "aboutText": "PDNS Manager je self-hosted admin panel za PowerDNS.",
     "writeToServerHint": "Zone i promene se upisuju na ovaj server. Kod zajedničke baze podataka uključite samo na jednom serveru.",
@@ -906,7 +906,6 @@
     "actorUsername": "Korisničko ime u tom trenutku",
     "authVia": "Prijavljen putem",
     "clientIp": "IP klijenta",
-    "detailError": "Poruka o grešci",
     "detailLoadError": "Detalji nisu mogli da se učitaju: {{message}}",
     "detailLoadFull": "Učitaj sve detalje",
     "detailRaw": "Sirovi podaci (JSON)",
@@ -955,7 +954,8 @@
     "systemUser": "Sistem (automatski)",
     "user": "Korisnik",
     "usersUnavailable": "Lista korisnika nije mogla da se učita",
-    "zone": "Zona"
+    "zone": "Zona",
+    "detailErrorOriginal": "Poruka o grešci (originalni tekst servera)"
   },
   "users": {
     "title": "Upravljanje korisnicima",
@@ -1176,7 +1176,14 @@
     "templateRecordCount_other": "({{count}} zapisa)",
     "dnssecFailedOnServer": "Zona je kreirana, ali DNSSEC nije uspeo: {{detail}}",
     "dnssecOptions": "DNSSEC opcije",
-    "dnssecSkippedOnServer": "Zona je kreirana; DNSSEC nije podešen (zasebna baza – ključevi samo na „{{server}}“)."
+    "dnssecSkippedOnServer": "Zona je kreirana; DNSSEC nije podešen (zasebna baza – ključevi samo na „{{server}}“).",
+    "importExistsNote": "Import samo kreira nove zone. Na serverima koji već imaju ovu zonu ništa se ne menja.",
+    "importFailed": "Zona nije importovana ni na jedan server.",
+    "importNothing": "Zona {{zone}} već postoji, ništa nije importovano. Import samo kreira nove zone i ne menja postojeće.",
+    "importNsHint": "Može ostati prazno ako datoteka zone sadrži NS zapise.",
+    "importPartial": "Import je samo delimično uspeo. Zona postoji na: {{servers}}. Greške na ostalim serverima:",
+    "importedSuccess": "Zona {{zone}} je importovana.",
+    "templateRecordsFailed": "Zona {{zone}} je kreirana, ali nedostaju ovi zapisi iz šablona:"
   },
   "zoneDetail": {
     "back": "Nazad",
@@ -1312,8 +1319,8 @@
     "hintPTR": "Naziv hosta na koji treba da upućuje IP adresa (reverzni DNS).\nPrimer: mail.example.com.",
     "hintTLSA": "usage · selector · matching-type · heš sertifikata (hex).\nPrimer: 3 1 1 a9b8…",
     "hintSSHFP": "algorithm · fingerprint-type · otisak (hex).\nPrimer: 4 2 abcd…",
-    "hintLOC": "Format RFC 1876 (širina/dužina/visina).\nKratak primer: 52 22 23.000 N 4 53 32.000 E 10m",
-    "hintNAPTR": "order · preference · flags · service · regexp · replacement\nPrimer: 100 10 \"S\" \"SIP+D2U\" \"!^.*$!sip:…\" _sip._udp.example.com.",
+    "hintLOC": "RFC 1876: širina, dužina, visina, zatim veličina i preciznost (horizontalna, vertikalna).\nPrimer: 50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
+    "hintNAPTR": "order · preference · flags · service · regexp · replacement\nPrimer: 100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
     "hintDS": "KeyTag · Algorithm · DigestType · Digest(hex).\nPrimer: 12345 8 2 abcd…",
     "hintDNSKEY": "Flags · Protocol · Algorithm · javni ključ (Base64).\nPrimer: 256 3 8 AwEAA…",
     "hintNSEC": "Sledeće ime u zoni · lista tipova (NSEC bitmap).\nPrimer: next.example.com. A AAAA RRSIG NSEC",
@@ -1323,8 +1330,8 @@
     "hintOPENPGPKEY": "OpenPGP paket u Base64 (RFC 7929).\nIzvoz npr. pomoću gpg --export.",
     "rdataPhALIAS": "target.example.com.",
     "rdataPhDNAME": "other.example.",
-    "rdataPhLOC": "52 22 23.000 N 4 53 32.000 E 10m",
-    "rdataPhNAPTR": "100 10 \"S\" \"SIP+D2U\" \"!^.*$!sip:…\" _sip._udp.example.com.",
+    "rdataPhLOC": "50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
+    "rdataPhNAPTR": "100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
     "rdataPhDS": "12345 8 2 abcd…",
     "rdataPhDNSKEY": "256 3 8 AwEAA…",
     "rdataPhNSEC": "next.example.com. A RRSIG NSEC",
@@ -1375,9 +1382,9 @@
     "recordsCount_one": "Server: {{server}} • {{count}} zapis",
     "recordsCount_few": "Server: {{server}} • {{count}} zapisa",
     "recordsCount_other": "Server: {{server}} • {{count}} zapisa",
-    "txtTooLong_one": "Dugačko ({{count}} karakter) – u DNS-u će biti podeljeno na delove od po 255 karaktera.",
-    "txtTooLong_few": "Dugačko ({{count}} karaktera) – u DNS-u će biti podeljeno na delove od po 255 karaktera.",
-    "txtTooLong_other": "Dugačko ({{count}} karaktera) – u DNS-u će biti podeljeno na delove od po 255 karaktera.",
+    "txtTooLong_one": "Dug tekst (bajtova: {{bytes}}): u DNS-u će biti podeljen na {{count}} deo od najviše 255 bajtova.",
+    "txtTooLong_few": "Dug tekst (bajtova: {{bytes}}): u DNS-u će biti podeljen na {{count}} dela od najviše 255 bajtova.",
+    "txtTooLong_other": "Dug tekst (bajtova: {{bytes}}): u DNS-u će biti podeljen na {{count}} delova od najviše 255 bajtova.",
     "tabRecords": "Zapisi",
     "fanoutNotLoaded": "Ovi serveri nisu učitani i preskočeni su: {{servers}}",
     "exportButton": "Izvoz",
@@ -1419,7 +1426,15 @@
     "filterPlaceholder": "Filtriraj po nazivu, vrsti ili vrednosti …",
     "filterReset": "Poništi filter",
     "hintLUA": "Dinamički zapis: PowerDNS pri svakom upitu izvršava Lua kod i vraća rezultat kao ciljnu vrstu.\nFormat: <ciljna vrsta> \"<Lua kod>\"\nPrimer: A \"ifportup(443, {'192.0.2.1', '192.0.2.2'})\"",
-    "recordLUA": "LUA – dinamički zapis (skripta)"
+    "recordLUA": "LUA – dinamički zapis (skripta)",
+    "fanoutNoMatch": "Na ovim serverima ništa nije izmenjeno jer tamo nema prethodne vrednosti: {{servers}}. Uporedite zonu na tim serverima.",
+    "hostNonAscii": "Posebni znakovi su u nazivu hosta mogući samo kao Punycode. Unesite: {{suggestion}}",
+    "nameEscapeUnsupported": "Nije sačuvano: vrednost sadrži ime sa \\. ili \\032 (tačka ili razmak u imenu). {{server}} (od PowerDNS 5.1) pri čuvanju uklanja obrnutu kosu crtu i time bi promenio ime.",
+    "nameNonAscii": "Posebni znakovi su u imenu mogući samo kao Punycode. Unesite: {{suggestion}}",
+    "recordUnreadable": "{{server}} ne može da prikaže ovu zonu: zapis {{record}} sadrži vrednost koju PowerDNS ne može da pročita. Ispravite je direktno na serveru.",
+    "txtLineBreak": "TXT zapis ne može da sadrži prelome reda. Upišite sve u jedan red.",
+    "txtQuotesUnbalanced": "Početni navodnik nema odgovarajući završni. Izostavite spoljne navodnike, panel ih dodaje sam.",
+    "zoneUnreadable": "{{server}} ne može da prikaže ovu zonu: jedan zapis sadrži vrednost koju PowerDNS ne može da pročita. Ispravite je direktno na serveru."
   },
   "settingsMore": {
     "updatesScriptHint": "Ažurira kod preko Gita (fetch + najnoviji v* release tag, inače pull na main), zatim ponovo gradi backend image i ponovo pokreće kontejnere. Potreban je folder sa .git (install.sh ili git clone). Sam git pull posle instalacije sa taga često nije dovoljan – za to služi update.sh.",
@@ -1730,7 +1745,8 @@
       "secret_unreadable": "Tajna nije čitljiva – obnovite je",
       "url_unreadable": "Odredišni URL nije čitljiv – unesite ga ponovo",
       "internal_error": "Interna greška"
-    }
+    },
+    "technicalDetail": "Tehnički detalj: {{detail}}"
   },
   "history": {
     "after": "Posle",
@@ -1833,7 +1849,18 @@
     "unknownUser": "Korisnik #{{id}} (obrisan)",
     "viaServer": "preko {{server}}",
     "viaToken": "putem API tokena",
-    "viaTokenNamed": "putem API tokena „{{name}}“"
+    "viaTokenNamed": "putem API tokena „{{name}}“",
+    "fanoutStatus": {
+      "deleted": "obrisano",
+      "noChanges": "preskočeno (već je u tom stanju)",
+      "noMatch": "preskočeno (prethodna vrednost tamo ne postoji)",
+      "notLoaded": "preskočeno (server nije učitan)",
+      "pdnsError": "PowerDNS greška",
+      "readOnly": "preskočeno (samo čitanje)",
+      "saved": "sačuvano",
+      "unclear": "greška: nije jasno da li je izmena stigla – ponovo učitajte zonu",
+      "zoneMissing": "preskočeno (zona tamo ne postoji)"
+    }
   },
   "propagation": {
     "title": "Provera propagacije",
@@ -1969,7 +1996,9 @@
       "ttl_conflict": "{{name}} {{type}}: različiti TTL-ovi u tekstu, koristi se {{ttl}}.",
       "ttl_range": "TTL {{ttl}} nije važeći (dozvoljeno 60–604800).",
       "type_unknown": "Tip zapisa {{type}} ovde nije dozvoljen.",
-      "value_missing": "{{name}} {{type}}: vrednost {{content}} (više) ne postoji. Ponovo učitajte zonu."
+      "value_missing": "{{name}} {{type}}: vrednost {{content}} (više) ne postoji. Ponovo učitajte zonu.",
+      "lua_updates_disabled": "{{server}} ne prihvata izmene LUA zapisa (enable-lua-record-updates=no, od PowerDNS 5.1).",
+      "name_escape_unsupported": "{{name}} {{type}}: {{server}} (od PowerDNS 5.1) pri čuvanju uklanja obrnutu kosu crtu u „{{value}}“ i time bi promenio ime."
     },
     "issuesTitle": "Napomene",
     "lineLabel": "Red {{line}}",
@@ -2151,7 +2180,7 @@
     "btnEnable": "Omogući DNSSEC …",
     "btnNsec": "Promeni NSEC/NSEC3 …",
     "btnRollover": "Zamena ključeva (rollover) …",
-    "bumpSerialHint": "Master zona: sekundarni serveri putem AXFR-a preuzimaju izmenjene ključeve tek sa većim serijskim brojem.",
+    "bumpSerialHint": "Master zona: sekundarni serveri putem AXFR-a preuzimaju izmenjene ključeve tek sa većim serijskim brojem. Od PowerDNS 5.0 server sam povećava serijski broj; panel ga tada povećava još jednom i šalje NOTIFY.",
     "bumpSerialLabel": "Povećaj serijski broj i pošalji NOTIFY",
     "cardTitle": "DNSSEC",
     "colActions": "Akcije",
@@ -2213,7 +2242,7 @@
     "followNotified": "NOTIFY poslat.",
     "followNotifyError": "NOTIFY nije uspeo: {{error}} – izmena je sačuvana; sekundarni serveri je preuzimaju pri sledećem osvežavanju.",
     "followSerialBumped": "Serijski broj povećan na {{serial}}.",
-    "followSerialError": "Serijski broj nije povećan: {{error}} – izmena ključa je ipak sačuvana.",
+    "followSerialError": "Panel nije mogao da poveća serijski broj ({{error}}). Izmena ključa je sačuvana; od PowerDNS 5.0 server pri tome sam povećava serijski broj.",
     "forceConfirm": "Bezbednosna provera: {{reason}}\n\nIpak izvršiti? Validirajući resolveri nakon toga mogu zonu smatrati neispravnom (SERVFAIL).",
     "hint": {
       "activeUnpublished": "Najmanje jedan aktivni ključ nije objavljen. To je normalno samo tokom promene algoritma.",
@@ -2595,7 +2624,8 @@
       "found": "LUA zapisa u datoteci: {{count}}",
       "issueLine": "Red {{line}}: {{message}}",
       "issues": "Problemi u LUA redovima (PowerDNS sam proverava pri importu):",
-      "blockedLines": "Pogođeni redovi: {{lines}}"
+      "blockedLines": "Pogođeni redovi: {{lines}}",
+      "updatesBlocked": "Ovi serveri će verovatno odbiti datoteku jer sadrži LUA zapise (enable-lua-record-updates=no): {{servers}}"
     },
     "notAllowedAdmin": "LUA zapise smeju da kreiraju ili menjaju samo administratori.",
     "notAllowedDisabled": "LUA zapisi su onemogućeni u ovom panelu.",
@@ -2607,12 +2637,12 @@
       "colNote": "Napomena",
       "colServer": "Server",
       "enableHint": "Ovako uključujete LUA na PowerDNS serveru: u pdns.conf dodajte enable-lua-records=yes i ponovo pokrenite PowerDNS.",
-      "intro": "Odredite ko sme da kreira i menja LUA zapise. Brisanje je uvek moguće uz pravo pisanja na zoni.",
+      "intro": "Odredite ko sme da kreira i menja LUA zapise. Brisati može svako ko ima pravo pisanja na zoni, ako PowerDNS to dozvoljava.",
       "noServers": "Nijedan PowerDNS server nije konfigurisan.",
       "policyAdmin": "Samo administratori (preporučeno)",
       "policyAdminDesc": "Lua kod se izvršava na DNS serverima – samo administratori smeju da ga kreiraju ili menjaju.",
       "policyDisabled": "Onemogućeno",
-      "policyDisabledDesc": "Niko ne može da kreira ni menja LUA zapise; datoteke zona sa LUA zapisima odbijaju se pri importu. Postojeći zapisi ostaju i mogu da se obrišu.",
+      "policyDisabledDesc": "Niko ne može da kreira ni menja LUA zapise; datoteke zona sa LUA zapisima odbijaju se pri importu. Postojeći zapisi ostaju i mogu da se obrišu, ako PowerDNS to dozvoljava.",
       "policyManage": "Svi sa pravom pisanja na zoni",
       "policyManageDesc": "Upravitelji zona i odgovarajući API tokeni smeju da održavaju LUA zapise – uključujući provere dostupnosti ka bilo kojoj adresi.",
       "refresh": "Proveri ponovo",
@@ -2622,7 +2652,10 @@
       "valueNo": "ne",
       "valueUnknown": "nepoznato",
       "valueYes": "da",
-      "loadError": "LUA podešavanja nije bilo moguće učitati ({{error}}). Čuvanje je moguće tek nakon uspešnog učitavanja."
+      "loadError": "LUA podešavanja nije bilo moguće učitati ({{error}}). Čuvanje je moguće tek nakon uspešnog učitavanja.",
+      "colUpdates": "enable-lua-record-updates",
+      "updatesHint": "Da bi PowerDNS prihvatao izmene LUA zapisa, u pdns.conf dodajte enable-lua-record-updates=yes i ponovo pokrenite PowerDNS. Dodajte tek od PowerDNS 5.1: starije verzije se sa ovim redom ne pokreću. I sekundarnim serverima je potrebno ovo podešavanje, inače odbijaju zone sa LUA zapisima.",
+      "valueNotNeeded": "nije potrebno (pre 5.1)"
     },
     "statusDisabled": "{{server}}: LUA je isključen (enable-lua-records=no)",
     "statusEnabled": "{{server}}: LUA uključen ({{mode}})",
@@ -2687,7 +2720,12 @@
     "warnExec": "Kod se izvršava na DNS serveru pri svakom upitu. Provere dostupnosti kao ifportup i ifurlup otvaraju odatle veze ka navedenim adresama i URL-ovima.",
     "warnGeo": "Geo funkcije (pickclosest, country, continent, latlon …) zahtevaju na PowerDNS serveru geoip backend sa GeoIP bazom podataka. Geo zapisi u panelu postoje samo putem ovih LUA funkcija.",
     "warnSecondary": "Sekundarni serveri koji nisu PowerDNS sa uključenim LUA ne mogu da odgovaraju na LUA zapise.",
-    "warnTitle": "LUA zapisi – pročitajte pre čuvanja"
+    "warnTitle": "LUA zapisi – pročitajte pre čuvanja",
+    "deleteBlockedNote": "Brisanje će na {{servers}} verovatno biti odbijeno (enable-lua-record-updates=no).",
+    "multiChunkNote": "PowerDNS čuva ovaj zapis u više delova teksta. Tek kada izmenite kod, sačuvaće se kao jedan deo. Tada proverite mesta spajanja: do PowerDNS 4.9 tu stoji razmak, od 5.0 ne.",
+    "statusUpdatesOff": "{{server}}: LUA zapisi se ovde ne mogu menjati ni brisati (enable-lua-record-updates=no)",
+    "tableUpdatesOff": "LUA zapisi se na {{servers}} ne mogu menjati ni brisati.",
+    "updatesDisabledError": "{{server}} ne prihvata izmene LUA zapisa. Od PowerDNS 5.1 za to u pdns.conf mora da stoji enable-lua-record-updates=yes; zatim ponovo pokrenite PowerDNS."
   },
   "soaRepair": {
     "bannerTitle": "SOA hostmaster pokazuje na nameserver",

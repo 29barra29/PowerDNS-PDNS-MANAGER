@@ -347,7 +347,7 @@
     "templatesTitle": "Zonen-Vorlagen",
     "templatesSubtitle": "Erstelle Vorlagen mit Nameservern, SOA-Einstellungen und Standard-DNS-Einträgen, die beim Anlegen neuer Zonen automatisch übernommen werden.",
     "defaultTemplate": "Als Standard-Vorlage verwenden (wird automatisch vorausgewählt)",
-    "templateRecordsHint": "Diese Einträge werden automatisch erstellt, wenn du eine neue Zone mit dieser Vorlage anlegst. Nutze @ als Platzhalter für den Zonennamen.",
+    "templateRecordsHint": "Diese Einträge werden automatisch erstellt, wenn du eine neue Zone mit dieser Vorlage anlegst. Nutze @ als Platzhalter für den Zonennamen. Ziele ohne Punkt (z. B. mail) gehören zur neuen Zone. Anführungszeichen und den Punkt am Ende ergänzt das Panel.",
     "create": "Erstellen",
     "aboutText": "PDNS Manager ist ein selbst gehostetes Admin-Panel für PowerDNS.",
     "writeToServerHint": "Zonen und Änderungen werden auf diesem Server geschrieben. Bei gemeinsamer Datenbank nur bei einem Server aktivieren.",
@@ -906,7 +906,6 @@
     "actorUsername": "Damaliger Benutzername",
     "authVia": "Angemeldet über",
     "clientIp": "Client-IP",
-    "detailError": "Fehlermeldung",
     "detailLoadError": "Details konnten nicht geladen werden: {{message}}",
     "detailLoadFull": "Vollständige Details laden",
     "detailRaw": "Rohdaten (JSON)",
@@ -954,7 +953,8 @@
     "systemUser": "System (automatisch)",
     "user": "Benutzer",
     "usersUnavailable": "Benutzerliste konnte nicht geladen werden",
-    "zone": "Zone"
+    "zone": "Zone",
+    "detailErrorOriginal": "Fehlermeldung (Originaltext des Servers)"
   },
   "users": {
     "title": "Benutzerverwaltung",
@@ -1170,7 +1170,14 @@
     "templateRecordCount_other": "({{count}} Einträge)",
     "dnssecFailedOnServer": "Zone angelegt, aber DNSSEC fehlgeschlagen: {{detail}}",
     "dnssecOptions": "DNSSEC-Optionen",
-    "dnssecSkippedOnServer": "Zone angelegt; DNSSEC nicht eingerichtet (eigene Datenbank – Schlüssel nur auf „{{server}}“)."
+    "dnssecSkippedOnServer": "Zone angelegt; DNSSEC nicht eingerichtet (eigene Datenbank – Schlüssel nur auf „{{server}}“).",
+    "importExistsNote": "Der Import legt nur neue Zonen an. Auf Servern, die diese Zone schon haben, ändert er nichts.",
+    "importFailed": "Die Zone wurde auf keinem Server importiert.",
+    "importNothing": "{{zone}} gibt es schon, es wurde nichts importiert. Der Import legt nur neue Zonen an und ändert vorhandene nicht.",
+    "importNsHint": "Kann leer bleiben, wenn die Zonendatei NS-Records enthält.",
+    "importPartial": "Der Import ist nur teilweise gelungen. Vorhanden ist die Zone auf: {{servers}}. Fehler auf den übrigen Servern:",
+    "importedSuccess": "Zone {{zone}} importiert.",
+    "templateRecordsFailed": "Die Zone {{zone}} ist angelegt, aber diese Einträge der Vorlage fehlen:"
   },
   "zoneDetail": {
     "back": "Zurück",
@@ -1306,8 +1313,8 @@
     "hintPTR": "Hostname, auf den die IP-Adresse zeigen soll (Reverse-DNS).\nBeispiel: mail.example.com.",
     "hintTLSA": "usage · selector · matching-type · Zertifikat-Hash (hex, ohne Leerzeichen im Hash).\nBeispiel: 3 1 1 a9b8…",
     "hintSSHFP": "algorithm · fingerprint-type · Fingerprint (hex).\nBeispiel: 4 2 abcd…",
-    "hintLOC": "RFC 1876: Breite/Länge/Höhe – exakt nach Spezifikation.\nKurzbeispiel: 52 22 23.000 N 4 53 32.000 E 10m",
-    "hintNAPTR": "order · preference · flags · service · regexp · replacement\nBeispiel: 100 10 \"S\" \"SIP+D2U\" \"!^.*$!sip:…\" _sip._udp.example.com.",
+    "hintLOC": "RFC 1876: Breite, Länge, Höhe, dann Größe und Genauigkeit (horizontal, vertikal).\nBeispiel: 50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
+    "hintNAPTR": "order · preference · flags · service · regexp · replacement\nBeispiel: 100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
     "hintDS": "KeyTag · Algorithm · DigestType · Digest(hex).\nBeispiel: 12345 8 2 abcd…",
     "hintDNSKEY": "Flags · Protocol · Algorithm · öffentlicher Schlüssel (Base64).\nBeispiel: 256 3 8 AwEAA…",
     "hintNSEC": "Next-Domain-Name · Typenliste (NSEC-Bitmap).\nBeispiel: next.example.com. A AAAA RRSIG NSEC",
@@ -1317,8 +1324,8 @@
     "hintOPENPGPKEY": "OpenPGP-Paket in Base64 (RFC 7929).\nInhalt aus gpg --export oder ähnlich.",
     "rdataPhALIAS": "target.example.com.",
     "rdataPhDNAME": "other.example.",
-    "rdataPhLOC": "52 22 23.000 N 4 53 32.000 E 10m",
-    "rdataPhNAPTR": "100 10 \"S\" \"SIP+D2U\" \"!^.*$!sip:…\" _sip._udp.example.com.",
+    "rdataPhLOC": "50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
+    "rdataPhNAPTR": "100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
     "rdataPhDS": "12345 8 2 abcd…",
     "rdataPhDNSKEY": "256 3 8 AwEAA…",
     "rdataPhNSEC": "next.example.com. A RRSIG NSEC",
@@ -1367,8 +1374,8 @@
     "fanoutInfo": "Änderungen werden auf {{primary}} gespeichert und zusätzlich auf {{peers}} angewandt.",
     "recordsCount_one": "Server: {{server}} • {{count}} Eintrag",
     "recordsCount_other": "Server: {{server}} • {{count}} Einträge",
-    "txtTooLong_one": "Lang ({{count}} Zeichen) – wird im DNS in 255-Zeichen-Stücke zerlegt.",
-    "txtTooLong_other": "Lang ({{count}} Zeichen) – wird im DNS in 255-Zeichen-Stücke zerlegt.",
+    "txtTooLong_one": "Langer Text ({{bytes}} Byte): wird im DNS in {{count}} Teil zu höchstens 255 Byte zerlegt.",
+    "txtTooLong_other": "Langer Text ({{bytes}} Byte): wird im DNS in {{count}} Teile zu höchstens 255 Byte zerlegt.",
     "tabRecords": "Records",
     "fanoutNotLoaded": "Diese Server sind nicht geladen und wurden übersprungen: {{servers}}",
     "exportButton": "Export",
@@ -1409,7 +1416,15 @@
     "filterPlaceholder": "Name, Typ oder Wert filtern …",
     "filterReset": "Filter zurücksetzen",
     "hintLUA": "Dynamischer Record: PowerDNS führt bei jeder Anfrage Lua-Code aus und liefert das Ergebnis als Ziel-Typ.\nFormat: <Ziel-Typ> \"<Lua-Code>\"\nBeispiel: A \"ifportup(443, {'192.0.2.1', '192.0.2.2'})\"",
-    "recordLUA": "LUA – dynamischer Record (Skript)"
+    "recordLUA": "LUA – dynamischer Record (Skript)",
+    "fanoutNoMatch": "Auf diesen Servern wurde nichts geändert, weil der bisherige Wert dort fehlt: {{servers}}. Vergleiche die Zone auf diesen Servern.",
+    "hostNonAscii": "Umlaute und Sonderzeichen sind in Hostnamen nur als Punycode möglich. Trage ein: {{suggestion}}",
+    "nameEscapeUnsupported": "Nicht gespeichert: Der Wert enthält einen Namen mit \\. oder \\032 (Punkt oder Leerzeichen im Namen). {{server}} (ab PowerDNS 5.1) entfernt den Backslash beim Speichern und würde den Namen damit verändern.",
+    "nameNonAscii": "Umlaute und Sonderzeichen sind im Namen nur als Punycode möglich. Trage ein: {{suggestion}}",
+    "recordUnreadable": "{{server}} kann diese Zone nicht ausgeben: Der Record {{record}} enthält einen Wert, den PowerDNS nicht lesen kann. Korrigiere ihn direkt auf dem Server.",
+    "txtLineBreak": "Ein TXT-Record kann keine Zeilenumbrüche enthalten. Schreib alles in eine Zeile.",
+    "txtQuotesUnbalanced": "Das Anführungszeichen am Anfang hat kein passendes Ende. Lass die äußeren Anführungszeichen weg, das Panel ergänzt sie.",
+    "zoneUnreadable": "{{server}} kann diese Zone nicht ausgeben: Ein Record enthält einen Wert, den PowerDNS nicht lesen kann. Korrigiere ihn direkt auf dem Server."
   },
   "settingsMore": {
     "updatesScriptHint": "Per Git (fetch + neuestes Release-Tag v*, sonst Pull auf main) wird der Code aktualisiert, danach Backend-Image neu bauen und Container starten. Voraussetzung: Ordner mit .git (install.sh oder git clone). Ein nacktes git pull reicht nach Tag-Installation oft nicht – dafür ist update.sh da.",
@@ -1714,7 +1729,8 @@
       "secret_unreadable": "Secret nicht lesbar – bitte erneuern",
       "url_unreadable": "Ziel-URL nicht lesbar – bitte neu eintragen",
       "internal_error": "Interner Fehler"
-    }
+    },
+    "technicalDetail": "Technisches Detail: {{detail}}"
   },
   "history": {
     "after": "Nachher",
@@ -1816,7 +1832,18 @@
     "unknownUser": "Benutzer #{{id}} (gelöscht)",
     "viaServer": "über {{server}}",
     "viaToken": "per API-Token",
-    "viaTokenNamed": "per API-Token „{{name}}“"
+    "viaTokenNamed": "per API-Token „{{name}}“",
+    "fanoutStatus": {
+      "deleted": "gelöscht",
+      "noChanges": "übersprungen (bereits auf diesem Stand)",
+      "noMatch": "übersprungen (bisheriger Wert dort nicht vorhanden)",
+      "notLoaded": "übersprungen (Server nicht geladen)",
+      "pdnsError": "PowerDNS-Fehler",
+      "readOnly": "übersprungen (nur lesen)",
+      "saved": "gespeichert",
+      "unclear": "Fehler: unklar, ob die Änderung angekommen ist – bitte die Zone neu laden",
+      "zoneMissing": "übersprungen (Zone dort nicht vorhanden)"
+    }
   },
   "propagation": {
     "title": "Propagations-Check",
@@ -1952,7 +1979,9 @@
       "ttl_conflict": "{{name}} {{type}}: unterschiedliche TTLs im Text, verwendet wird {{ttl}}.",
       "ttl_range": "TTL {{ttl}} ist ungültig (erlaubt 60–604800).",
       "type_unknown": "Record-Typ {{type}} ist hier nicht erlaubt.",
-      "value_missing": "{{name}} {{type}}: Wert {{content}} ist nicht (mehr) vorhanden. Bitte Zone neu laden."
+      "value_missing": "{{name}} {{type}}: Wert {{content}} ist nicht (mehr) vorhanden. Bitte Zone neu laden.",
+      "lua_updates_disabled": "{{server}} nimmt keine Änderungen an LUA-Records an (enable-lua-record-updates=no, ab PowerDNS 5.1).",
+      "name_escape_unsupported": "{{name}} {{type}}: {{server}} (ab PowerDNS 5.1) entfernt beim Speichern den Backslash in „{{value}}“ und würde den Namen damit verändern."
     },
     "issuesTitle": "Hinweise",
     "lineLabel": "Zeile {{line}}",
@@ -2130,7 +2159,7 @@
     "btnEnable": "DNSSEC aktivieren …",
     "btnNsec": "NSEC/NSEC3 ändern …",
     "btnRollover": "Schlüsselwechsel (Rollover) …",
-    "bumpSerialHint": "Master-Zone: Secondaries per AXFR übernehmen die geänderten Schlüssel erst mit einer höheren Serial.",
+    "bumpSerialHint": "Master-Zone: Secondaries per AXFR übernehmen die geänderten Schlüssel erst mit einer höheren Serial. Ab PowerDNS 5.0 erhöht der Server die Serial selbst; das Panel zählt sie dann noch einmal hoch und sendet NOTIFY.",
     "bumpSerialLabel": "Serial erhöhen und NOTIFY senden",
     "cardTitle": "DNSSEC",
     "colActions": "Aktionen",
@@ -2192,7 +2221,7 @@
     "followNotified": "NOTIFY gesendet.",
     "followNotifyError": "NOTIFY fehlgeschlagen: {{error}} – die Änderung ist gespeichert; Secondaries holen sie beim nächsten Refresh.",
     "followSerialBumped": "Serial auf {{serial}} erhöht.",
-    "followSerialError": "Serial nicht erhöht: {{error}} – die Schlüsseländerung ist trotzdem gespeichert.",
+    "followSerialError": "Das Panel konnte die Serial nicht erhöhen ({{error}}). Die Schlüsseländerung ist gespeichert; ab PowerDNS 5.0 erhöht der Server die Serial dabei selbst.",
     "forceConfirm": "Sicherheitsprüfung: {{reason}}\n\nTrotzdem ausführen? Validierende Resolver können die Zone danach als fehlerhaft behandeln (SERVFAIL).",
     "hint": {
       "activeUnpublished": "Mindestens ein aktiver Schlüssel ist nicht veröffentlicht. Das ist nur während eines Algorithmuswechsels normal.",
@@ -2574,7 +2603,8 @@
       "found": "LUA-Records in der Datei: {{count}}",
       "issueLine": "Zeile {{line}}: {{message}}",
       "issues": "Auffälligkeiten in LUA-Zeilen (PowerDNS prüft beim Import selbst):",
-      "blockedLines": "Betroffene Zeilen: {{lines}}"
+      "blockedLines": "Betroffene Zeilen: {{lines}}",
+      "updatesBlocked": "Diese Server lehnen die Datei voraussichtlich ab, weil sie LUA-Records enthält (enable-lua-record-updates=no): {{servers}}"
     },
     "notAllowedAdmin": "LUA-Records dürfen nur Administratoren anlegen oder ändern.",
     "notAllowedDisabled": "LUA-Records sind in diesem Panel deaktiviert.",
@@ -2586,12 +2616,12 @@
       "colNote": "Hinweis",
       "colServer": "Server",
       "enableHint": "So aktivierst du LUA auf einem PowerDNS-Server: enable-lua-records=yes in die pdns.conf eintragen und PowerDNS neu starten.",
-      "intro": "Lege fest, wer LUA-Records anlegen und ändern darf. Löschen ist mit Schreibrecht auf die Zone immer möglich.",
+      "intro": "Lege fest, wer LUA-Records anlegen und ändern darf. Löschen darf jeder mit Schreibrecht auf die Zone, sofern PowerDNS es zulässt.",
       "noServers": "Keine PowerDNS-Server konfiguriert.",
       "policyAdmin": "Nur Administratoren (empfohlen)",
       "policyAdminDesc": "Lua-Code läuft auf den DNS-Servern – nur Admins dürfen ihn anlegen oder ändern.",
       "policyDisabled": "Deaktiviert",
-      "policyDisabledDesc": "Niemand kann LUA-Records anlegen oder ändern; Zonendateien mit LUA werden beim Import abgelehnt. Bestehende Records bleiben und lassen sich löschen.",
+      "policyDisabledDesc": "Niemand kann LUA-Records anlegen oder ändern; Zonendateien mit LUA werden beim Import abgelehnt. Bestehende Records bleiben und lassen sich löschen, sofern PowerDNS es zulässt.",
       "policyManage": "Alle mit Schreibrecht auf die Zone",
       "policyManageDesc": "Zonen-Verwalter und passende API-Tokens dürfen LUA-Records pflegen – inklusive Health-Checks gegen beliebige Adressen.",
       "refresh": "Erneut prüfen",
@@ -2601,7 +2631,10 @@
       "valueNo": "nein",
       "valueUnknown": "unbekannt",
       "valueYes": "ja",
-      "loadError": "Die LUA-Einstellungen konnten nicht geladen werden ({{error}}). Speichern ist erst nach erfolgreichem Laden möglich."
+      "loadError": "Die LUA-Einstellungen konnten nicht geladen werden ({{error}}). Speichern ist erst nach erfolgreichem Laden möglich.",
+      "colUpdates": "enable-lua-record-updates",
+      "updatesHint": "Damit PowerDNS Änderungen an LUA-Records annimmt: enable-lua-record-updates=yes in die pdns.conf eintragen und PowerDNS neu starten. Nur ab PowerDNS 5.1 eintragen: Ältere Versionen starten mit dieser Zeile nicht. Auch Secondaries brauchen die Einstellung, sonst lehnen sie Zonen mit LUA-Records ab.",
+      "valueNotNeeded": "nicht nötig (vor 5.1)"
     },
     "statusDisabled": "{{server}}: LUA ist ausgeschaltet (enable-lua-records=no)",
     "statusEnabled": "{{server}}: LUA aktiv ({{mode}})",
@@ -2666,7 +2699,12 @@
     "warnExec": "Der Code läuft bei jeder Anfrage auf dem DNS-Server. Health-Checks wie ifportup und ifurlup bauen von dort aus Verbindungen zu den angegebenen Adressen und URLs auf.",
     "warnGeo": "Geo-Funktionen (pickclosest, country, continent, latlon …) brauchen auf dem PowerDNS-Server das geoip-Backend mit einer GeoIP-Datenbank. Geo-Records gibt es im Panel nur über diese LUA-Funktionen.",
     "warnSecondary": "Secondaries, die kein PowerDNS mit aktivem LUA sind, können LUA-Records nicht beantworten.",
-    "warnTitle": "LUA-Records – bitte vor dem Speichern lesen"
+    "warnTitle": "LUA-Records – bitte vor dem Speichern lesen",
+    "deleteBlockedNote": "Das Löschen wird auf {{servers}} voraussichtlich abgelehnt (enable-lua-record-updates=no).",
+    "multiChunkNote": "PowerDNS speichert diesen Record in mehreren Textteilen. Erst wenn du den Code änderst, wird er als ein Teil gespeichert. Prüfe dann die Nahtstellen: Bis PowerDNS 4.9 steht dort ein Leerzeichen, ab 5.0 nicht.",
+    "statusUpdatesOff": "{{server}}: LUA-Records lassen sich hier weder ändern noch löschen (enable-lua-record-updates=no)",
+    "tableUpdatesOff": "LUA-Records lassen sich auf {{servers}} weder ändern noch löschen.",
+    "updatesDisabledError": "{{server}} nimmt keine Änderungen an LUA-Records an. Ab PowerDNS 5.1 muss dafür enable-lua-record-updates=yes in der pdns.conf stehen; danach PowerDNS neu starten."
   },
   "soaRepair": {
     "bannerTitle": "SOA-Hostmaster zeigt auf einen Nameserver",

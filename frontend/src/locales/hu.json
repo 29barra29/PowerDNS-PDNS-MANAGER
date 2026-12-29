@@ -347,7 +347,7 @@
     "templatesTitle": "Zónasablonok",
     "templatesSubtitle": "Hozz létre sablonokat névszerverekkel, SOA-beállításokkal és alapértelmezett DNS-rekordokkal, amelyeket a rendszer új zóna létrehozásakor automatikusan alkalmaz.",
     "defaultTemplate": "Használat alapértelmezett sablonként",
-    "templateRecordsHint": "Ezek a rekordok automatikusan létrejönnek, amikor ezzel a sablonnal hozol létre új zónát. A zónanév helyőrzőjeként használd a @ jelet.",
+    "templateRecordsHint": "Ezek a rekordok automatikusan létrejönnek, amikor ezzel a sablonnal hozol létre új zónát. A zónanév helyőrzőjeként használd a @ jelet. A pont nélküli célok (pl. mail) az új zónához tartoznak. Az idézőjeleket és a záró pontot a panel adja hozzá.",
     "create": "Létrehozás",
     "aboutText": "A PDNS Manager egy saját szerveren üzemeltethető adminisztrációs panel a PowerDNS-hez.",
     "writeToServerHint": "A zónák és a módosítások erre a szerverre íródnak. Közös adatbázis esetén csak egy szerveren kapcsold be.",
@@ -906,7 +906,6 @@
     "actorUsername": "Felhasználónév az adott időpontban",
     "authVia": "Hitelesítés módja",
     "clientIp": "Kliens IP-címe",
-    "detailError": "Hibaüzenet",
     "detailLoadError": "A részletek nem tölthetők be: {{message}}",
     "detailLoadFull": "Teljes részletek betöltése",
     "detailRaw": "Nyers adatok (JSON)",
@@ -954,7 +953,8 @@
     "systemUser": "Rendszer (automatikus)",
     "user": "Felhasználó",
     "usersUnavailable": "A felhasználólista nem tölthető be",
-    "zone": "Zóna"
+    "zone": "Zóna",
+    "detailErrorOriginal": "Hibaüzenet (a szerver eredeti szövege)"
   },
   "users": {
     "title": "Felhasználókezelés",
@@ -1170,7 +1170,14 @@
     "templateRecordCount_other": "({{count}} rekord)",
     "dnssecFailedOnServer": "A zóna létrejött, de a DNSSEC sikertelen: {{detail}}",
     "dnssecOptions": "DNSSEC-beállítások",
-    "dnssecSkippedOnServer": "A zóna létrejött; a DNSSEC nincs beállítva (külön adatbázis – kulcsok csak itt: „{{server}}”)."
+    "dnssecSkippedOnServer": "A zóna létrejött; a DNSSEC nincs beállítva (külön adatbázis – kulcsok csak itt: „{{server}}”).",
+    "importExistsNote": "Az importálás csak új zónákat hoz létre. Azokon a szervereken, amelyeken ez a zóna már létezik, semmi sem változik.",
+    "importFailed": "A zónát egyetlen szerverre sem sikerült importálni.",
+    "importNothing": "A(z) {{zone}} zóna már létezik, az importálás semmit sem változtatott. Az importálás csak új zónákat hoz létre, a meglévőket nem módosítja.",
+    "importNsHint": "Üresen maradhat, ha a zónafájl tartalmaz NS-rekordokat.",
+    "importPartial": "Az importálás csak részben sikerült. A zóna ezeken a szervereken létezik: {{servers}}. Hibák a többi szerveren:",
+    "importedSuccess": "A(z) {{zone}} zóna importálva.",
+    "templateRecordsFailed": "A(z) {{zone}} zóna létrejött, de a sablon alábbi rekordjai hiányoznak:"
   },
   "zoneDetail": {
     "back": "Vissza",
@@ -1306,8 +1313,8 @@
     "hintPTR": "A hosztnév, amelyre az IP-cím mutasson (reverse DNS).\nPélda: mail.example.com.",
     "hintTLSA": "usage · selector · matching-type · tanúsítvány-hash (hex).\nPélda: 3 1 1 a9b8…",
     "hintSSHFP": "algoritmus · ujjlenyomat típusa · ujjlenyomat (hex).\nPélda: 4 2 abcd…",
-    "hintLOC": "RFC 1876 szerinti formátum (szélesség/hosszúság/magasság).\nRövid példa: 52 22 23.000 N 4 53 32.000 E 10m",
-    "hintNAPTR": "order · preference · flags · service · regexp · replacement\nPélda: 100 10 \"S\" \"SIP+D2U\" \"!^.*$!sip:…\" _sip._udp.example.com.",
+    "hintLOC": "RFC 1876: szélesség, hosszúság, magasság, majd méret és pontosság (vízszintes, függőleges).\nPélda: 50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
+    "hintNAPTR": "order · preference · flags · service · regexp · replacement\nPélda: 100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
     "hintDS": "KeyTag · Algorithm · DigestType · Digest (hex).\nPélda: 12345 8 2 abcd…",
     "hintDNSKEY": "Flags · Protocol · Algorithm · nyilvános kulcs (Base64).\nPélda: 256 3 8 AwEAA…",
     "hintNSEC": "Következő tulajdonosnév · típuslista (NSEC-bittérkép).\nPélda: next.example.com. A AAAA RRSIG NSEC",
@@ -1317,8 +1324,8 @@
     "hintOPENPGPKEY": "OpenPGP-csomag Base64-kódolásban (RFC 7929).\nExportálás pl. a gpg --export paranccsal.",
     "rdataPhALIAS": "target.example.com.",
     "rdataPhDNAME": "other.example.",
-    "rdataPhLOC": "52 22 23.000 N 4 53 32.000 E 10m",
-    "rdataPhNAPTR": "100 10 \"S\" \"SIP+D2U\" \"!^.*$!sip:…\" _sip._udp.example.com.",
+    "rdataPhLOC": "50 7 30.000 N 8 40 50.000 E 10.00m 1.00m 10000.00m 10.00m",
+    "rdataPhNAPTR": "100 10 \"S\" \"SIP+D2U\" \"\" _sip._udp.example.com.",
     "rdataPhDS": "12345 8 2 abcd…",
     "rdataPhDNSKEY": "256 3 8 AwEAA…",
     "rdataPhNSEC": "next.example.com. A RRSIG NSEC",
@@ -1367,8 +1374,8 @@
     "fanoutInfo": "A változtatások a(z) {{primary}} szerveren mentődnek és átkerülnek ide: {{peers}}.",
     "recordsCount_one": "Szerver: {{server}} • {{count}} rekord",
     "recordsCount_other": "Szerver: {{server}} • {{count}} rekord",
-    "txtTooLong_one": "Hosszú ({{count}} karakter) – a DNS-ben 255 karakteres darabokra lesz osztva.",
-    "txtTooLong_other": "Hosszú ({{count}} karakter) – a DNS-ben 255 karakteres darabokra lesz osztva.",
+    "txtTooLong_one": "Hosszú szöveg ({{bytes}} bájt): a DNS-ben {{count}}, legfeljebb 255 bájtos részre lesz osztva.",
+    "txtTooLong_other": "Hosszú szöveg ({{bytes}} bájt): a DNS-ben {{count}}, legfeljebb 255 bájtos részre lesz osztva.",
     "tabRecords": "Rekordok",
     "fanoutNotLoaded": "Ezek a szerverek nincsenek betöltve, ezért kimaradtak: {{servers}}",
     "exportButton": "Exportálás",
@@ -1409,7 +1416,15 @@
     "filterPlaceholder": "Szűrés név, típus vagy érték szerint …",
     "filterReset": "Szűrő törlése",
     "hintLUA": "Dinamikus rekord: a PowerDNS minden lekérdezésnél Lua-kódot futtat, és az eredményt a céltípusként adja vissza.\nFormátum: <céltípus> \"<Lua-kód>\"\nPélda: A \"ifportup(443, {'192.0.2.1', '192.0.2.2'})\"",
-    "recordLUA": "LUA – dinamikus rekord (szkript)"
+    "recordLUA": "LUA – dinamikus rekord (szkript)",
+    "fanoutNoMatch": "Ezeken a szervereken semmi sem változott, mert az előző érték ott hiányzik: {{servers}}. Hasonlítsd össze a zónát ezeken a szervereken.",
+    "hostNonAscii": "A hosztnévben a különleges karakterek csak Punycode alakban szerepelhetnek. Ezt add meg: {{suggestion}}",
+    "nameEscapeUnsupported": "Nincs mentve: az érték olyan nevet tartalmaz, amelyben \\. vagy \\032 (pont vagy szóköz a névben) szerepel. A(z) {{server}} szerver (PowerDNS 5.1-től) mentéskor eltávolítja a fordított perjelet, és ezzel megváltoztatná a nevet.",
+    "nameNonAscii": "A névben a különleges karakterek csak Punycode alakban szerepelhetnek. Ezt add meg: {{suggestion}}",
+    "recordUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: a(z) {{record}} rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. Javítsd közvetlenül a szerveren.",
+    "txtLineBreak": "A TXT-rekord nem tartalmazhat sortörést. Írj mindent egy sorba.",
+    "txtQuotesUnbalanced": "A nyitó idézőjelnek nincs megfelelő párja. Hagyd el a külső idézőjeleket, a panel hozzáadja őket.",
+    "zoneUnreadable": "A(z) {{server}} szerver nem tudja visszaadni ezt a zónát: az egyik rekord olyan értéket tartalmaz, amelyet a PowerDNS nem tud beolvasni. Javítsd közvetlenül a szerveren."
   },
   "settingsMore": {
     "updatesScriptHint": "Gitet használ (fetch + a legújabb v* kiadási címke, illetve pull a main ágon), újraépíti a backend-lemezképet, és újraindítja a konténereket. Feltétel: .git mappa (install.sh vagy git clone). Címkéről végzett telepítés után a sima git pull gyakran nem csinál semmit – erre való az update.sh.",
@@ -1714,7 +1729,8 @@
       "secret_unreadable": "A titok nem olvasható – újítsd meg",
       "url_unreadable": "A cél-URL nem olvasható – add meg újra",
       "internal_error": "Belső hiba"
-    }
+    },
+    "technicalDetail": "Technikai részlet: {{detail}}"
   },
   "history": {
     "after": "Utána",
@@ -1816,7 +1832,18 @@
     "unknownUser": "Felhasználó #{{id}} (törölve)",
     "viaServer": "szerver: {{server}}",
     "viaToken": "API-tokennel",
-    "viaTokenNamed": "API-tokennel („{{name}}”)"
+    "viaTokenNamed": "API-tokennel („{{name}}”)",
+    "fanoutStatus": {
+      "deleted": "törölve",
+      "noChanges": "kihagyva (már naprakész)",
+      "noMatch": "kihagyva (az előző érték ott nem található)",
+      "notLoaded": "kihagyva (a szerver nincs betöltve)",
+      "pdnsError": "PowerDNS-hiba",
+      "readOnly": "kihagyva (csak olvasható)",
+      "saved": "mentve",
+      "unclear": "hiba: nem egyértelmű, hogy a módosítás megérkezett-e – töltsd be újra a zónát",
+      "zoneMissing": "kihagyva (a zóna ott nem létezik)"
+    }
   },
   "propagation": {
     "title": "Propagáció-ellenőrzés",
@@ -1952,7 +1979,9 @@
       "ttl_conflict": "{{name}} {{type}}: eltérő TTL-ek a szövegben, a(z) {{ttl}} érvényes.",
       "ttl_range": "A(z) {{ttl}} TTL érvénytelen (megengedett: 60–604800).",
       "type_unknown": "A(z) {{type}} rekordtípus itt nem engedélyezett.",
-      "value_missing": "{{name}} {{type}}: a(z) {{content}} érték (már) nem létezik. Töltsd be újra a zónát."
+      "value_missing": "{{name}} {{type}}: a(z) {{content}} érték (már) nem létezik. Töltsd be újra a zónát.",
+      "lua_updates_disabled": "A(z) {{server}} szerver nem fogadja el a LUA-rekordok módosítását (enable-lua-record-updates=no, a PowerDNS 5.1-es verziójától).",
+      "name_escape_unsupported": "{{name}} {{type}}: a(z) {{server}} szerver (PowerDNS 5.1-től) mentéskor eltávolítja a fordított perjelet ebből: „{{value}}”, és ezzel megváltoztatná a nevet."
     },
     "issuesTitle": "Megjegyzések",
     "lineLabel": "{{line}}. sor",
@@ -2130,7 +2159,7 @@
     "btnEnable": "DNSSEC engedélyezése …",
     "btnNsec": "NSEC/NSEC3 módosítása …",
     "btnRollover": "Kulcscsere (rollover) …",
-    "bumpSerialHint": "Master zóna: az AXFR-t használó másodlagos szerverek csak magasabb sorozatszámmal veszik át a módosított kulcsokat.",
+    "bumpSerialHint": "Master zóna: az AXFR-t használó másodlagos szerverek csak magasabb sorozatszámmal veszik át a módosított kulcsokat. A PowerDNS 5.0-s verziójától a szerver maga növeli a sorozatszámot; a panel ekkor még egyszer növeli, és NOTIFY-t küld.",
     "bumpSerialLabel": "Sorozatszám növelése és NOTIFY küldése",
     "cardTitle": "DNSSEC",
     "colActions": "Műveletek",
@@ -2192,7 +2221,7 @@
     "followNotified": "NOTIFY elküldve.",
     "followNotifyError": "A NOTIFY sikertelen: {{error}} – a módosítás mentve; a másodlagos szerverek a következő frissítéskor veszik át.",
     "followSerialBumped": "Sorozatszám megnövelve: {{serial}}.",
-    "followSerialError": "A sorozatszám nem nőtt: {{error}} – a kulcsmódosítás ettől függetlenül mentve.",
+    "followSerialError": "A panel nem tudta növelni a sorozatszámot ({{error}}). A kulcsmódosítás mentve; a PowerDNS 5.0-s verziójától ilyenkor a szerver maga növeli a sorozatszámot.",
     "forceConfirm": "Biztonsági ellenőrzés: {{reason}}\n\nMégis végrehajtod? A validáló resolverek ezután hibásnak tekinthetik a zónát (SERVFAIL).",
     "hint": {
       "activeUnpublished": "Legalább egy aktív kulcs nincs közzétéve. Ez csak algoritmusváltás közben normális.",
@@ -2574,7 +2603,8 @@
       "found": "LUA-rekordok a fájlban: {{count}}",
       "issueLine": "{{line}}. sor: {{message}}",
       "issues": "Problémák a LUA-sorokban (a PowerDNS importáláskor maga is ellenőriz):",
-      "blockedLines": "Érintett sorok: {{lines}}"
+      "blockedLines": "Érintett sorok: {{lines}}",
+      "updatesBlocked": "Ezek a szerverek valószínűleg elutasítják a fájlt, mert LUA-rekordokat tartalmaz (enable-lua-record-updates=no): {{servers}}"
     },
     "notAllowedAdmin": "LUA-rekordokat csak rendszergazdák hozhatnak létre vagy módosíthatnak.",
     "notAllowedDisabled": "A LUA-rekordok le vannak tiltva ebben a panelben.",
@@ -2586,12 +2616,12 @@
       "colNote": "Megjegyzés",
       "colServer": "Szerver",
       "enableHint": "Így kapcsolod be a LUA-t egy PowerDNS-szerveren: vedd fel az enable-lua-records=yes sort a pdns.conf fájlba, és indítsd újra a PowerDNS-t.",
-      "intro": "Határozd meg, ki hozhat létre és módosíthat LUA-rekordokat. Törölni a zónára vonatkozó írási joggal mindig lehet.",
+      "intro": "Határozd meg, ki hozhat létre és módosíthat LUA-rekordokat. Törölni bárki tud, akinek írási joga van a zónához, ha a PowerDNS engedi.",
       "noServers": "Nincs beállított PowerDNS-szerver.",
       "policyAdmin": "Csak rendszergazdák (ajánlott)",
       "policyAdminDesc": "A Lua-kód a DNS-szervereken fut – csak rendszergazdák hozhatják létre vagy módosíthatják.",
       "policyDisabled": "Letiltva",
-      "policyDisabledDesc": "Senki sem hozhat létre és nem módosíthat LUA-rekordokat; a LUA-t tartalmazó zónafájlokat importáláskor elutasítja a panel. A meglévő rekordok megmaradnak és törölhetők.",
+      "policyDisabledDesc": "Senki sem hozhat létre és nem módosíthat LUA-rekordokat; a LUA-t tartalmazó zónafájlokat importáláskor elutasítja a panel. A meglévő rekordok megmaradnak, és törölhetők, ha a PowerDNS engedi.",
       "policyManage": "Mindenki, akinek írási joga van a zónához",
       "policyManageDesc": "A zónakezelők és a megfelelő API-tokenek kezelhetik a LUA-rekordokat – beleértve a tetszőleges címek elleni állapotellenőrzéseket is.",
       "refresh": "Újraellenőrzés",
@@ -2601,7 +2631,10 @@
       "valueNo": "nem",
       "valueUnknown": "ismeretlen",
       "valueYes": "igen",
-      "loadError": "A LUA-beállítások nem tölthetők be ({{error}}). Mentés csak sikeres betöltés után lehetséges."
+      "loadError": "A LUA-beállítások nem tölthetők be ({{error}}). Mentés csak sikeres betöltés után lehetséges.",
+      "colUpdates": "enable-lua-record-updates",
+      "updatesHint": "Ahhoz, hogy a PowerDNS elfogadja a LUA-rekordok módosítását, vedd fel az enable-lua-record-updates=yes sort a pdns.conf fájlba, és indítsd újra a PowerDNS-t. Csak a PowerDNS 5.1-es verziójától add meg: a régebbi verziók ezzel a sorral nem indulnak el. A másodlagos szervereken is szükséges, különben elutasítják a LUA-rekordokat tartalmazó zónákat.",
+      "valueNotNeeded": "nem szükséges (5.1 előtt)"
     },
     "statusDisabled": "{{server}}: a LUA ki van kapcsolva (enable-lua-records=no)",
     "statusEnabled": "{{server}}: LUA bekapcsolva ({{mode}})",
@@ -2666,7 +2699,12 @@
     "warnExec": "A kód minden lekérdezésnél a DNS-szerveren fut. Az olyan állapotellenőrzések, mint az ifportup és az ifurlup, onnan nyitnak kapcsolatot a megadott címekhez és URL-ekhez.",
     "warnGeo": "A geo-függvényekhez (pickclosest, country, continent, latlon …) a PowerDNS-szerveren geoip-backend és GeoIP-adatbázis szükséges. A panel geo-rekordokat csak ezeken a LUA-függvényeken keresztül kínál.",
     "warnSecondary": "Azok a másodlagos szerverek, amelyek nem bekapcsolt LUA-val futó PowerDNS-ek, nem tudnak LUA-rekordokra válaszolni.",
-    "warnTitle": "LUA-rekordok – mentés előtt olvasd el"
+    "warnTitle": "LUA-rekordok – mentés előtt olvasd el",
+    "deleteBlockedNote": "A törlést itt a PowerDNS valószínűleg elutasítja: {{servers}} (enable-lua-record-updates=no).",
+    "multiChunkNote": "A PowerDNS több szövegrészben tárolja ezt a rekordot. Csak akkor menti egy részként, ha módosítod a kódot. Ekkor ellenőrizd az illesztéseket: a PowerDNS 4.9-es verziójáig ott szóköz áll, az 5.0-stól nem.",
+    "statusUpdatesOff": "{{server}}: a LUA-rekordok itt nem módosíthatók és nem törölhetők (enable-lua-record-updates=no)",
+    "tableUpdatesOff": "A LUA-rekordok itt nem módosíthatók és nem törölhetők: {{servers}}.",
+    "updatesDisabledError": "A(z) {{server}} szerver nem fogadja el a LUA-rekordok módosítását. A PowerDNS 5.1-es verziójától ehhez enable-lua-record-updates=yes szükséges a pdns.conf fájlban; utána indítsd újra a PowerDNS-t."
   },
   "soaRepair": {
     "bannerTitle": "Az SOA hostmaster egy névszerverre mutat",
