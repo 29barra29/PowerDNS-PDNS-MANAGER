@@ -1,0 +1,118 @@
+{
+ "csrf_403": {
+  "status": 403,
+  "headers": [
+   "content-length: 55",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":\"Cross-Site-Anfrage abgelehnt (CSRF-Schutz)\"}"
+ },
+ "accept_language_only": {
+  "status": 403,
+  "headers": [
+   "content-length: 55",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":\"Cross-Site-Anfrage abgelehnt (CSRF-Schutz)\"}"
+ },
+ "not_authenticated": {
+  "status": 401,
+  "headers": [
+   "content-length: 29",
+   "content-type: application/json",
+   "www-authenticate: Bearer"
+  ],
+  "body": "{\"detail\":\"Nicht angemeldet\"}"
+ },
+ "not_authenticated_admin": {
+  "status": 401,
+  "headers": [
+   "content-length: 29",
+   "content-type: application/json",
+   "www-authenticate: Bearer"
+  ],
+  "body": "{\"detail\":\"Nicht angemeldet\"}"
+ },
+ "unknown_api_path": {
+  "status": 404,
+  "headers": [
+   "content-length: 21",
+   "content-type: application/json"
+  ],
+  "body": "{\"error\":\"Not found\"}"
+ },
+ "method_not_allowed": {
+  "status": 405,
+  "headers": [
+   "allow: GET",
+   "content-length: 31",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":\"Method Not Allowed\"}"
+ },
+ "logout_message": {
+  "status": 200,
+  "headers": [
+   "content-length: 24",
+   "content-type: application/json",
+   "set-cookie: dns_manager_token=\"\"; expires=*; Max-Age=0; Path=/; SameSite=lax"
+  ],
+  "body": "{\"message\":\"Abgemeldet\"}"
+ },
+ "login_form_missing": {
+  "status": 422,
+  "headers": [
+   "content-length: 174",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"username\"],\"msg\":\"Field required\",\"input\":null},{\"type\":\"missing\",\"loc\":[\"body\",\"password\"],\"msg\":\"Field required\",\"input\":null}]}"
+ },
+ "setup_json_invalid": {
+  "status": 422,
+  "headers": [
+   "content-length: 125",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":[{\"type\":\"json_invalid\",\"loc\":[\"body\",13],\"msg\":\"JSON decode error\",\"input\":{},\"ctx\":{\"error\":\"Expecting value\"}}]}"
+ },
+ "setup_missing": {
+  "status": 422,
+  "headers": [
+   "content-length: 329",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"username\"],\"msg\":\"Field required\",\"input\":{}},{\"type\":\"missing\",\"loc\":[\"body\",\"email\"],\"msg\":\"Field required\",\"input\":{}},{\"type\":\"missing\",\"loc\":[\"body\",\"password\"],\"msg\":\"Field required\",\"input\":{}},{\"type\":\"missing\",\"loc\":[\"body\",\"display_name\"],\"msg\":\"Field required\",\"input\":{}}]}"
+ },
+ "setup_no_body": {
+  "status": 422,
+  "headers": [
+   "content-length: 82",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\"],\"msg\":\"Field required\",\"input\":null}]}"
+ },
+ "setup_wrong_types": {
+  "status": 422,
+  "headers": [
+   "content-length: 557",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":[{\"type\":\"string_type\",\"loc\":[\"body\",\"username\"],\"msg\":\"Input should be a valid string\",\"input\":5},{\"type\":\"value_error\",\"loc\":[\"body\",\"email\"],\"msg\":\"value is not a valid email address: An email address must have an @-sign.\",\"input\":\"kein-at\",\"ctx\":{\"reason\":\"An email address must have an @-sign.\"}},{\"type\":\"string_too_short\",\"loc\":[\"body\",\"password\"],\"msg\":\"String should have at least 8 characters\",\"input\":\"kurz\",\"ctx\":{\"min_length\":8}},{\"type\":\"string_type\",\"loc\":[\"body\",\"display_name\"],\"msg\":\"Input should be a valid string\",\"input\":[]}]}"
+ },
+ "setup_patterns": {
+  "status": 422,
+  "headers": [
+   "content-length: 857",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":[{\"type\":\"string_pattern_mismatch\",\"loc\":[\"body\",\"username\"],\"msg\":\"String should match pattern '^[A-Za-z0-9._-]+$'\",\"input\":\"x y\",\"ctx\":{\"pattern\":\"^[A-Za-z0-9._-]+$\"}},{\"type\":\"string_too_long\",\"loc\":[\"body\",\"password\"],\"msg\":\"String should have at most 128 characters\",\"input\":\"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"ctx\":{\"max_length\":128}},{\"type\":\"missing\",\"loc\":[\"body\",\"display_name\"],\"msg\":\"Field required\",\"input\":{\"username\":\"x y\",\"email\":\"a@example.com\",\"password\":\"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\"}}]}"
+ },
+ "register_validator": {
+  "status": 422,
+  "headers": [
+   "content-length: 183",
+   "content-type: application/json"
+  ],
+  "body": "{\"detail\":[{\"type\":\"value_error\",\"loc\":[\"body\",\"email\"],\"msg\":\"Value error, Ungueltige E-Mail-Adresse: An email address must have an @-sign.\",\"input\":\"ungueltig\",\"ctx\":{\"error\":{}}}]}"
+ }
+}

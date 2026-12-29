@@ -1,0 +1,34 @@
+{
+  "app/schemas/dnssec.py": {
+    "Serial erhoehen und NOTIFY senden (nur Zonen vom Typ Master/Producer; None = ja, False = nein)": "OpenAPI-Beschreibung bzw. HTTP-Header"
+  },
+  "app/schemas/propagation.py": {
+    "PropagationSource.notes": "Maschinen-Code, kein Text",
+    "MetricsSettingsOut.token_hint": "letzte Zeichen des Tokens",
+    "MetricsTokenCreated.token_hint": "letzte Zeichen des Tokens",
+    "SecretsShortStatus.fallback_reason": "Maschinen-Code, kein Text"
+  },
+  "app/schemas/soa_repair.py": {
+    "SoaCheckResponse.reason": "Maschinen-Code, kein Text",
+    "SoaIssue.reason": "Maschinen-Code, kein Text"
+  },
+  "app/services/dns_selfcheck.py": {
+    "# Used default nameservers.": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "Namensaufloesung im Backend-Container pruefen (docker exec <Backend-Container> cat /etc/resolv.conf; Abhilfe meist: Backend-Container neu starten). Siehe INSTALL.md, Troubleshooting \"Captcha/E-Mail/Webhooks scheitern nach einem Neustart (DNS im Container)\".": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "name resolution": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "name or service not known": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "nodename nor servname": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "no address associated": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "getaddrinfo failed": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+  },
+  "app/services/propagation.py": {
+    "retry after {retry_after}s": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "keine Liste": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+  },
+  "app/services/ptr.py": {
+    "unbekannte PTR-Operation {op!r}": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+  },
+  "app/services/soa_repair.py": {
+    "SOA-Inhalt nicht lesbar: {content!r}": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+  }
+}

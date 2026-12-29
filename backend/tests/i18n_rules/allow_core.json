@@ -1,0 +1,23 @@
+{
+  "app/core/rate_limit.py": {
+    "max_events muss >= 1 sein": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "window_sec muss > 0 sein": "intern bzw. technischer Wert, erreicht keinen Benutzer"
+  },
+  "app/i18n/http.py": {
+    "value is not a valid email address": "Vergleichswert (Meldung von Pydantic)",
+    "JSONResponse in localized_validation_exception_handler": "Text ist schon uebersetzt",
+    "JSONResponse in localized_internal_error_handler": "Text ist schon uebersetzt"
+  },
+  "app/main.py": {
+    "DynDNS-Rate-Limits arbeiten auf der direkten Peer-IP – hinter einem Reverse-Proxy TRUST_PROXY_HEADERS setzen": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "Imported from PDNS_SERVERS env": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "interest-cohort=(), camera=(), microphone=(), geolocation=()": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "max-age=31536000; includeSubDomains": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "PowerDNS API Error": "feste Kennung in \"error\" (API-Vertrag), der Text steht in \"detail\"",
+    ", aufgerufen aus {fmt(app_frame)}": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "Not Found": "text/plain-Antwort der Uploads, wie Starlettes StaticFiles",
+    "Bearer realm=\"pdns-manager-metrics\"": "intern bzw. technischer Wert, erreicht keinen Benutzer",
+    "JSONResponse in health_check": "Ueberwachung, keine Meldungen",
+    "<h1>Frontend not found. Run 'npm run build' first.</h1>": "HTML-Hinweis fuer Entwickler ohne Frontend-Build"
+  }
+}
